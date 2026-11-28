@@ -69,7 +69,7 @@ echo json_encode(['rows'=>(int)$argv[2],'data_bytes'=>$c->query("SELECT SUM(OCTE
     with body.open('rb') as f:
      if body.stat().st_size:
       with mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ) as data:
-       found=len(list(re.finditer(b'U5ENDROW[0-9]{4}',data)));complete=data[-1000:].rstrip().endswith(b'</html>')
+       marker_ids={int(m.group(1)) for m in re.finditer(b'U5ENDROW([0-9]{4})',data)};found=len(marker_ids);complete=data[-1000:].rstrip().endswith(b'</html>')
      else:found=0;complete=False
     fatal=[l for l in logs.splitlines() if 'Allowed memory size' in l]
     result={'mode':mode,'noteslines':noteslines,'truncate':trunc,'filter':filt,'evidence':evidence,'variant':variant,'revision':os.environ.get('U5_AUDIT_REVISION',os.environ.get('GITHUB_SHA','working-tree')),'limit':limit,'requested':rows,'seed':seeded,'http':status,'body_bytes':body.stat().st_size,'peak_bytes':[int(v) for v in re.findall(r'U5_LIST_PEAK ([0-9]+)',logs)],'markers':found,'complete':complete,'memory_fatals':fatal}
