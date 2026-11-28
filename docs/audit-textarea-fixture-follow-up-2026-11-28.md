@@ -39,3 +39,37 @@ The current PR inventory also contains parallel handbook work. Do not merge an u
 ## Open findings and limits
 
 The original V17 Ctrl+Z failure and historical Firefox popup failure remain causally open. Neither successful retries nor a corrected recursive test target establish their causes. Full site-specific Dossier acceptance remains separate and must preserve concurrent synthetic work. This follow-up changed no production or reference installation, sent no deployment message and gives no deployment approval.
+
+
+## Completed follow-up — 28 November 2026, 21:00 Europe/Zurich onwards
+
+This section supersedes the queued checkpoint above. Concurrent authorised work published v12.10.17 at `27d6f6ec02f2921a3a187de6c69cea8c874dcb06`; the direct predecessor is v12.10.16 at `0e704d9d78e80c1d82892966b2e7dd740cea5787`. That administrator-policy application correction is separate from this test-only work. Release API, direct tag and current main were read afresh; no duplicate release was created here.
+
+### Before evidence and candidate acceptance
+
+The two original-target jobs in [46179095653](https://github.com/u5cms/u5cms/actions/runs/46179095653) completed and their full logs were read: V15 job 141084370969 and V16 job 141084370716. Each produced exactly two 64 MiB renderer memory fatals. Each also passed all 16 timing profiles and 219 editor assertions; that diagnostic success does **not** mean the renderer errors were absent or the original one-off undo failure was explained.
+
+All ten candidate PR/fix-branch workflows completed successfully at the exact recorded heads. Six full PHP 8.3/8.4/8.5 regression logs were read: V15 141083986444/141083986725/141083986686 and V16 141084110639/141084110349/141084110610. Each passed 163 real editor/browser/HTTP assertions and the strengthened server-log check. The same runs cover OIDC, backend/rename, search, editorial journeys and mobile tools; V16 additionally exercises both default-design sites. Four PHP 8.3/8.4 candidate acceptance logs were also read. These are actual CI executions newly inspected in this continuation, not local PHP executions or new distinct user journeys multiplied by assertion counts.
+
+After a fresh check of exact heads, current bases, complete checks and three-file diffs, [#381](https://github.com/u5cms/u5cms/pull/381) merged to V15 `56b3af4cda24c872b07f787f2f7e603610076a7b` and [#383](https://github.com/u5cms/u5cms/pull/383) to V16 `6de5a6866e1663695c01b6495881d6d075654f77`, both with expected-head guards. Each actual merge diff changes only the three reviewed test files; intervening handbook changes remain. No application, branch version, runonce, OIDC or design source changed.
+
+### More precise intermittent-mail boundary
+
+The full failed .17 candidate log (run 46178823731, first PHP 8.3 job 141083553367) was inspected separately. It failed at documentation-survey-mail.cjs:185 while reading the actual info-link href, after the list-frame pathname check had succeeded. The browser-context popup wait had **not yet begun**. This is an earlier observation point than the historical V17 popup-event timeout at line 176. A missing link/current frame response needs its own request/DOM trace; successful unchanged retries do not establish a shared cause. No source change or blind rerun was made on this observation.
+
+### Actual merge-head acceptance and final inventory
+
+All four new V15/V16 merge-head workflows completed successfully on their first attempts. The six regression logs were retrieved in full: V15 141100335244/141100335058/141100335252 and V16 141100373951/141100374051/141100373793 (PHP 8.3/8.4/8.5). Each passes the 163 editor assertions and the strengthened memory-fatal check. The four acceptance logs 141100334519/141100334718/141100373906/141100373781 pass PHP 8.3/8.4, including the standard and omitted-head prefill cases, permitted loaded edit/delete and MF/MFS flows, update/runonce, CSS and both documentation browsers. The paced mail and actual information-link round trips succeed in these runs; this does not retroactively explain the intermittent failures.
+
+At 21:09 Europe/Zurich all six maintained refs were checked again, all eleven latest relevant push workflows were completed/success, and the open PR list was empty:
+
+| Line | Exact remote head | Successful push runs |
+| --- | --- | --- |
+| main | `27d6f6ec02f2921a3a187de6c69cea8c874dcb06` | 46181023882 |
+| V13-more-Img-Formats | `ee07b7b2e5f3c81a1c3c217e59f1db7f5363826f` | 46178799624 / 46178799611 |
+| V14-JS-CSS-HTML-Exports | `2e22d3237888a83fd348ee529147931cd0570859` | 46178874262 / 46178874254 |
+| V15-Phrase-Search-and-OIDC | `56b3af4cda24c872b07f787f2f7e603610076a7b` | 46184207490 / 46184207467 |
+| V16-Default-Design | `6de5a6866e1663695c01b6495881d6d075654f77` | 46184220194 / 46184220164 |
+| V17-New-Responsive-Layouts | `4e1e0d326daea1bb55ad05a0eaf86b97434143a2` | 46179300130 / 46179300039 |
+
+The five future versions remain 13.0.0 through 17.0.0. Their runtime paths are unchanged from the accepted .16 sources; all three administrator-policy handler starts were freshly checked at these exact heads and already contain the conditional permission check. The current main push also passed its 62 policy HTTP cases under PHP 8.3 and 8.4. Full cumulative/site acceptance remains pending, including the unexplained intermittent failures. An empty PR inventory is a verified checkpoint, not a blanket deployment approval. No production/reference installation or deployment message was changed by this follow-up.
