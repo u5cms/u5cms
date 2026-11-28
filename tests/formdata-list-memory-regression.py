@@ -2,8 +2,8 @@
 from pathlib import Path
 import hashlib, base64, http.client, itertools, urllib.parse, json, mmap, os, re, secrets, shutil, socket, subprocess, tempfile, time
 lab=Path(__file__).resolve().parent
-app=Path(os.environ['U5_AUDIT_APPLICATION'])
-php=['php','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],'-d','opcache.enable=0']
+app=Path(os.environ.get('U5_AUDIT_APPLICATION',str(lab.parent)))
+php=[os.environ.get('U5_TEST_PHP','php'),'-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],'-d','opcache.enable=0']
 os.environ['U5CMS_FIXTURE_PASSWORD']=secrets.token_urlsafe(36)
 with tempfile.TemporaryDirectory(prefix='u5-list-memory-') as tmp:
  w=Path(tmp);site=w/'site';shutil.copytree(app,site,ignore=shutil.ignore_patterns('.git','tests'))
@@ -30,16 +30,16 @@ for($i=0;$i<(int)$argv[2];$i++){
 }
 echo json_encode(['rows'=>(int)$argv[2],'data_bytes'=>$c->query("SELECT SUM(OCTET_LENGTH(datacsv)) b FROM formdata WHERE formname='auditlarge'")->fetch_assoc()['b']]);
 """,encoding='utf8')
- router=w/'router.php';router.write_text("<?php $_SERVER['HTTPS']='on';return false;\n")
+ router=w/'router.php';router.write_text("<?php $_SERVER['HTTPS']='on';register_shutdown_function(function(){error_log('U5_LIST_PEAK '.memory_get_peak_usage(true));});return false;\n")
  results=[]
  candidate=(site/'u5admin/formdata2.php').read_bytes()
- original=Path(os.environ['U5_AUDIT_ORIGINAL_FILE']).read_bytes()
+ original=Path(os.environ['U5_AUDIT_ORIGINAL_FILE']).read_bytes() if os.environ.get('U5_AUDIT_ORIGINAL_FILE') else None
  config=(site/'config.php').read_bytes()
  tables={}
  try:
-  for variant,source in [('original',original),('candidate',candidate)]:
+  for variant,source in ([('original',original)] if original is not None else [])+[('candidate',candidate)]:
    (site/'u5admin/formdata2.php').write_bytes(source)
-   cases=[('memory',limit,rows,1,'off','','no') for limit in ['192M','512M'] for rows in [0,32,320,832]]
+   cases=[('memory',limit,rows,1,'off','','no') for limit in (['192M','512M'] if original is not None else ['192M']) for rows in [0,32,320,832]]
    cases += [('varied','512M' if variant=='original' else '192M',24,n,t,f,e) for n,t,f,e in itertools.product([1,3],['on','off'],['','Gen'],['no','saml-archive-v1'])]
    for mode,limit,rows,noteslines,trunc,filt,evidence in cases:
     (site/'config.php').write_bytes(config+("\n$noteslines="+str(noteslines)+";\n$formSenderEvidenceRequired='"+evidence+"';\n").encode())
@@ -72,18 +72,19 @@ echo json_encode(['rows'=>(int)$argv[2],'data_bytes'=>$c->query("SELECT SUM(OCTE
        found=len(list(re.finditer(b'U5ENDROW[0-9]{4}',data)));complete=data[-1000:].rstrip().endswith(b'</html>')
      else:found=0;complete=False
     fatal=[l for l in logs.splitlines() if 'Allowed memory size' in l]
-    result={'mode':mode,'noteslines':noteslines,'truncate':trunc,'filter':filt,'evidence':evidence,'variant':variant,'revision':os.environ['U5_AUDIT_REVISION'],'limit':limit,'requested':rows,'seed':seeded,'http':status,'body_bytes':body.stat().st_size,'markers':found,'complete':complete,'memory_fatals':fatal}
+    result={'mode':mode,'noteslines':noteslines,'truncate':trunc,'filter':filt,'evidence':evidence,'variant':variant,'revision':os.environ.get('U5_AUDIT_REVISION',os.environ.get('GITHUB_SHA','working-tree')),'limit':limit,'requested':rows,'seed':seeded,'http':status,'body_bytes':body.stat().st_size,'peak_bytes':[int(v) for v in re.findall(r'U5_LIST_PEAK ([0-9]+)',logs)],'markers':found,'complete':complete,'memory_fatals':fatal}
     results.append(result);print('FORMDATA_LIST_PROBE '+json.dumps(result),flush=True)
-    if variant=='candidate' or rows<=32:assert status==200 and complete and (found==rows if mode=='memory' else found>0) and not fatal,result
+    if variant=='candidate' or rows<=32:assert status==200 and complete and (found==rows if mode=='memory' else (found==rows if not filt else found>0)) and not fatal,result
     if complete:
      raw=body.read_bytes();start=raw.index(b'<table><tr onclick="cedit');end=raw.index(b'</table>',start)+len(b'</table>')
      tables[(variant,mode,limit,rows,noteslines,trunc,filt,evidence)]=hashlib.sha256(raw[start:end]).hexdigest()
-  for rows in [0,32,320,832]:
-   expected=tables[('original','memory','512M',rows,1,'off','','no')]
-   for limit in ['192M','512M']:assert tables[('candidate','memory',limit,rows,1,'off','','no')]==expected,(limit,rows,tables,expected)
-  for n,t,f,e in itertools.product([1,3],['on','off'],['','Gen'],['no','saml-archive-v1']):
-   assert tables[('original','varied','512M',24,n,t,f,e)]==tables[('candidate','varied','192M',24,n,t,f,e)],(n,t,f,e)
-  print('FORMDATA_VARIED_BYTE_PARITY '+json.dumps({'comparisons':32,'rows_per_seed':24,'noteslines':[1,3],'truncate':['on','off'],'filters':['','Gen'],'evidence':['no','saml-archive-v1']}))
-  print('FORMDATA_TABLE_BYTE_PARITY '+json.dumps({'sizes':[0,32,320,832],'comparisons':8}))
-  print('FORMDATA_LIST_DIAGNOSIS_COMPLETE '+json.dumps({'probes':len(results),'incomplete':sum(not r['complete'] for r in results)}))
+  if original is not None:
+   for rows in [0,32,320,832]:
+    expected=tables[('original','memory','512M',rows,1,'off','','no')]
+    for limit in ['192M','512M']:assert tables[('candidate','memory',limit,rows,1,'off','','no')]==expected,(limit,rows,tables,expected)
+   for n,t,f,e in itertools.product([1,3],['on','off'],['','Gen'],['no','saml-archive-v1']):
+    assert tables[('original','varied','512M',24,n,t,f,e)]==tables[('candidate','varied','192M',24,n,t,f,e)],(n,t,f,e)
+   print('FORMDATA_VARIED_BYTE_PARITY '+json.dumps({'comparisons':16,'rows_per_seed':24,'noteslines':[1,3],'truncate':['on','off'],'filters':['','Gen'],'evidence':['no','saml-archive-v1']}))
+   print('FORMDATA_TABLE_BYTE_PARITY '+json.dumps({'sizes':[0,32,320,832],'comparisons':8}))
+  print('FORMDATA_LIST_REGRESSION_COMPLETE '+json.dumps({'probes':len(results),'candidate_probes':sum(r['variant']=='candidate' for r in results),'baseline_incomplete':sum(r['variant']=='original' and not r['complete'] for r in results)}))
  finally:subprocess.run(php+[str(helper),'cleanup',fixture['database']],check=True)
