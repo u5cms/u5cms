@@ -1,4 +1,4 @@
-# u5CMS 12.10.16
+# u5CMS 12.10.17
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -26,6 +26,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.17 applies the configured administrator restriction when changing form-data status or reviewer assignments. Explicitly relaxed access remains available. [Release notes](docs/release-12.10.17.md).
 
 Version 12.10.16 waits for existing response fields to load before browser edit, delete and MF/MFS submissions. [Release notes](docs/release-12.10.16.md).
 
