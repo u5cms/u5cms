@@ -4,6 +4,7 @@ from pathlib import Path
 import json, os, shutil, socket, subprocess, tempfile, time, urllib.request
 from fixture_environment import ensure_fixture_environment
 ensure_fixture_environment()
+os.environ['U5CMS_TEST_TEMPLATE']=str(Path(__file__).resolve().parent/'fixtures/legacy-htmltemplate.html')
 
 REPO = Path(__file__).resolve().parent.parent
 PHP = [os.environ.get('U5_TEST_PHP', 'php')] + json.loads(os.environ.get('U5_TEST_PHP_ARGS', '[]'))
@@ -51,6 +52,8 @@ header('Content-Type: '.($mime[$extension] ?? 'application/octet-stream'));readf
                     assert response.headers.get('X-Content-Type-Options')=='nosniff'
             if os.environ.get('U5CMS_TEXTAREA_AUDIT'):
                 subprocess.run(['node',str(REPO/'tests/textarea-browser.cjs'),base,str(site)],check=True)
+                log.flush()
+                assert 'Allowed memory size' not in (work/'server.log').read_text(errors='replace'), 'Textarea fixture exhausted the renderer memory limit'
             if not os.environ.get('U5CMS_MAIN_AUDIT_ONLY') and not os.environ.get('U5CMS_RENAME_AUDIT_ONLY') and not os.environ.get('U5CMS_TEXTAREA_AUDIT_ONLY'):
                 subprocess.run(['node',str(REPO/'tests/codeassets-browser.cjs'),base,str(site)],check=True)
                 subprocess.run(['node',str(REPO/'tests/codeassets-backend.cjs'),base,str(site)],check=True)
