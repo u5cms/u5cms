@@ -95,6 +95,31 @@ async function surveySteps({reader, open, origin}) {
 }
 
 async function sendSerialMail(mail) {
+    const events = [];
+    const pending = [];
+    const record = (type, detail) => { events.push({time: Date.now(), type, ...detail}); if (events.length > 256) events.shift(); };
+    const clean = raw => { const u = new URL(raw); return u.pathname + (u.searchParams.has('id') ? '?id=' + u.searchParams.get('id') : ''); };
+    mail.on('framenavigated', frame => record('navigation', {frame: frame.name(), url: clean(frame.url())}));
+    mail.on('pageerror', error => record('pageerror', {message: error.message}));
+    mail.on('requestfailed', req => record('requestfailed', {url: clean(req.url()), failure: req.failure()}));
+    mail.on('response', response => {
+        if (!/\/(mailinglist|mailsend|mailinfo|mailingeditor)\.php/.test(response.url())) return;
+        const item = {url: clean(response.url()), status: response.status()};
+        record('response', item);
+        if (response.url().includes('/mailinglist.php')) pending.push(response.text().then(body => record('list-body', {...item, bytes: body.length, infos: body.match(/mailinfo\.php\?id=[0-9]+/g), sqlError: /Query failed|Fatal error/.test(body), login: /name=["']?u["']?/.test(body)})).catch(error => record('body-error', {message: error.message})));
+    });
+    const snapshot = async phase => {
+        await Promise.allSettled(pending);
+        const frames = await Promise.all(mail.frames().map(async frame => ({name: frame.name(), url: clean(frame.url()), state: await frame.evaluate(() => ({ready: document.readyState, infos: [...document.querySelectorAll('a[href*="mailinfo.php"]')].map(a => ({href: a.getAttribute('href'), text: a.textContent, display: getComputedStyle(a).display})), text: document.body?.innerText.slice(0,600)})).catch(error => ({error: error.message}))})));
+        console.log('MAIL_TRACE ' + JSON.stringify({phase, engine: process.env.U5_TEST_ENGINE, revision: process.env.U5_MAIL_REVISION, events, frames}));
+    };
+    let gate = false;
+    await mail.route('**/u5admin/mailinglist.php*', async route => {
+        if (gate && Number(process.env.U5_MAIL_LIST_DELAY)) await new Promise(resolve => setTimeout(resolve, Number(process.env.U5_MAIL_LIST_DELAY)));
+        await route.continue();
+    });
+    try {
+
     const guide = fs.readFileSync(path.join(process.env.U5_DOCUMENTATION_SOURCE, 'docs', 'serial-mail.md'), 'utf8');
     const template = guide.match(/^```text\nFrom: ([^\n]+)\nTo: ([^\n]+)\nSubject: ([^\n]+)\n\n(.+?)\n```$/ms);
     assert.ok(template, 'Expected the copyable mail template in the handbook');
@@ -172,7 +197,9 @@ async function sendSerialMail(mail) {
         assert.match(await advanceQueue(), /nothing to send/);
         console.log('PASS paced serial mail: queued without delivery, one message per eligible call, empty queue after completion');
     }
+    gate = true;
     await list.getByRole('button', {name: 'ok', exact: true}).click();
+    await snapshot('after-ok');
     await mail.waitForFunction(() => {
         try {
             const frame = document.querySelector('iframe[name="ml"]');
@@ -183,6 +210,7 @@ async function sendSerialMail(mail) {
     });
     const infoLink = list.getByRole('link', {name: 'info', exact: true});
     const infoHref = await infoLink.getAttribute('href');
+    await snapshot('info-href');
     assert.match(infoHref, /^mailinfo\.php\?id=[1-9][0-9]*$/);
     const [info] = await Promise.all([
         mail.context().waitForEvent('page'),
@@ -191,9 +219,11 @@ async function sendSerialMail(mail) {
     await info.waitForURL(url => url.pathname.endsWith('/u5admin/mailinfo.php') && /^[1-9][0-9]*$/.test(url.searchParams.get('id') || ''));
     for (const {address} of participants) await info.getByText(address, {exact: false}).first().waitFor();
     assert.equal(captured(), 2);
+    await snapshot('info-open');
     await info.close();
     await mail.close();
     console.log('PASS serial mail editor: filtered selection, both previews, saved job, dry run, confirmed dispatch and job information');
+    } catch (error) { await snapshot('failure').catch(e => console.error(e)); throw error; }
 }
 
 async function exerciseSurveyAndMail(options) {
