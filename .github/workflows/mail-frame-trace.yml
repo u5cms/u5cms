@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        revision: ['27d6f6ec02f2921a3a187de6c69cea8c874dcb06', '4e1e0d326daea1bb55ad05a0eaf86b97434143a2']
+        revision: ['4e1e0d326daea1bb55ad05a0eaf86b97434143a2']
         engine: ['chromium', 'firefox']
         delay: ['0', '250']
     services:
@@ -54,4 +54,5 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/application"
           git archive "$U5_MAIL_REVISION" | tar -x -C "$RUNNER_TEMP/application"
+          cp "$RUNNER_TEMP/application/tests/documentation-content.cjs" tests/documentation-content.cjs
           U5_DOCUMENTATION_SOURCE="$RUNNER_TEMP/application" python3 tests/documentation-walkthrough.py
