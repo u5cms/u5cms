@@ -1,5 +1,9 @@
 # u5CMS 17.0.0 · Responsive renderer
 
+**[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
+
+## Documentation and tutorials
+
 **[Read the u5CMS documentation](docs/README.md)** — practical guides, configuration examples and reproducible exercises in British English.
 
 Includes the optional [12.9.5.15 form evidence module](docs/release-12.9.5.15.md).
