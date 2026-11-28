@@ -1,7 +1,7 @@
-name: Isolated textarea timing diagnosis
+name: V15 and V16 original textarea fixture diagnosis
 on:
   push:
-    branches: ['audit/textarea-timing-20261128']
+    branches: ['audit/textarea-timing-v15-v16']
 permissions:
   contents: read
 jobs:
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: ['159bce1d80287f70948e8a42293dfc216f01c3ca', '428e797355283fe62d8654977f92f55c62e67be8']
-        variant: ['original', 'nonrecursive']
+        source: ['4d57e8b206c9cca790115b3554836af2311d5ddc', '239487093d14dada1e718c27361a895fedb259fa']
+        variant: ['original']
     services:
       database:
         image: mariadb:11.4
