@@ -1,0 +1,49 @@
+name: Mail rejection with overlapping workers
+on:
+  push:
+    branches: ['audit/mail-overlap-rejection-20261129']
+permissions:
+  contents: read
+jobs:
+  evolution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ["d09c87b8b2889f4c58eef9d0df4796c8bb7f8588","65dd831809fa864f46eb02cc4ad33de9f3e8e5e4","6d135ff3944d50e5dae2c34e074bbbdb94529c5d","7f6f4f5d7430f07af76e10070fef551675f80ec2","d7370e47cfdbb76a99af2d1b03ff95b488c63780","f40d0217f0357fdcbf2f6123b8e02257de308f7d","99623346bc6116b5c59545b98fbc1bc3a8366aca","31ea5436ad372fa612d18a632f17e24b587670ec"]
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5_AUDIT_REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09
+        with:
+          php-version: '8.4'
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: Check overlap during explicit rejection and subsequent recovery
+        run: |
+          mkdir "$RUNNER_TEMP/application"
+          git archive "$U5_AUDIT_REVISION" | tar -x -C "$RUNNER_TEMP/application"
+          U5_AUDIT_APPLICATION="$RUNNER_TEMP/application" U5_EXPECT_RECOVERY=$([ "$U5_AUDIT_REVISION" = d09c87b8b2889f4c58eef9d0df4796c8bb7f8588 ] && echo 0 || echo 1) python3 tests/mail-overlap-rejection.py
+
