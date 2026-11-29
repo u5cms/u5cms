@@ -1,7 +1,6 @@
 # u5CMS development rules
 
-These are standing project requirements from Stefan Minder. Apply them to every
-change, including changes described as small, preparatory, or performance-only.
+Apply these project requirements to every change, including changes described as small, preparatory, or performance-only.
 
 * Study the whole u5CMS system before implementing a change: its architecture,
   configuration switches, entry points, authentication, authorisation, rendering,
@@ -33,28 +32,24 @@ change, including changes described as small, preparatory, or performance-only.
   Commit the tested result to a new branch when requested. Do not change `main`
   or install into a production CMS unless explicitly instructed.
 
-## Checkpoints and completion across chats
+## Collaboration and verification
 
-* Start by reading [the development checkpoint](docs/development-status.md).
-  Verify it against current remote refs and the local working tree; do not
-  treat its dated snapshot or prior chat claims as a live process status.
-* Record the authorised task, target branch, exact starting SHA, changed paths,
-  last completed step, test evidence, blockers and one concrete next action
-  before long verification and at each meaningful phase boundary. Keep a safe,
-  reviewable remote checkpoint so scratch files and chat history are not the
-  only recovery copy. Do not store secrets or personal fixture data.
-* Respect explicit holds, such as deferred search
-  proposals; the textarea work and subsequent PHP9 work were authorised on 31 October 2026. A proposed branch or promised action is not a delivered change.
-  Preserve inaccessible or incomplete work as an explicit uncertainty.
-* Check for another chat's work before publishing to a shared branch. Use a
-  fast-forward push or an expected-head guard; inspect and reconcile a moved
-  remote head. Never overwrite other work or infer that another chat stopped
-  merely because no recent commit is visible.
-* Complete the authorised scope and required checks, then finish. Repeat or
-  broaden verification only for a new change, failure or specific unresolved
-  concern. Keep optional improvements separate instead of extending the task
-  indefinitely.
-* Close with a verified remote branch/commit, actual validation scope, remaining
-  acceptance boundaries and next action. Keep implemented, validated, pushed,
-  merged and deployed distinct. Committed reports are not GitHub CI results,
-  and documentation does not establish background execution or auto-recovery.
+* Read the branch overview and relevant version-specific reports. Verify dated
+  evidence against current refs before using it as a description of the source.
+* Refresh a shared branch before publishing. Use an expected-head guard or a
+  fast-forward update, and reconcile concurrent work rather than overwriting it.
+* Keep source verification reproducible: identify the revision, changed paths,
+  runtime, checks and material technical limits. Separate hypotheses from
+  observations and preserve failing evidence when investigating a defect.
+* Complete the requested scope. Broaden verification when a new change, failure
+  or unresolved technical concern justifies it.
+
+## Public documentation
+
+Keep public documentation, release notes, pull requests and comments focused on
+product behaviour, reproducible validation and technical limitations. Use
+invented examples and reserved example domains. Keep customer or installation
+identifiers, private contacts, internal work orders, correspondence, ticket
+instructions and internal acceptance or deployment decisions out of public
+texts. Record private project coordination outside this repository. Apply this
+rule to checkpoints and validation reports as well as handbook pages.
