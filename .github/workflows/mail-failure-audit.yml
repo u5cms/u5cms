@@ -1,0 +1,48 @@
+name: Mail queue explicit rejection and recovery
+on:
+  push:
+    branches: ['audit/mail-failure-20261129']
+permissions:
+  contents: read
+jobs:
+  evolution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ["9d366253417822c279692767b89dcf1ff0388c5c","9a262cf7d8df54d01c1ae9592cfe58fccb5dc52e","d09c87b8b2889f4c58eef9d0df4796c8bb7f8588","66e0e6deb4583e6e7a665afcb5eab508d9cdaea0","513a86609ef3144a918ee3bbbc3adf9555f876b4","874f7901b9a9f52329803696f9e33c3192248ba6","1be40b3c2e0ee8aefd277189bc42e3494d62dbcc","c93830b369d3817afab9b2013409e23c1343c5e5"]
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5_AUDIT_REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09
+        with:
+          php-version: '8.4'
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: Diagnose explicit temporary rejection at every queue position
+        run: |
+          mkdir "$RUNNER_TEMP/application"
+          git archive "$U5_AUDIT_REVISION" | tar -x -C "$RUNNER_TEMP/application"
+          U5_AUDIT_APPLICATION="$RUNNER_TEMP/application" python3 tests/mail-failure.py
