@@ -191,6 +191,12 @@ async function sendSerialMail(mail) {
     gate=true;record('before-ok');
     await list.getByRole('button', {name: 'ok', exact: true}).click();
     record('after-ok');
+    let info;
+    if(process.env.U5_MAIL_POPUP_MODE==='legacy-parent'){
+      const popup=mail.waitForEvent('popup');
+      await list.getByRole('link',{name:'info',exact:true}).click();
+      info=await popup;
+    } else {
     await mail.waitForFunction(() => {
         try {
             const frame = document.querySelector('iframe[name="ml"]');
@@ -203,10 +209,12 @@ async function sendSerialMail(mail) {
     const infoHref = await infoLink.getAttribute('href');
     record('info-href',{href:infoHref});
     assert.match(infoHref, /^mailinfo\.php\?id=[1-9][0-9]*$/);
-    const [info] = await Promise.all([
+    [info] = await Promise.all([
         mail.context().waitForEvent('page'),
         infoLink.click(),
     ]);
+
+    }
     await info.waitForURL(url => url.pathname.endsWith('/u5admin/mailinfo.php') && /^[1-9][0-9]*$/.test(url.searchParams.get('id') || ''));
     for (const {address} of participants) await info.getByText(address, {exact: false}).first().waitFor();
     assert.equal(captured(), 2);
@@ -214,7 +222,7 @@ async function sendSerialMail(mail) {
     await info.close();
     await mail.close();
     console.log('PASS serial mail editor: filtered selection, both previews, saved job, dry run, confirmed dispatch and job information');
-    console.log('PASSIVE_MAIL_TRACE '+JSON.stringify({revision:process.env.U5_MAIL_REVISION,engine:process.env.U5_TEST_ENGINE,delay:process.env.U5_MAIL_LIST_DELAY,events}));
+    console.log('PASSIVE_MAIL_TRACE '+JSON.stringify({revision:process.env.U5_MAIL_REVISION,engine:process.env.U5_TEST_ENGINE,delay:process.env.U5_MAIL_LIST_DELAY,mode:process.env.U5_MAIL_POPUP_MODE||'context-page',events}));
     } catch(error) {
       console.log('PASSIVE_MAIL_FAILURE '+JSON.stringify({revision:process.env.U5_MAIL_REVISION,events,error:error.message}));
       for(const frame of mail.frames())console.log('POST_FAILURE_FRAME '+JSON.stringify({name:frame.name(),url:clean(frame.url()),dom:await frame.evaluate(()=>({ready:document.readyState,links:[...document.querySelectorAll('a[href*=mailinfo]')].map(a=>({href:a.getAttribute('href'),text:a.textContent})),text:document.body?.innerText.slice(0,700)})).catch(e=>({error:e.message}))}));
