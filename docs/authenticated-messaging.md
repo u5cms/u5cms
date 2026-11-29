@@ -21,6 +21,7 @@
 | Send, read or export a message | [Everyday use](authenticated-messaging/operations.md#send-and-handle-a-message) |
 | Test, update or recover the service | [Operations](authenticated-messaging/operations.md) |
 | Understand the evidence, archive or delivery journal | [Technical reference](authenticated-messaging/reference.md) |
+| Explain the evidence to a court or auditor and reproduce an examination | [Evidence for courts and audits](authenticated-messaging/evidence.md) |
 
 ## What happens to a message
 
@@ -31,6 +32,8 @@
 5. Authorised staff process the working record and retain the evidence and associated files through the organisation's records process.
 
 The feature provides **authenticated submissions and sender evidence**. The original snapshot uses HMAC-SHA-256, a shared-secret integrity mechanism. It is not the sender's electronic signature or end-to-end encryption. Access protection, mail confidentiality and long-term records management need their own configuration.
+
+For a later dispute, retain the original snapshot, referenced authentication material, keys under separate protection, files and preservation history. The [evidence chapter](authenticated-messaging/evidence.md) explains why this chain can carry evidential weight, how to examine it, and the distinction between a personal declaration, a functional signature equivalent and a qualified electronic signature.
 
 ## Understand the addresses
 
