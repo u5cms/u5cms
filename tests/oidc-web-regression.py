@@ -18,8 +18,16 @@ REPO=Path(__file__).resolve().parent.parent
 PHP=[os.environ.get('U5_TEST_PHP','php')]+json.loads(os.environ.get('U5_TEST_PHP_ARGS','[]'))
 def b64(data): return base64.urlsafe_b64encode(data).rstrip(b'=').decode()
 def number(n): return b64(n.to_bytes((n.bit_length()+7)//8,'big'))
-def port():
-    with socket.socket() as s: s.bind(('127.0.0.1',0)); return s.getsockname()[1]
+def ports():
+    # Reserve all three sockets together so the OS cannot return one port twice.
+    reserved=[]
+    try:
+        for _ in range(3):
+            listener=socket.socket()
+            listener.bind(('127.0.0.1',0));reserved.append(listener)
+        return [listener.getsockname()[1] for listener in reserved]
+    finally:
+        for listener in reserved:listener.close()
 def fixture(*args):
     return subprocess.run(PHP+[str(REPO/'tests/oidc-web-fixture.php'),*map(str,args)],check=True,capture_output=True,text=True).stdout
 
@@ -39,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='u5-oidc-web-') as temporary:
     ca=work/'ca.pem';ca.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
     keyfile=work/'key.pem';keyfile.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()))
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(ca,keyfile)
-    backend_port=port();cms_port=port();idp_port=port()
+    backend_port,cms_port,idp_port=ports()
     base=f'https://127.0.0.1:{cms_port}/cms';issuer=f'https://127.0.0.1:{idp_port}/issuer'
     setup=json.loads(fixture(site,issuer,base,ca));database=setup['database']
     tickets={};codes={};mode='normal';token_requests=[];discovery_requests=[]
