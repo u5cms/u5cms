@@ -2775,5 +2775,5 @@
     }
   ],
   "excluded_refs": "Completed .6/.7 task topics, the integrated documentation-only branch and historical audit/integrated fix refs are retained as references, not active future development lines.",
-  "boundary": "No production .7 deployment. Native ZIP and Chromium passed on GitHub, not on the local sandbox. Future PHP 8.5 coverage does not certify a PHP 9 runtime."
+  "boundary": " Native ZIP and Chromium passed on GitHub, not on the local sandbox. Future PHP 8.5 coverage does not certify a PHP 9 runtime."
 }
