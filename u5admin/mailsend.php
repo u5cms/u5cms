@@ -1,6 +1,25 @@
 <?php
 
 require('connect.inc.php');
+// Only one cron request may read, send and advance a database's mail queue.
+if (isset($cron) && $cron==='cron') {
+    $u5MailQueueDatabase=mysql_query('SELECT DATABASE()');
+    $u5MailQueueDatabase=$u5MailQueueDatabase ? mysql_fetch_row($u5MailQueueDatabase) : false;
+    if (!is_array($u5MailQueueDatabase) || !isset($u5MailQueueDatabase[0])) {
+        http_response_code(503);exit('Mail queue lock unavailable.');
+    }
+    $u5MailQueueLockName='u5-mailqueue-'.sha1((string)$u5MailQueueDatabase[0]);
+    $u5MailQueueLock=mysql_query("SELECT GET_LOCK('".$u5MailQueueLockName."',0)");
+    $u5MailQueueLock=$u5MailQueueLock ? mysql_fetch_row($u5MailQueueLock) : false;
+    if (!is_array($u5MailQueueLock) || !isset($u5MailQueueLock[0])) {
+        http_response_code(503);exit('Mail queue lock unavailable.');
+    }
+    if ((string)$u5MailQueueLock[0]!=='1') exit('Mail queue busy; try again later.');
+    register_shutdown_function(function() use ($u5MailQueueLockName) {
+        mysql_query("SELECT RELEASE_LOCK('".$u5MailQueueLockName."')");
+    });
+}
+
 require_once('u5idn.inc.php');
 require_once __DIR__.'/../mail/delivery.php';
 
