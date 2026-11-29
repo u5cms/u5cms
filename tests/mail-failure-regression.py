@@ -117,7 +117,7 @@ echo "seeded";
                     for request in range(8):
                         response=call(0);calls.append(response['text']);states.append(snapshot())
                         prefixes.append(recipients()==expected[:int(states[-1]['queue'][0]['nextmail'])])
-                        if os.environ.get('U5_EXPECT_RECOVERY')=='1':assert prefixes[-1],(states[-1],recipients())
+                        if os.environ.get('U5_EXPECT_RECOVERY','1')=='1':assert prefixes[-1],(states[-1],recipients())
                         if int(states[-1]['queue'][0]['done'])==1:break
                     actual=recipients();final=snapshot()
                     assert not smtp.errors,smtp.errors
@@ -131,7 +131,7 @@ echo "seeded";
                     ok=actual==expected and all(prefixes)
                     result={'revision':os.environ['U5_AUDIT_REVISION'],'batch':batch,'phase':phase,'failed_position':position,'functional_pass':ok,'accepted':actual,'attempts':smtp.attempts,'prefixes':prefixes,'cursors':[int(x['queue'][0]['nextmail']) for x in states],'final':final['queue']}
                     results.append(result);print('MAIL_FAILURE_CASE '+json.dumps(result),flush=True)
-                    if os.environ.get('U5_EXPECT_RECOVERY')=='1':assert ok,result
+                    if os.environ.get('U5_EXPECT_RECOVERY','1')=='1':assert ok,result
         print('MAIL_FAILURE_SUMMARY '+json.dumps({'revision':os.environ['U5_AUDIT_REVISION'],'complete_cases':len(results),'passed':sum(x['functional_pass'] for x in results),'failed':sum(not x['functional_pass'] for x in results),'accepted_messages':sum(len(x['accepted']) for x in results)}),flush=True)
     finally:
         smtp.shutdown();smtp.server_close()
