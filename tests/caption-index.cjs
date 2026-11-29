@@ -6,7 +6,7 @@ const origin=process.env.U5_CAPTION_ORIGIN,site=process.env.U5_CAPTION_SITE;
 function sql(q){return JSON.parse(execFileSync('php',['-d','mysqli.default_port='+process.env.U5CMS_TEST_PORT,process.env.U5_CAPTION_QUERY,q],{cwd:site,encoding:'utf8'}));}
 const fields=['name','typ','deleted','logins',...Array.from({length:5},(_,i)=>['key_','title_','desc_','content_'].map(k=>k+(i+1))).flat()];
 const stored=n=>sql("SELECT "+fields.join(',')+" FROM resources WHERE name='"+n+"'")[0];
-const history=n=>sql("SELECT * FROM resources_log WHERE name='"+n+"' ORDER BY id");
+const history=n=>sql("SELECT * FROM resources_log WHERE name='"+n+"'").sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
 async function index(context,route){const r=await context.request.get(origin+route,{headers:{'Accept':'application/json','X-U5-Background-Work':'1'}});assert.equal(r.status(),200);const t=await r.text();assert.ok(!/Fatal error|Parse error|Query failed/i.test(t),t.slice(-1000));return t;}
 async function search(context,n,language,token){const p=await context.newPage();try{const r=await p.goto(origin+'/index.php?c=_search&l='+language+'&q='+token);assert.equal(r.status(),200);assert.ok(await p.locator('a[href*="c='+n+'"]').count()>0,'missing '+n+' '+language+' '+token);}finally{await p.close();}}
 (async()=>{
