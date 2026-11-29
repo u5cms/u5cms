@@ -33,8 +33,8 @@ The first run [46214027104](https://github.com/u5cms/u5cms/actions/runs/46214027
 
 ## Boundaries
 
-Closing is after acknowledged queuing or an acknowledged cron response, not a process crash or SMTP/network interruption between acceptance and cursor persistence. This is one job, one sending identity, two synthetic recipients and sequential eligible cron calls. Browser context/login survives; this is tab close and reopen, not a whole-browser restart. Multi-job scheduling and concurrent cron workers are not established by this matrix. Current mail templates use the English synthetic handbook examples; this is not new multilingual-mail or site-specific Dossier acceptance.
+Closing is after acknowledged queuing or an acknowledged cron response, not a process crash or SMTP/network interruption between acceptance and cursor persistence. This is one job, one sending identity, two synthetic recipients and sequential eligible cron calls. Browser context/login survives; this is tab close and reopen, not a whole-browser restart. Multi-job scheduling and concurrent cron workers are not established by this matrix. Mail templates use the English synthetic handbook examples; the matrix does not cover other languages or custom integrations.
 
 Local TLS proxy SSL-EOF diagnostics may occur after client response cancellation; they do not establish a cause for the historical Firefox popup or missing-info-link timeouts. The final info popup here is opened from a freshly reopened list, which is a different path from clicking OK after dispatch. The historical popup, later missing-info-link and V17 Undo causes remain open.
 
-No application change, PR or new release is required by these results. The stable release remains v12.10.18. No reference/production site, deployment mail or rollout was touched. Cumulative future-line and site-level final acceptance remain pending.
+No application change, PR or new release is required by these results. The stable release remains v12.10.18.

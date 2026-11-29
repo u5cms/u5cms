@@ -22,7 +22,7 @@ The first local JavaScript draft failed syntax checking because of an over-escap
 
 ## Limits
 
-This diagnosis is narrower than the cumulative acceptance since v12.9.5 and does not retest all six applications. Their exact maintained heads and relevant push statuses are checked separately. Original Ctrl+Z and historical popup causes, site-specific Dossier completion and final deployment acceptance remain open. No application correction, version bump, deployment message or production/reference change is justified merely by adding diagnostics.
+This diagnosis is narrower than the cumulative acceptance since v12.9.5 and does not retest all six applications. Their exact maintained heads and relevant push statuses are checked separately. The original Ctrl+Z and historical popup failures are not explained by this diagnostic.
 
 ## First-run outcome and corrected orchestration
 
@@ -38,4 +38,4 @@ All four corrected V17 jobs passed: 141118197475/141118197769 (Chromium), 141118
 
 Every final mail trace reaches after-ok, info-href and info-open. The existing real-link, target-URL, participant, envelope and message-body assertions pass. No historical timeout was reproduced. These controlled traces are added evidence, not a causal closure or an unmodified-timing stress test.
 
-Fresh final inventory: main and all five future heads unchanged from the 21:09 checkpoint, their eleven relevant maintained push runs completed/success, no open PRs. Latest remains v12.10.17. No release, maintained-branch merge or application change was made by this investigation. Site acceptance, original undo and historical timeout causes remain open; no deployment approval or mail was issued.
+Fresh final inventory: main and all five future heads unchanged from the 21:09 checkpoint, their eleven relevant maintained push runs completed/success, no open PRs. Latest remains v12.10.17. No release, maintained-branch merge or application change was made by this investigation. The original undo and historical timeout failures are not explained by this diagnostic.

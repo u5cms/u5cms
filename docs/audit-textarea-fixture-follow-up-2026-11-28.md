@@ -38,7 +38,7 @@ The current PR inventory also contains parallel handbook work. Do not merge an u
 
 ## Open findings and limits
 
-The original V17 Ctrl+Z failure and historical Firefox popup failure remain causally open. Neither successful retries nor a corrected recursive test target establish their causes. Full site-specific Dossier acceptance remains separate and must preserve concurrent synthetic work. This follow-up changed no production or reference installation, sent no deployment message and gives no deployment approval.
+The original V17 Ctrl+Z failure and historical Firefox popup failure remain causally open. Neither successful retries nor a corrected recursive test target establish their causes.
 
 
 ## Completed follow-up — 28 November 2026, 21:00 Europe/Zurich onwards
@@ -72,4 +72,4 @@ At 21:09 Europe/Zurich all six maintained refs were checked again, all eleven la
 | V16-Default-Design | `6de5a6866e1663695c01b6495881d6d075654f77` | 46184220194 / 46184220164 |
 | V17-New-Responsive-Layouts | `4e1e0d326daea1bb55ad05a0eaf86b97434143a2` | 46179300130 / 46179300039 |
 
-The five future versions remain 13.0.0 through 17.0.0. Their runtime paths are unchanged from the accepted .16 sources; all three administrator-policy handler starts were freshly checked at these exact heads and already contain the conditional permission check. The current main push also passed its 62 policy HTTP cases under PHP 8.3 and 8.4. Full cumulative/site acceptance remains pending, including the unexplained intermittent failures. An empty PR inventory is a verified checkpoint, not a blanket deployment approval. No production/reference installation or deployment message was changed by this follow-up.
+The five future versions remain 13.0.0 through 17.0.0. Their runtime paths are unchanged from the accepted .16 sources; all three administrator-policy handler starts were freshly checked at these exact heads and already contain the conditional permission check. The current main push also passed its 62 policy HTTP cases under PHP 8.3 and 8.4.

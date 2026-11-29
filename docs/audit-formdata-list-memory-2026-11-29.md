@@ -20,13 +20,13 @@ The candidate renders one record through the existing conversion and highlightin
 
 Draft PRs #384–389 carry the repair for stable and V13–V17. Future versions and runonce files are retained. The first normal acceptance at stable head `9cc06f702d4ac441d41a075f9891fd2c7e9d9142`, run 46201189658, failed both PHP jobs because the new fixture counted repeated URL-title/text marker occurrences as distinct records (30 occurrences for 24 rows). This is a fixture counting error; those runs are not passes. The fixture now counts distinct record IDs; complete HTML and no-memory-fatal assertions remain. Stable corrected head: `da0026201c35b147bac93f193ad10337bd6060cf`.
 
-Final current-head CI, five future-line runtime checks, merge-head push CI and release verification are outstanding at this checkpoint. No merge or public .18 release has occurred. Site-specific Dossier acceptance and previously documented intermittent browser causes remain open. This receipt is not deployment approval.
+Final current-head CI, five future-line runtime checks, merge-head push CI and release verification are outstanding at this checkpoint. No merge or public .18 release has occurred.
 
 ## Stable normal acceptance checkpoint
 
 Run [46204207312](https://github.com/u5cms/u5cms/actions/runs/46204207312) at corrected head `da0026201c35b147bac93f193ad10337bd6060cf` now completes successfully in both PHP 8.3 and 8.4, including all 20 new HTTP probes and the existing server/browser acceptance. Both 832-row / 192 MiB requests complete, with a measured PHP peak of 75,497,472 bytes. These are PR checks, not merge-head push checks.
 
-Independent six-line own-predecessor byte-parity matrix [46204850775](https://github.com/u5cms/u5cms/actions/runs/46204850775), audit commit `e221ae63b9376c9493d1b412ac458cce6bdfc3ab`, is queued at this checkpoint. Future-line current-head checks remain pending. No merge, release or deployment approval is claimed.
+Independent six-line own-predecessor byte-parity matrix [46204850775](https://github.com/u5cms/u5cms/actions/runs/46204850775), audit commit `e221ae63b9376c9493d1b412ac458cce6bdfc3ab`, is queued at this checkpoint. Future-line current-head checks remain pending.
 
 ## Completed six-line matrix, merges and release
 
@@ -45,4 +45,4 @@ All 28 final PR/fix-branch workflow runs succeeded. PRs #384–389 were merged w
 
 Release [v12.10.18](https://github.com/u5cms/u5cms/releases/tag/v12.10.18), ID **461984990**, published **2026-11-29T01:14:40Z**, is Latest, not draft and not prerelease. The direct tag resolves to `ade0955d414e01d9db74ac03f532f425afb388e2`; target_commitish is main, verified at that same commit when publishing. The direct predecessor is now v12.10.17/`27d6f6ec02f2921a3a187de6c69cea8c874dcb06`. Open PR inventory is empty.
 
-This closes the reproduced aggregate-list formatting memory defect for the measured contract. SQL remains buffered; single-record and total-result size remain finite limits. The large-list proof is HTTP/HTML completeness and byte parity, not a claim about painting or operating a 70 MB browser DOM. Full site-specific Dossier workflows, cumulative final future-line acceptance and the three previously recorded intermittent browser causes remain open. No production/reference installation, deployment approval or deployment mail was performed.
+This closes the reproduced aggregate-list formatting memory defect for the measured contract. SQL remains buffered; single-record and total-result size remain finite limits. The large-list proof is HTTP/HTML completeness and byte parity, not a claim about painting or operating a 70 MB browser DOM.
