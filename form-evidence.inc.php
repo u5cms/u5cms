@@ -185,6 +185,24 @@ function u5EvidenceRead($envelope) {
     return array('status'=>'unverified');
 }
 
+/* Fieldsets disable descendants except controls in their first legend. */
+function u5EvidenceDisabled(DOMElement $field) {
+    if ($field->hasAttribute('disabled')) return true;
+    for ($parent=$field->parentNode; $parent instanceof DOMElement; $parent=$parent->parentNode) {
+        if (strtolower($parent->tagName) !== 'fieldset' || !$parent->hasAttribute('disabled')) continue;
+        $legend = null;
+        foreach ($parent->childNodes as $child) {
+            if ($child instanceof DOMElement && strtolower($child->tagName) === 'legend') { $legend=$child; break; }
+        }
+        $insideLegend = false;
+        for ($ancestor=$field->parentNode; $ancestor && !$ancestor->isSameNode($parent); $ancestor=$ancestor->parentNode) {
+            if ($legend && $ancestor->isSameNode($legend)) $insideLegend=true;
+        }
+        if (!$insideLegend) return true;
+    }
+    return false;
+}
+
 /* Resolve transport and display controls on the server before the CMS builds its CSV. */
 function u5EvidencePrepare(array &$post, $html) {
     $doc = new DOMDocument();
@@ -194,6 +212,27 @@ function u5EvidencePrepare(array &$post, $html) {
     $xpath = new DOMXPath($doc);
     $forms = $xpath->query('//form[@name="u5form"]');
     if ($forms->length !== 1) throw new RuntimeException('Expected one CMS form.');
+    foreach ($forms->item(0)->getElementsByTagName('*') as $field) {
+        $name = $field->getAttribute('name');
+        if (!in_array(strtolower($field->tagName), array('input','textarea','select'), true)
+            || u5EvidenceDisabled($field) || strpos($name, '_mandatory') === false) continue;
+        if (!isset($post[$name]) || !is_string($post[$name]) || trim($post[$name]) === '') {
+            throw new RuntimeException('A required form field is missing.');
+        }
+        if (strtolower($field->tagName) === 'select') {
+            $allowedValues = array();
+            foreach ($field->getElementsByTagName('option') as $option) {
+                if ($option->hasAttribute('disabled') || ($option->parentNode instanceof DOMElement
+                    && strtolower($option->parentNode->tagName) === 'optgroup' && $option->parentNode->hasAttribute('disabled'))) continue;
+                $value = $option->hasAttribute('value') ? $option->getAttribute('value')
+                    : trim(preg_replace('/[\x09\x0A\x0C\x0D\x20]+/', ' ', $option->textContent), ' ');
+                $allowedValues[] = mb_convert_encoding($value, 'Windows-1252', 'UTF-8');
+            }
+            if (!in_array($post[$name], $allowedValues, true)) {
+                throw new RuntimeException('The selected form value is not offered.');
+            }
+        }
+    }
     $controls = array_fill_keys(array('ouremail','thankssubject','thankstext','thanksgreetings','thanks',
         'em2me','em2cu','in2my','nt2me','nt2cu','qv2bo','ed2cu'), '');
     $found = array();
@@ -233,6 +272,16 @@ function u5EvidenceSend($record, $key, $internalBody) {
         $attempt = bin2hex(random_bytes(16));
         u5EvidenceEvent($id, $attempt, $role, 'started', $key);
         $message = "Submission: ".$id."\r\nDelivery: ".$attempt;
+        $subject = 'Form submission '.$id;
+        if ($role === 'receipt' && isset($record['receipt'])) {
+            $copy = $record['receipt'];
+            $body = base64_decode($copy['body_b64'], true);
+            if (($copy['format'] ?? '') !== 'form-copy-1' || $body === false) {
+                throw new RuntimeException('Invalid retained receipt.');
+            }
+            $subject = $copy['subject'];
+            $message .= "\r\n\r\n".$body;
+        }
         if ($role !== 'receipt') {
             $message .= "\r\nForm: ".$record['form']."\r\nAuthenticated sender: ".$source['login_email']
                 ."\r\nContact: ".($source['form_email'] ?? '')."\r\nComparison: ".$source['comparison']
@@ -241,7 +290,7 @@ function u5EvidenceSend($record, $key, $internalBody) {
         }
         $accepted = false;
         try {
-            $accepted = u5mail_send(array('from'=>$sender, 'to'=>array($to), 'subject'=>'Form submission '.$id, 'body'=>$message)) === true;
+            $accepted = u5mail_send(array('from'=>$sender, 'to'=>array($to), 'subject'=>$subject, 'body'=>$message)) === true;
         } catch (Throwable $e) {
             // An interrupted hand-off may have reached the transport. Never replay it here.
         }
@@ -265,6 +314,13 @@ function u5EvidenceSubmit($name, $owner, array $identity, $head, $data, $interna
     $id = bin2hex(random_bytes(16));
     $record = array('id'=>$id, 'utc'=>gmdate('Y-m-d\TH:i:s\Z'), 'form'=>u5mail_utf8($name),
         'account_key'=>u5mail_utf8(u5flatidnlower($_SERVER['PHP_AUTH_USER'])), 'identity'=>$identity, 'head_b64'=>base64_encode($head), 'data_b64'=>base64_encode($data), 'destinations'=>$destinations);
+    if ($_POST['em2cu'] === 'copy' && isset($destinations['receipt'])) {
+        $subject = u5mail_utf8($_POST['thankssubject']);
+        if (preg_match('/[\r\n\x00]/', $subject)) throw new RuntimeException('Invalid receipt subject.');
+        $subject = trim($subject) === '' ? 'Form submission '.$id : $subject.' ['.$id.']';
+        $record['receipt'] = array('format'=>'form-copy-1', 'subject'=>$subject,
+            'body_b64'=>base64_encode(u5mail_utf8($internalBody)."\r\n\r\n".u5mail_utf8($_POST['thanksgreetings'])));
+    }
     $values = array($name, $head, $data, time(), $_SERVER['REMOTE_ADDR'], u5flatidnlower($_SERVER['PHP_AUTH_USER']),
         date('Y.m.d H:i:s'), time(), u5EvidenceEnvelope($record,$key));
     $sql = 'INSERT INTO formdata (formname,headcsv,datacsv,time,ip,authuser,humantime,lastmut,sender_evidence_json) VALUES ('
