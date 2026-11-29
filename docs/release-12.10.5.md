@@ -24,4 +24,4 @@ Use the normal complete release update and preserve local configuration, content
 
 Verify an ordinary metadata edit, save, close and fresh reopen. In a separately signed-out test profile, open an editor URL with both `typ` and `name`, complete SAML login, and check that it returns to the same resource with its fields intact. An existing malformed editor tab must be closed and opened again through the media list.
 
-Rollback restores the saved versions of those three files; there is no data or configuration migration to reverse. Restoring them also restores the previous return-URL defect. A production deployment and live acceptance must be recorded separately from source publication.
+Rollback restores the saved versions of those three files; there is no data or configuration migration to reverse. Restoring them also restores the previous return-URL defect.
