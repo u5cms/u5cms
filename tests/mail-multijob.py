@@ -139,7 +139,7 @@ foreach(array(40=>0,41=>3,42=>7) as $job=>$size){
             assert set(observed)==set(expected) and len(observed)==10,observed
             for q in final['queue']:assert int(q['nextmail'])==int(q['numa']) and int(q['done'])==1,q
             for m in final['mail']:
-                actual=[a for a in m['mailsentto'].split(',') if a]
+                actual=[a for a in (m['mailsentto'] or '').split(',') if a]
                 wanted=[a for a,(j,n) in expected.items() if j==int(m['id'])]
                 assert sorted(actual)==sorted(wanted),(m,wanted)
             before=snapshot();n=len(smtp.messages)
