@@ -67,6 +67,10 @@ if ($result === false) {
 
 Open `index.php?c=evaluationreport&l=en` as the analyst. Expect four rows in the submission order. The first has **Sample A**, **+1**, **Map reading; bring a compass** and **Not present**. The second preserves **Zürich – café**. The third displays **A < B & C > D** as text. The fourth has an empty comment and **Not present** in the last column.
 
+![The actual PHP report displaying four evaluations, the recovered semicolon and comparison signs, an empty comment and Not present for the absent field.](../images/handbook/15-gfdf-report.png)
+
+Use the fourth row as a deliberate check: its **Comment** cell is empty because the question exists but the respondent left it blank. Its **Missing field** cell says **Not present** because `not_a_question` does not exist at all. A helper which shows Sample D's reference in that last cell has confused “not found” with position zero.
+
 Open the same address signed out: it must ask for login. A missing field returns `null`; a present but empty comment returns an empty string. In particular, an absent name must not accidentally return the record's first value.
 
 ## Understand the five operations

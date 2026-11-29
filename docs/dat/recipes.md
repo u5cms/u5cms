@@ -17,7 +17,7 @@ Save the following in `evaluationdat`'s English source. The `<table>` and `<ul>`
 ```text
 [[[[Practice evaluation views]]]]
 [h:]
-<h2>All four new responses</h2>
+<h2>New responses</h2>
 <table id="evaluation-dat">
 <thead><tr><th>Reference</th><th>Score</th><th>Session</th><th>Comment</th></tr></thead>
 <tbody>
@@ -49,6 +49,10 @@ Save the following in `evaluationdat`'s English source. The `<table>` and `<ul>`
 | Non-answer label | Exactly one `No numerical answer` |
 | Staff-reviewed list | Empty |
 
+![The actual DAT recipe page showing the four response rows, newest reference, different field separators and one non-answer label.](../images/handbook/14-dat-recipes.png)
+
+Compare one region at a time with the table above. In particular, **No numerical answer** appears once even though four records are selected: the replacement applies only to the stored `+9` value.
+
 Sample A's comment retains its semicolon; Sample B retains its accents; Sample C's comparison signs appear as text. Leave DAT's output mode at zero/default for these visitor-supplied comments.
 
 The `@@` separates successive **between-field** snippets: the first gap gets ` attended `, the second gets `; score `. The final closing `</li>` belongs in **g**, after the last field. Conditional replacement in positions **l/m** changes field output; it does not remove a record's wrappers. This conditional example therefore uses no per-record wrappers.
@@ -58,6 +62,14 @@ The `@@` separates successive **between-field** snippets: the first gap gets ` a
 1. In **Form data → workshopevaluation → html**, open **1) new**. On **Sample A** type `publish-summary` in the **Notes** field, then click outside it. Notes save automatically as you type/change them; the small row indicator briefly turns green after saving. Change that same row to **4) done**.
 2. Refresh `index.php?c=evaluationdat&l=en`. The new-response table now has three rows and the staff-reviewed list has one item: **Sample A**.
 3. Move Sample A back to **1) new**. The reviewed list becomes empty and the table returns to four rows. The note can remain; the selection requires **both** its matching note and status `4`.
+
+![The actual record review controls, with the status selector marked 1 and the publish-summary note marked 2.](../images/handbook/16-review-note-and-status.png)
+
+Enter `publish-summary` in **2** and choose **4) done** in **1**. These controls are on Sample A's own row. Changing another row's status will publish that other row instead.
+
+This picture captures the change before refreshing the data view. The row can remain visible under the previous **1) new** selection until you refresh; the separate DAT result already applies its current saved status.
+
+![The actual DAT result after review: three rows remain new and Sample A appears in the staff-reviewed list.](../images/handbook/17-reviewed-dat-result.png)
 
 Notes matching is a substring match. It is an editorial selection mechanism, not a separate account permission. Anyone allowed to read `evaluationdat` receives the rows its commands select. For personal records, use [SELF on both list and detail pages](../dat.md#show-each-contributor-their-own-courses).
 

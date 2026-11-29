@@ -6,6 +6,8 @@
 
 **[Read the u5CMS handbook](docs/README.md)** — practical guides, complete page sources and reproducible exercises in British English.
 
+**[Start with the illustrated questionnaire lesson](docs/questionnaires.md)**: create the objects, paste the source, submit the pictured answers and check their chart. The handbook also shows the [two mailing previews](docs/serial-mail.md#compare-the-two-real-previews) and the [calendar-to-saved-list example](docs/calendar.md#2-choose-save-and-reopen).
+
 u5CMS is a multilingual content management system with reusable page objects, media, protected areas and forms backed by MariaDB/MySQL. Start with the task you want to complete:
 
 | I want to… | Step-by-step guide |
