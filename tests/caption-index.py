@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='u5-caption-preserve-') as temp:
  fixture=json.loads(subprocess.check_output(PHP+[str(factory),str(site)],text=True))
  helper=work/'query.php';helper.write_text("""<?php $_SERVER['HTTP_HOST']='localhost';$_SERVER['REQUEST_URI']='/';require 'connect.inc.php';mysql_query('SET NAMES utf8mb4');$r=mysql_query($argv[1]);if(!$r)throw new RuntimeException(mysql_error());$a=array();if($r!==true)while($v=mysql_fetch_assoc($r))$a[]=$v;echo json_encode($a);""")
  def sql(q):return json.loads(subprocess.check_output(PHP+[str(helper),q],cwd=site,text=True))
- with (site/'config.php').open('a') as f:f.write("\n$usesessioninsteadofbasicauth='no';$checksaveversionconflictinbackend='all';\n")
+ with (site/'config.php').open('a') as f:f.write("\n$usesessioninsteadofbasicauth='no';$checksaveversionconflictinbackend='all';$excludedobjecttypesinsearchresults='';\n")
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
  router=work/'router.php';router.write_text("<?php $_SERVER['HTTPS']='on';return false;")
  log=(work/'php.log').open('wb')
