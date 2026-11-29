@@ -41,7 +41,7 @@ Then use **Revoke** for the current profile. The existing ordinary session can s
 
 ## Observed results
 
-The local HTTPS/Chromium walkthrough passed 19 scenarios, including host-alias separation, independent allowances, account switching, invalid limits, origin checks and CSRF rejection. It used the actual management page, ordinary login endpoint and production authentication hooks with disposable accounts and a real MariaDB database. It did not contact AGOV, a cloud-browser service or a production CMS.
+The local HTTPS/Chromium walkthrough passed 19 scenarios, including host-alias separation, independent allowances, account switching, invalid limits, origin checks and CSRF rejection. It used the actual management page, ordinary login endpoint and production authentication hooks with disposable accounts and a real MariaDB database. All provider and CMS interactions were local to the fixture.
 
 An initial run exposed a real form failure: `Referrer-Policy: no-referrer` caused Chromium to send `Origin: null` on the page's own POST. The origin guard correctly refused it. Using `Referrer-Policy: same-origin` allows that same-origin form to supply its origin while withholding referrers from other origins. The repeated exercise then passed; cross-origin submissions and incorrect CSRF tokens still received HTTP 403.
 
