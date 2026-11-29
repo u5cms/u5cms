@@ -43,6 +43,7 @@ with tempfile.TemporaryDirectory(prefix='u5-caption-preserve-') as temp:
   for editor in ('meta','metai'):
    for engine in ('chromium','firefox'):
     name='caption'+editor+engine
+    sql("INSERT INTO resources(name,typ,deleted,lastmut,logins,content_1) VALUES('source"+name+"','p',0,100,'?reader:old-secret;','["+name+"]')")
     sql("INSERT INTO resources(name,typ,deleted,lastmut,logins,key_1,key_2,key_3,key_4,key_5,content_1,title_1,desc_1,content_2,title_2,desc_2) VALUES('"+name+"','a',0,100,'?reader:old-secret;','old-key','',NULL,'Müller','clé','old caption','old alt','old desc','','','')")
   env=dict(os.environ,U5_CAPTION_SITE=str(site),U5_CAPTION_QUERY=str(helper),U5_CAPTION_ORIGIN=origin)
   subprocess.run(['node',str(LAB/'caption-preserve.cjs')],env=env,check=True)
