@@ -76,6 +76,17 @@ if (!str_starts_with($scenario,'legacy-') && !in_array($scenario,['off','writer'
     checked("INSERT INTO saml_response_archive VALUES (7,'response-fixture','sp-fixture','issuer-fixture','$attr','$raw','$digest')");
 }
 $html='<form name="u5form"><input name="youremail"><input name="message_mandatory"><input type="hidden" name="ouremail" value="owner@example.org"><input type="hidden" name="em2me" value="on"><input type="hidden" name="em2cu" value="on"></form>';
+if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','missing-consent','invalid-consent'],true)) {
+    $extra='<select name="consent_mandatory"><option value=""></option><option value="I confirm my personal declaration.">I confirm.</option></select>'
+        .'<input type="hidden" name="thankssubject" value="Receipt caf&#233;">'
+        .'<input type="hidden" name="thankstext" value="Important information: retained fixture notice.">'
+        .'<input type="hidden" name="thanksgreetings" value="Example Office">'
+        .'<input type="hidden" name="authuser" value="">'
+        .'<input type="hidden" name="hash" value="">'
+        .'<input type="hidden" name="nt2cu" value="authuser,hash,nt2cu,em2cu,in2my,em2me,nt2me,qv2bo,ed2cu">';
+    $html=str_replace('</form>',$extra.'</form>',$html);
+    if (str_starts_with($scenario,'copy')) $html=str_replace('name="em2cu" value="on"','name="em2cu" value="copy"',$html);
+}
 if (in_array($scenario,['ordinary-monofill','protected-monofill'],true)) {
     $html .= '<!-- ifrmonofill -->';
     $allowmultiu5formloginsonfrontendpages='yes';
@@ -87,7 +98,7 @@ checked("INSERT INTO resources VALUES ('caseform',0,'".mysql_real_escape_string(
     (site / 'mail/delivery.php').write_text("""<?php
 function u5mail_send($message) {
     file_put_contents(getcwd().'/mails.jsonl',json_encode($message)."\\n",FILE_APPEND);
-    return $GLOBALS['scenario']!=='uncertain';
+    return !str_ends_with($GLOBALS['scenario'],'uncertain');
 }
 """)
     (site / 'zendmail.php').write_text("""<?php
@@ -113,8 +124,16 @@ $_SERVER['REMOTE_ADDR']='127.0.0.1';
 $_SERVER['HTTP_HOST']='site.example';
 $_SERVER['PHP_AUTH_USER']=$scenario==='wrong-account' ? 'wrong@example.org' : 'sender@example.org';
 $_GET=['n'=>'caseform','l'=>'de'];
-$_POST=['youremail'=>$scenario==='changed' ? 'other@example.org' : 'sender@example.org','message_mandatory'=>'A message',
+$_POST=['youremail'=>in_array($scenario,['changed','copy-changed'],true) ? 'other@example.org' : 'sender@example.org','message_mandatory'=>'A message',
     'ouremail'=>'untrusted@example.org','em2me'=>'off','em2cu'=>'on'];
+if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','missing-consent','invalid-consent'],true)) {
+    $_POST+=['consent_mandatory'=>'I confirm my personal declaration.','thankssubject'=>'Forged subject','thankstext'=>'Forged notice',
+        'thanksgreetings'=>'Forged greeting','authuser'=>'forged@example.org','hash'=>'forged-hash','nt2cu'=>''];
+}
+if ($scenario==='forged-copy') $_POST['em2cu']='copy';
+if ($scenario==='missing-consent') unset($_POST['consent_mandatory']);
+if ($scenario==='invalid-consent') $_POST['consent_mandatory']='No';
+if ($scenario==='missing-required') unset($_POST['message_mandatory']);
 if ($scenario==='missing') unset($_POST['youremail']);
 if ($scenario==='custom-edit'||$scenario==='custom-edit-explicit') $_POST['ed2cu']='on';
 $u5Initial=$_POST;
@@ -162,7 +181,8 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
     for scenario in ['unset','off','writer','custom-edit','custom-edit-explicit','same','changed','missing','expired',
                      'digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer','uncertain','edit-delete','legacy-cleanup','secure-cleanup',
                      'legacy-view-formdata_n','legacy-view-formdata_h','legacy-view-formdata2','legacy-view-formdatamail',
-                     'secure-view-formdata2','secure-view-formdatamail','ordinary-monofill','protected-monofill']:
+                     'secure-view-formdata2','secure-view-formdatamail','ordinary-monofill','protected-monofill',
+                     'copy','copy-changed','copy-uncertain','forged-copy','missing-consent','invalid-consent','missing-required']:
         for name in ['results.json','mails.jsonl','export.csv','writer.txt']:
             (site / name).unlink(missing_ok=True)
         run = subprocess.run([PHP, 'worker.php', scenario], cwd=site, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -179,7 +199,8 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
             assert (site/'fileversions/useruploads/old.dat').exists()==scenario.startswith('secure-')
         if scenario == 'protected-monofill':
             assert status == 409 and not rows and not mails and not events, (scenario, status, len(rows))
-        elif scenario in ['expired','digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer']:
+        elif scenario in ['expired','digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer',
+                           'missing-consent','invalid-consent','missing-required']:
             assert not rows and not events and not mails and status in [403,409,503], (scenario,status)
         elif scenario.startswith('legacy-') or scenario in ['unset','off','writer','custom-edit','custom-edit-explicit','ordinary-monofill']:
             expected = 0 if scenario=='writer' else 2 if scenario.startswith('custom-edit') else 1
@@ -194,18 +215,29 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
             envelope = json.loads(rows[0]['sender_evidence_json'])
             record = envelope['record']
             assert all(row['sender_evidence_json']==rows[0]['sender_evidence_json'] for row in rows)
-            expected = 'changed' if scenario=='changed' else 'missing' if scenario=='missing' else 'match'
+            expected = 'changed' if scenario in ['changed','copy-changed'] else 'missing' if scenario=='missing' else 'match'
             assert record['identity']['comparison']==expected
             assert len(events)==2*len(mails) and len(mails)==(2 if scenario=='missing' else 3), (scenario,len(events),len(mails))
-            assert {e['event_state'] for e in events}=={'started','unconfirmed' if scenario=='uncertain' else 'accepted'}
+            assert {e['event_state'] for e in events}=={'started','unconfirmed' if scenario.endswith('uncertain') else 'accepted'}
             for message in mails:
                 assert 'untrusted@example.org' not in message['to']
                 assert record['id'] in message['body'] and 'PHA6UmVzcG9uc2U' not in message['body']
                 if message['to'][0] not in ['admin@example.org','owner@example.org']:
-                    assert 'A message' not in message['body'] and 'Authenticated sender' not in message['body']
+                    assert 'Authenticated sender' not in message['body']
+                    if scenario.startswith('copy'):
+                        import base64
+                        retained = record['receipt']
+                        body = base64.b64decode(retained['body_b64']).decode('utf8')
+                        assert retained['format']=='form-copy-1' and message['body'].endswith(body)
+                        assert message['subject']==retained['subject']=='Receipt café ['+record['id']+']'
+                        assert 'A message' in body and 'Important information: retained fixture notice.' in body
+                        assert 'I confirm my personal declaration.' in body and body.endswith('Example Office')
+                        assert not any(value in body for value in ['Forged','forged@','forged-hash','authuser:','hash:','nt2cu:'])
+                    else:
+                        assert 'A message' not in message['body'] and 'receipt' not in record
             if scenario in ['changed','edit-delete']:
                 assert b'Sender evidence;' in (site/'export.csv').read_bytes()
                 assert b'"verified"' in (site/'export.csv').read_bytes()
-            if scenario=='uncertain':
+            if scenario.endswith('uncertain'):
                 assert b'Mail delivery is unconfirmed' in run.stdout
         print(scenario, 'OK', flush=True)
