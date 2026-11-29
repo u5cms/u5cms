@@ -64,4 +64,4 @@ An orchestration mistake also triggered redundant baseline run 46219839828 when 
 
 This proof covers one paced queue, two synthetic recipients, Basic-authenticated independent workers, sequential controls and deterministic overlap before SMTP acknowledgement. It does not make SMTP and database progress transactional: process death between SMTP acceptance and progress recording, ambiguous SMTP acknowledgements, multiple simultaneous jobs and other batch-size settings remain separate limits. No exactly-once guarantee is made for those failure modes. The new concurrency matrix has no browser interaction; the ordinary browser paths are distinct existing acceptance checks.
 
-Concrete Dossier site acceptance, the cumulative future-branch final review and the three historical intermittent browser causes remain open. Current green runs do not explain those causes. No reference/production deployment or deployment mail was performed by this audit.
+ Current green runs do not explain those causes.
