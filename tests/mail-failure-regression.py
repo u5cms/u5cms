@@ -129,10 +129,10 @@ echo "seeded";
                     assert len(smtp.attempts)==len(actual)+(phase!='none'),smtp.attempts
                     before=snapshot();nothing=call(0);assert 'nothing to send' in nothing['text'];assert snapshot()==before
                     ok=actual==expected and all(prefixes)
-                    result={'revision':os.environ['U5_AUDIT_REVISION'],'batch':batch,'phase':phase,'failed_position':position,'functional_pass':ok,'accepted':actual,'attempts':smtp.attempts,'prefixes':prefixes,'cursors':[int(x['queue'][0]['nextmail']) for x in states],'final':final['queue']}
+                    result={'revision':os.environ.get('U5_AUDIT_REVISION',os.environ.get('GITHUB_SHA','working-tree')),'batch':batch,'phase':phase,'failed_position':position,'functional_pass':ok,'accepted':actual,'attempts':smtp.attempts,'prefixes':prefixes,'cursors':[int(x['queue'][0]['nextmail']) for x in states],'final':final['queue']}
                     results.append(result);print('MAIL_FAILURE_CASE '+json.dumps(result),flush=True)
                     if os.environ.get('U5_EXPECT_RECOVERY','1')=='1':assert ok,result
-        print('MAIL_FAILURE_SUMMARY '+json.dumps({'revision':os.environ['U5_AUDIT_REVISION'],'complete_cases':len(results),'passed':sum(x['functional_pass'] for x in results),'failed':sum(not x['functional_pass'] for x in results),'accepted_messages':sum(len(x['accepted']) for x in results)}),flush=True)
+        print('MAIL_FAILURE_SUMMARY '+json.dumps({'revision':os.environ.get('U5_AUDIT_REVISION',os.environ.get('GITHUB_SHA','working-tree')),'complete_cases':len(results),'passed':sum(x['functional_pass'] for x in results),'failed':sum(not x['functional_pass'] for x in results),'accepted_messages':sum(len(x['accepted']) for x in results)}),flush=True)
     finally:
         smtp.shutdown();smtp.server_close()
         for proc in servers:proc.terminate();proc.wait(timeout=10)
