@@ -1,0 +1,55 @@
+name: Current maintained-line upgrade
+
+on:
+  push:
+    branches: ['audit/current-line-upgrade-20261129']
+    paths: ['tests/current-line-upgrade.py', 'tests/current-line-upgrade-browser.cjs', '.github/workflows/current-line-upgrade.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, exif
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable=0, opcache.enable_cli=0
+      - name: Install isolated browser dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Verify exact-source upgrade chains
+        run: |
+          python3 -m py_compile tests/current-line-upgrade.py
+          node --check tests/current-line-upgrade-browser.cjs
+          python3 tests/current-line-upgrade.py
