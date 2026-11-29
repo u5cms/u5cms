@@ -86,6 +86,8 @@ For a service restricted to personal submissions, state clearly that the person 
 
 Use the existing CMS form and required fields. A native collapsible notice can contain the longer explanation, with the acceptance field referring to its exact heading. Keep the declaration visible and understandable before submission. Retain the language and the exact notice/acceptance text applicable to each release of the form. **The standard envelope does not automatically archive the rendered page, every included CMS text or the notice version.** A hidden version field alone is client-supplied data; it is not proof of what the server displayed. Record the authoritative form version and its deployment period through the controlled records process, or document a separately validated server-side capture.
 
+From 12.10.22, the explicit [native copy mode](setup.md#optional-native-form-copy-121022-or-later) additionally protects the server-assembled receipt subject and body in the original envelope. Putting the complete information text in `thankstext` retains that plain-text version with the submission. This does not capture the whole rendered page or establish which parts the person actually read. Required native controls are checked against the stored form; a required select value must be one of its enabled options.
+
 ### Swiss federal example: distinguish authority from mechanism
 
 The legal basis depends on the particular service and procedure. In Switzerland, Article 14 paragraph 2bis of the Code of Obligations associates handwritten-signature equivalence with a qualified electronic signature combined with a qualified timestamp, subject to the stated reservations. This HMAC mechanism does not meet that description.[^signature]

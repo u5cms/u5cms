@@ -125,10 +125,30 @@ This example sends the form-owner notification and, when a contact is supplied, 
 | `ouremail` | One approved internal owner address; empty uses `$mymail`. |
 | `in2my` | `off` disables the operator notification; other values enable it. |
 | `em2me` | `off` disables the owner notification; other values enable it. |
-| `em2cu` | `off` disables the contact receipt; otherwise it is attempted when a contact is present. |
+| `em2cu` | `off` disables the contact receipt; `on` sends references only. From 12.10.22, `copy` explicitly enables the native form copy described below. A contact address must be present. |
 | `youremail` / `youremail_mandatory` | Optional / required contact field. Use one; conflicting addresses are rejected. |
 
 Delivery controls are read again from the stored, server-rendered form. A browser changing hidden fields cannot choose a different internal destination. Mail uses the evidence module's subject and reference format; ordinary custom thank-you mail text does not replace that receipt format.
+
+### Optional native form copy (12.10.22 or later)
+
+When the approved service requires the sender to receive their submitted fields and important information, replace the example's `em2cu` control with `copy` and add the normal thank-you controls:
+
+```html
+<input type="hidden" name="em2cu" value="copy">
+<input type="hidden" name="thankssubject" value="Your message – copy and important information">
+<input type="hidden" name="thankstext" value="Retain this copy. Your message will be processed by the responsible team. Put the complete applicable information here when it must be retained with the submission.">
+<input type="hidden" name="thanksgreetings" value="Example Office">
+<input type="hidden" name="nt2cu" value="authuser,hash,em2me,em2cu,in2my,nt2me,nt2cu,qv2bo,ed2cu">
+```
+
+Use **one** `em2cu` input, replacing the previous one. `thankstext` precedes the native question/value copy; `thanksgreetings` follows it. `nt2cu` excludes the listed field names from that copy; `qv2bo=off` suppresses the question/value section altogether. The subject receives the submission ID in brackets; an empty subject uses the module's default. Subject line breaks and NUL bytes are rejected before storage.
+
+The module retains the assembled UTF-8 subject and body in the protected original envelope. Each receipt still carries its submission and delivery references. The stored form controls decide the mode and text; changing hidden values in the browser cannot enable a copy or replace the server's notice. The module does not add internal identity metadata or the original SAML response to a receipt.
+
+The contact address is not independently verified and may differ from the authenticated account. A copy can therefore disclose the submitted content to that address. Enable this only for an approved process, explain it to the sender, make the address check clear and exclude unsuitable fields with the native controls. Test the exact delivered contents; reference-only receipts remain the default.
+
+In evidence mode, the server also checks that the stored form's enabled `_mandatory` controls are present and non-empty. A required select must contain one of its offered, enabled option values. Use an explicit declaration as the option value when those words should appear in the protected original and receipt.
 
 ## 6. Accept and release
 
