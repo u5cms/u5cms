@@ -1,6 +1,6 @@
 from pathlib import Path
 from importlib import import_module
-import email, email.policy, http.client, http.server, json, os, re, shutil, socket, ssl, subprocess, tempfile, threading, time
+import email, email.policy, http.client, http.server, json, os, re, shutil, signal, socket, ssl, subprocess, tempfile, threading, time
 
 root = Path(os.environ.get('U5_DOCUMENTATION_SOURCE', Path(__file__).resolve().parent.parent)).resolve()
 lab = Path(__file__).resolve().parent
@@ -64,7 +64,9 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         copy = root/'docs/examples/pages'/(name+'.txt')
         if copy.read_text(encoding='utf-8').rstrip('\n') != source:
             raise ValueError('Downloadable page source differs from the tutorial: '+name)
-    pages.update({name: [source, source, True] for name, source in example_pages.items()})
+    pages.update({name: [source, source, True] for name, source in example_pages.items()
+                  if not (os.environ.get('U5_DOCUMENTATION_ILLUSTRATIONS')
+                          and name in {'workshopevaluation', 'evaluationthanks'})})
     insert = """
         $_SERVER['REQUEST_URI'] = '/';
         $_SERVER['HTTP_HOST'] = 'localhost';
@@ -108,7 +110,10 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         fixture_config.write(f"\n$canonicalprotocolanddomain='https://localhost:{tls_port}';\n")
     backend_port = port()
     server_log=(directory/'php.log').open('wb')
-    server=subprocess.Popen(php+['-d','opcache.enable=0','-S','127.0.0.1:'+str(backend_port),'-t',str(site),str(router)],cwd=site,stdout=server_log,stderr=server_log)
+    server_environment = os.environ.copy()
+    if os.environ.get('U5_DOCUMENTATION_ILLUSTRATIONS'):
+        server_environment['PHP_CLI_SERVER_WORKERS'] = '4'
+    server=subprocess.Popen(php+['-d','opcache.enable=0','-S','127.0.0.1:'+str(backend_port),'-t',str(site),str(router)],cwd=site,stdout=server_log,stderr=server_log,env=server_environment,start_new_session=True)
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(directory/'cert.pem',directory/'key.pem')
     proxy.socket=tls.wrap_socket(proxy.socket,server_side=True)
     thread=threading.Thread(target=proxy.serve_forever,daemon=True);thread.start()
@@ -152,6 +157,6 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         print((output/'trusted-browser-observations.json').read_text())
         subprocess.run(['node',str(lab/'documentation-content.cjs')],env=environment,check=True)
     finally:
-        proxy.shutdown();proxy.server_close();server.terminate();server.wait(timeout=10)
+        proxy.shutdown();proxy.server_close();os.killpg(server.pid, signal.SIGTERM);server.wait(timeout=10)
         shutil.copyfile(directory/'php.log',output/'documentation-server.log')
         subprocess.run(php+[str(root/'tests/rename-web-fixture.php'),'cleanup',fixture['database']],check=True)

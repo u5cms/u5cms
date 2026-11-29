@@ -4,6 +4,10 @@
 
 If this is your first visit to the backend, start with [Create and publish your first page](first-page.md). It takes you from the page list to a saved page you can share. If you already have a site open, choose the task below that matches what you want to change.
 
+**Start with a pictured lesson:** [Build the workshop questionnaire](questionnaires.md). Follow the marked controls from a new page to a saved response, then [read the actual chart](statistics.md). Every picture uses the same invented objects and answers as the copyable source.
+
+![The real workshop questionnaire used in the illustrated lesson, filled with its first practice response.](images/handbook/04-questionnaire-filled.png)
+
 ## Learn through complete examples
 
 Each tutorial gives the page object names, complete source to paste, the next action and the result to check. Create new exercise objects on a practice installation. Keep existing pages and shared fragments until you have checked what uses them.

@@ -8,9 +8,26 @@ Use one form per step. Its hidden `thanks` field opens the next page after u5CMS
 
 **For** form authors and editors with access to **Form data**. **Version** checked on u5CMS 12.10.4 and rechecked on 12.10.20. **You need** a test installation, four page objects and separate browser profiles. The exercise uses a named survey with one response per email address as its working assumption.
 
+## What Alex will see
+
+Alex chooses **Map reading** on the first page, then supplies **Alex / Online** on the second. The same email address appears on both. You will create these two real screens from the four page sources below.
+
+![The actual first survey step with Alex's plus address, Map reading selected and Save and continue.](../images/handbook/09-survey-step-one.png)
+
+![The actual second survey step with the same prefilled address, Alex, Online and Finish survey.](../images/handbook/10-survey-step-two.png)
+
 ## 1. Create the four pages
 
 In the backend, create the page objects below and paste each example into its English content field. Give them the same reading permissions and keep the object and field names identical in each language. If a page called `youremail` already exists, inspect it before using it. Other forms may include it. A separate exercise can use another fragment name if both includes are updated to match.
+
+| Create this exact object | What to paste | How it is reached |
+| --- | --- | --- |
+| `youremail` | The shared email-field source | Included inside each form with `[$$$:youremail]` |
+| `workshopthanks` | The completion heading | The final form's `thanks` value |
+| `workshopformat` | The second-step form | The first form's `thanks` value |
+| `workshopchoice` | The first-step form | Your starting browser address |
+
+Create the objects in that order so that each destination already exists when you try the step leading to it. For every object use **P → new → name is available → insert new item**, select **English**, paste the complete matching source and choose **s**. The [pictured page-creation procedure](../questionnaires.md#1-create-the-two-objects) shows these controls.
 
 ### `youremail`
 
@@ -89,6 +106,10 @@ The first two pages each contain a separate form and one copy of the shared fiel
 ## 3. Match the two exports
 
 Open **S → special functions → form data**. On the `workshopchoice` row select **xls** to download its CSV. Repeat for `workshopformat`. Import both files as UTF-8 with a semicolon delimiter. Keep the first export as the list of starts. Match each `youremail*` in that list to the same column in the second export and bring across `firstname*` and `attendance*`. Keep unmatched starts visible.
+
+![The actual Form data list, with the xls links for workshopchoice and workshopformat marked.](../images/handbook/11-survey-export-links.png)
+
+In the picture, **1** downloads the starts from `workshopchoice`; **2** downloads the finishes from `workshopformat`. Save them as `workshopchoice.csv` and `workshopformat.csv` so the command in the next section can use those exact filenames. Do not join the records by their database IDs: each step creates its own IDs.
 
 | Address from step one | Workshop | First name from step two | Attendance |
 | --- | --- | --- | --- |

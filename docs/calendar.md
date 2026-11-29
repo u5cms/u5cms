@@ -8,6 +8,10 @@ Use the calendar scripts shipped with u5CMS to choose a date in a form, save it,
 
 **For** page authors. **Version** exercised on stable 12.10.20. **You need** a practice installation with its shipped `calendar/` directory, page creation rights and **Form data** access for inspection.
 
+## What you will build
+
+An organiser enters **Map reading**, chooses **18 February 2027** in the popup, saves the form and sees that date in the event list. A second entry demonstrates the list's order. The pictures below come from that exact example.
+
 ## 1. Create three page objects
 
 | Object | Purpose |
@@ -90,6 +94,14 @@ Calendar.setup({
 3. Enter **Library**, then select **Save workshop date**. On the confirmation page choose **View workshop dates**. Expect **Map reading | 2027-02-18 | Library**.
 4. Add **Bookbinding**, **2027-01-12**, **Studio**. The list shows the two rows in **entry order**, so January is second here. Refresh the direct `events` address: both saved dates remain.
 5. In **Form data → evententry → html**, inspect `eventdate*`. The stored values are ISO-style date strings. Export the data and sort that date column ascending in a spreadsheet to put January first.
+
+![The actual calendar popup open at February 2027, with the date field marked 1 and day 18 marked 2.](images/handbook/18-calendar-date-picker.png)
+
+**1** is the field that will be saved. **2** is the day to select. After clicking **2**, check **1** contains `2027-02-18` before submitting. The popup's month heading matters: selecting an 18 in another month would store another date.
+
+![The actual saved workshop list showing Map reading on 2027-02-18 at Library, followed by Bookbinding on 2027-01-12 at Studio.](images/handbook/19-calendar-saved-dates.png)
+
+Your first saved row must match the first row in this picture. Then add the second row. The earlier January date deliberately appears second because this list orders by entry ID. This gives you a visible check of what `id ASC` actually does.
 
 The text field remains available for keyboard entry. Its browser pattern checks the shape, not the existence of a calendar date. The CMS's mandatory check rejects empty values; it does not add business rules such as “must be in the future”. A booking or date-critical application needs those rules in its own validation before relying on a manually entered date.
 

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
+const {picture, enabled: picturesEnabled} = require('./documentation-illustrations.cjs');
 
 async function exerciseHandbook({reader, open, origin}) {
     const participant = await reader('bob@example.org');
@@ -23,8 +24,16 @@ async function exerciseHandbook({reader, open, origin}) {
             await participant.getByLabel('The workshop was useful', {exact: false}).selectOption(score);
             await participant.getByLabel('Workshop session', {exact: false}).selectOption(session);
             await participant.getByLabel('What should we improve?', {exact: true}).fill(comments);
+            if (reference === 'Sample A') await picture(participant, '04-questionnaire-filled');
             await participant.getByRole('button', {name: 'Save evaluation', exact: true}).click();
             await participant.getByRole('heading', {name: 'Evaluation saved', exact: true}).waitFor();
+            if (reference === 'Sample A') await picture(participant, '05-questionnaire-saved');
+        }
+
+        if (picturesEnabled()) {
+            await editor.setViewportSize({width: 1500, height: 1000});
+            await editor.goto(origin + '/u5admin/formdata2.php?n=workshopevaluation&s=1&f=');
+            await picture(editor, '06-four-evaluation-records', {selector: 'body', height: 470});
         }
 
         await editor.goto(origin + '/chart.php?n=workshopevaluation&s=1&f=');
@@ -45,10 +54,12 @@ async function exerciseHandbook({reader, open, origin}) {
             await cell.waitFor();
             assert.match(await cell.locator('..').innerText(), /2\s*\(50%\)/);
         }
+        await picture(editor, '07-statistics-four-responses', {height: 940});
         await editor.goto(origin + '/chart.php?n=workshopevaluation&s=1&f=compass&fdb=and');
         await editor.getByRole('heading', {name: /Workshop evaluation.*n=1/}).waitFor();
         assert.match(await editor.frameLocator('iframe[id^="chrtIfr"]').nth(0)
             .getByRole('cell', {name: 'Strongly disagree', exact: true}).locator('..').innerText(), /1\s*\(100%\)/);
+        await picture(editor, '08-statistics-compass-filter', {height: 750});
         await guest.goto(origin + '/chart.php?n=workshopevaluation&s=1');
         assert.doesNotMatch(await guest.locator('body').innerText(), /Sample A|Map reading; bring a compass/);
         console.log('PASS questionnaire statistics: four native submissions, 25% scale counts, category counts, n*=3, mean=3, sample SD=2, median=3, filtered n=1 and denied guest chart');
@@ -61,6 +72,7 @@ async function exerciseHandbook({reader, open, origin}) {
             const [reference, score, , comment] = responses[i];
             assert.deepEqual(await reportRows.nth(i).locator('td').allTextContents(), [reference, score, comment, 'Not present']);
         }
+        await picture(editor, '15-gfdf-report', {height: 380});
         await open(guest, 'evaluationreport');
         assert.doesNotMatch(await guest.locator('body').innerText(), /Sample A|Map reading; bring a compass/);
         console.log('PASS gfdf: actual report query, first field, mandatory names, missing versus empty, semicolon, Unicode, escaped comparisons and restricted page');
@@ -73,6 +85,7 @@ async function exerciseHandbook({reader, open, origin}) {
         assert.equal((await editor.locator('#evaluation-sentences li').first().innerText()).trim(), 'Sample A attended Morning; score +1');
         assert.equal(await editor.locator('#evaluation-nonanswers').innerText(), 'No numerical answer');
         assert.equal(await editor.locator('#evaluation-reviewed li').count(), 0);
+        await picture(editor, '14-dat-recipes', {height: 960});
         await editor.goto(origin + '/u5admin/formdata2.php?n=workshopevaluation&s=1&f=');
         const record = editor.getByRole('row').filter({hasText: 'Sample A'});
         const notes = record.locator('textarea');
@@ -84,9 +97,12 @@ async function exerciseHandbook({reader, open, origin}) {
         const statusSaved = editor.waitForResponse(response => new URL(response.url()).pathname.endsWith('/statussave.php'));
         await record.locator('select[id^="sel"]').selectOption('4');
         await statusSaved;
+        await picture(editor, '16-review-note-and-status', {selector: 'body', height: 440,
+            marks: [record.locator('select[id^="sel"]'), notes]});
         await open(editor, 'evaluationdat');
         assert.equal(await datRows.count(), 3);
         assert.deepEqual(await editor.locator('#evaluation-reviewed li').allTextContents(), ['Sample A']);
+        await picture(editor, '17-reviewed-dat-result', {height: 960});
         await editor.goto(origin + '/u5admin/formdata2.php?n=workshopevaluation&s=4&f=');
         const restored = editor.waitForResponse(response => new URL(response.url()).pathname.endsWith('/statussave.php'));
         await editor.getByRole('row').filter({hasText: 'Sample A'}).locator('select[id^="sel"]').selectOption('1');
@@ -102,6 +118,9 @@ async function exerciseHandbook({reader, open, origin}) {
         await participant.getByRole('button', {name: 'Choose date', exact: true}).click();
         const calendar = participant.locator('div.calendar:visible');
         await calendar.waitFor();
+        await picture(participant, '18-calendar-date-picker', {height: 720, extra: [calendar],
+            marks: [participant.getByLabel('Date* (YYYY-MM-DD)', {exact: true}),
+                calendar.locator('td.day').filter({hasText: /^18$/})]});
         const day = calendar.locator('td.day').filter({hasText: /^18$/});
         await day.click();
         assert.equal(await participant.getByLabel('Date* (YYYY-MM-DD)', {exact: true}).inputValue(), '2027-02-18');
@@ -121,6 +140,7 @@ async function exerciseHandbook({reader, open, origin}) {
         await participant.getByRole('heading', {name: 'Workshop date saved', exact: true}).waitFor();
         await open(participant, 'events');
         assert.deepEqual(await participant.locator('#workshop-dates tbody tr').allTextContents(), ['Map reading2027-02-18Library', 'Bookbinding2027-01-12Studio']);
+        await picture(participant, '19-calendar-saved-dates', {height: 360});
         console.log('PASS calendar: shipped popup, selected day 18, unchanged title, normal submit, exact stored ISO date and two-row entry-order DAT list');
 
         const output = process.env.U5_DOCUMENTATION_OUTPUT;
@@ -175,6 +195,9 @@ async function exerciseImportedMail(editor, origin) {
     await sheet.locator('input[name="target"]').fill('workshopcontacts');
     await sheet.locator('select[name="h"]').selectOption({label: '1st row in my data'});
     await sheet.locator('#csv').fill(cells);
+    await picture(sheet, '24-spreadsheet-import', {selector: 'body', height: 620,
+        marks: [sheet.locator('input[name="target"]'), sheet.locator('select[name="h"]'),
+            sheet.locator('#csv'), sheet.getByRole('button', {name: 'start import now'})]});
     await sheet.getByRole('button', {name: 'start import now'}).click();
     await sheet.waitForURL(url => url.pathname.endsWith('/formdata2.php') && url.searchParams.get('s') === '7');
     assert.equal(await sheet.locator('select[id^="sel"]').count(), 2);

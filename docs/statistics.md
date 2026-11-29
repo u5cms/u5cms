@@ -14,6 +14,10 @@ Open the chart for four practice evaluations and verify both the distributions a
 2. Choose **Chart** from that view. The resulting address contains `n=workshopevaluation`. Keep the selected status/filter while comparing the data view and the chart.
 3. The heading should report **n=4**. Locate **The workshop was useful**. Each scale option has a count and a bar; the small adjacent summary contains `n*`, `µ`, `σ` and `µ½`.
 
+![The real chart of the four practice responses: one response at each of scores 1, 3, 5 and 9, with the numerical summary and Morning/Afternoon counts.](images/handbook/07-statistics-four-responses.png)
+
+Read the picture in this order: **n=4** beside the heading, the **1 (25%)** counts next to the chosen options, then the small numerical box beside the bars. Do not start by reading the mean alone: first establish which records and how many answers the chart is describing.
+
 ## 2. Compare with the calculated result
 
 | Choice | Count | Percentage of the four selected records |
@@ -41,6 +45,10 @@ The **Workshop session** question should show **Morning: 2 (50%)** and **Afterno
 Return to the data view, filter for the single distinctive word `compass`, and open **Chart** again. The heading should now say **n=1** and **Strongly disagree** should be **1 (100%)**. Clear the filter and reopen the chart to return to the four-record result. Use one chart tab during this exercise: chart subframes obtain the current selection from browser cookies, so another chart opened in the same browser profile can change that state.
 
 The chart searches words as substrings across stored answers and metadata. Filtering for `Sample A` is not an exact-reference lookup: `Sample` occurs in every practice reference and the letter `A` also occurs in several answers. Use the distinctive comment word above for this check. Inspect the chart's own count after changing any filter.
+
+To reproduce this picture, return to **Form data → workshopevaluation → html**, type `compass` in **Filter**, select **set**, then select **Chart**. You should see **n=1** and **Strongly disagree: 1 (100%)**. Select **unset** in the data view afterwards to restore the four-response selection.
+
+![The actual chart after filtering for compass, with n=1 and one Strongly disagree answer at 100 percent.](images/handbook/08-statistics-compass-filter.png)
 
 The ordinary unqualified selection includes statuses below 5. A specific status, such as **1) new** or **4) done**, narrows it. Imported records are status 7 and need that explicit selection. A published DAT table may select a different status from your chart; compare like with like.
 

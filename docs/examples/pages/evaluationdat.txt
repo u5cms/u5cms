@@ -1,6 +1,6 @@
 [[[[Practice evaluation views]]]]
 [h:]
-<h2>All four new responses</h2>
+<h2>New responses</h2>
 <table id="evaluation-dat">
 <thead><tr><th>Reference</th><th>Score</th><th>Session</th><th>Comment</th></tr></thead>
 <tbody>

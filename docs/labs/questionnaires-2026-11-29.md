@@ -48,3 +48,7 @@ python3 tests/documentation-walkthrough.py
 The walkthrough loads all 23 named tutorial page sources and verifies their [downloadable copies](../examples/README.md) match before inserting them into its disposable site. It calls [the handbook browser checks](../../tests/documentation-handbook.cjs), the existing DAT/form/survey/mail checks, and the other documentation checks. The new cases require no new application switch or migration.
 
 The supporting export join uses Python's standard library and is available at [join-survey.py](../examples/survey/join-survey.py). Application source and release version are unchanged by this handbook expansion.
+
+## Illustrated walkthrough
+
+The [illustrated lessons](../images/handbook/README.md) use captures from the actual exercise states, including the two questionnaire objects created and saved in the backend. Source content is checked in the real save request before the questionnaire is answered. The capture helper trims unused layout space and adds labelled outlines around the controls discussed in the chapter. The PNGs retain the actual field values, counts, previews and saved results.
