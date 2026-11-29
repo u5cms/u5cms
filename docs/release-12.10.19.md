@@ -6,4 +6,4 @@ Cron dispatch now takes a non-waiting advisory lock specific to the selected dat
 
 The regression test uses the actual endpoint, two independent HTTP servers and a local SMTP receiver. It checks the competing response, personalised recipients, final queue state, minimum waiting interval and completed-queue lock release. Existing server and browser acceptance remains required on stable and all five maintained future lines.
 
-This repair prevents overlapping workers from dispatching the same queue position. It does not guarantee exactly-once delivery after a process dies between SMTP acceptance and recording progress, or after an ambiguous SMTP acknowledgement. Site-specific acceptance and the cumulative future-branch review remain separate requirements.
+This repair prevents overlapping workers from dispatching the same queue position. It does not guarantee exactly-once delivery after a process dies between SMTP acceptance and recording progress, or after an ambiguous SMTP acknowledgement.
