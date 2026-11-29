@@ -2,7 +2,7 @@
 
 Published source correction: [v12.10.16](https://github.com/u5cms/u5cms/releases/tag/v12.10.16), Release ID 461765756, published 28 November 2026 at 18:24:27 UTC. The Release API reports Latest, not draft or prerelease; its target and direct tag ref are exactly `0e704d9d78e80c1d82892966b2e7dd740cea5787`. The direct predecessor is now v12.10.15. Publication does not close the site acceptance or intermittent findings below.
 
-## Authorised scope and acceptance contract
+## Scope and test contract
 
 Investigate active-answer loss through the shipped edit/delete and MF/MFS browser paths, compare the resolved v12.9.5 source and the direct predecessor with the released stable source and all five maintained future lines, and repair only reproduced failures. No production or reference installation was changed by this isolated audit. Database contents, identities and browser input are synthetic.
 
@@ -66,4 +66,4 @@ All four logs were read. All 64 typing/undo/redo profiles and the remaining actu
 
 The first baseline diagnostic stopped at response-body access after navigation. Early draft candidates used an absent opening-head anchor, then an iframe `src` absent from the real Monofill markup. The real admin hint had to be closed before clicking Delete; personal MF tests needed the protected source page required by that feature's authentication contract. These failed/aborted fixture or draft runs are not final passing evidence. No forced click or weaker payload/ownership assertion replaces the real contract.
 
-This audit does not constitute full site-specific Dossier upload/export acceptance or acceptance of a particular migrated customer design. Custom database components are outside the runtime patch. The historical Firefox mail-popup cause and the new one-off V17 typing cause remain explicitly open. The agreed reassignment behaviour remains unchanged: a reviewer may finish a review opened before reassignment under their own identity, but cannot freshly reopen it afterwards. No deployment approval, deployment message or production rollout is supplied by this source audit.
+ Custom database components are outside the runtime patch. The historical Firefox mail-popup cause and the new one-off V17 typing cause remain explicitly open.

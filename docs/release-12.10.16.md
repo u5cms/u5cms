@@ -25,4 +25,4 @@ The new fixtures exercise loaded, paused and aborted requests, empty saved optio
 
 Deploy the complete runtime update, including the new `formdata-prefill.inc.php` helper. Preserve private configuration, the favicon and local resource content as in the normal update procedure. The existing `r/runonce.php` update mechanism remains part of that procedure; this correction introduces no additional schema or configuration migration.
 
-This runtime correction does not rewrite custom database components or replace site-specific acceptance of complete end-user workflows.
+Custom database components are not rewritten by this runtime correction.
