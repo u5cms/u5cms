@@ -6,7 +6,7 @@
 
 The **mail** view creates one message per selected form record. Put a column variable in **To**, use the participant's name in the subject and choose a sentence from their attendance preference. Preview two different records, save the job and run **test**. Only **send** starts delivery.
 
-**For** backend editors with **Form data** access and permission to contact the selected recipients. **Version** checked on u5CMS 12.10.4. **You need** a configured sender and mail transport. For a first run, use a test installation and a local mail capture or mailboxes under your control.
+**For** backend editors with **Form data** access and permission to contact the selected recipients. **Version** checked on u5CMS 12.10.4 and rechecked on 12.10.20. **You need** a configured sender and mail transport. For a first run, use a test installation and a local mail capture or mailboxes under your control.
 
 ## 1. Select the recipients
 
@@ -20,6 +20,32 @@ Open **S → special functions → form data** and choose **mail** beside the fo
 Check the status selector and any text filter. The **mail** view displays up to ten rows above the editor. The count beside the mailing area covers the whole selection. Check for repeated addresses because two selected rows with the same address can produce two messages.
 
 **Starting with a spreadsheet.** In **Form data**, choose **import from Excel**. Enter a distinct target name, paste the tab-separated cells including the header row and choose **1st row in my data** for the headings. Select **start import now**. The rows appear under **copy&paste csv/excel import** (status 7). Reopen **Form data**, choose **mail** beside that target and select status 7 there as well. With eleven imported rows you will see ten in the table and eleven in the selection count. Use the column names shown under **Available variables** for your own template.
+
+### Copy a concrete spreadsheet example
+
+You can practise the import independently of the survey. Copy these tab-separated cells into the import text area, use `workshopcontacts` as a **new** target and choose **1st row in my data**:
+
+```tsv
+email	firstname	attendance
+alex+workshop@example.org	Alex	Online
+jo@example.org	Jo	In person
+```
+
+Reopen the target's **mail** view and choose status **7) imported**. Expect two selected records. These imported headings have **no mandatory stars**. The matching mail template is:
+
+```text
+From: Workshop office <workshops@example.org>
+To: [email]
+Subject: Workshop arrangements for [firstname]
+
+Dear [firstname],
+[attendance|Online|We will send your joining link.][attendance|In person|Please meet us at the library.]
+Thank you for registering with the workshop office.
+```
+
+Put each header value into its matching mail-editor field; put only the message below the blank line into **Message**. Replace the sender with your accepted sender. The reserved recipient addresses illustrate the data; for an actual delivery exercise use a local capture or replace them with two mailboxes you control. The **test** action checks the assembled recipients and job without sending messages.
+
+Two rows with the same address are two selected records. The mailing editor is not a deduplication tool. A visible ten-row preview is also not a ten-recipient limit: use the total selection count before testing or sending.
 
 ## 2. Compose the job
 

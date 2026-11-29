@@ -1,0 +1,10 @@
+[h:]
+<a href="?c=loanentry&amp;l=en">Add an item</a>
+<table>
+<caption>My equipment</caption>
+<thead><tr><th scope="col">Item</th><th scope="col">Collection point</th><th scope="col">Actions</th></tr></thead>
+<tbody>
+[item*,place*|loanentry|ALL|SELF|1|<tr><td>|</td><td><a href="e/?n=loanentry&amp;id=$id&amp;l=en">Edit</a> <a href="d/?n=loanentry&amp;id=$id&amp;l=en">Delete</a></td></tr>|</td><td>|id ASC:dat]
+</tbody>
+</table>
+[:h]
