@@ -47,8 +47,7 @@ The [operator guide](rename.md#retry-and-recovery) covers retry and rollback.
 
 ## Backport history before the release
 
-Authorised by Stefan Minder on 18 November 2026: release 12.9.5.2 with the
-improved Rename and carry the necessary changes through the branch series.
+The 12.9.5.2 release backports resumable Rename to the stable line and carries the corresponding corrections through the development lines.
 
 Target: `12.9.5.2-Faster-Rename`.
 Starting parent: `fix/search-memory-12.9.5.1` at
@@ -59,15 +58,11 @@ Rename source inspected: `12.12.1-General-Corrections` at
 Initial remote inventory includes all 22 current branches. Rename is already
 present in the numbered branches from 12.12.1 through 12.13.0 and the audit
 branches; the earlier cumulative branches retain the legacy implementation.
-Main remains the production baseline and is not a deployment target here.
-The search work in another workspace is active; its working tree is left alone.
-Shared remote heads will be refreshed before every publication.
 
 Implementation checkpoint: the 12.9.5.2 application backport is complete; complete: implementation, branch propagation, guarded publication and remote verification have passed. The modern Rename depends on typed-code migration,
 row journals and coordinated writers. The backport must preserve the existing
 12.9.5 code-object format and templates, all five languages and configured
-reference policies. No automatic code-resource migration is authorised by this
-release. Runtime PHP 8.4.27 is available; an isolated disposable database and
+reference policies. This release does not run automatic code-resource migration. Runtime PHP 8.4.27 is available; an isolated disposable database and
 actual request/retry validation will be prepared before release.
 
 Implemented: isolated generic parsers, byte-preserving streamed row reads,
@@ -109,10 +104,10 @@ historical audit snapshots, 12.9.5.1 patch/tag and main are not rewritten.
 All branch versions and search application bytes are preserved. The machine
 report records exact starting heads and changed-path inventories.
 Published and verified: all seventeen remote heads and complete Git trees match the tested snapshots. [Commit/tree proof](rename-backport-12.9.5.2-publication.json). No further implementation is pending for this scope.
-Installed CMSs remain unchanged.
+
 
 The completed 12.9.5.1 release documentation and evidence at `e26dfb1` are retained as an additional merge parent. No inherited search application file changes.
 
 Inherited search validation on the patch: 45 streamed-memory checks (75,000,000 bytes under 16 MiB) and 55,990 legacy HTML excerpt comparisons (24 MiB input, 27,267,072-byte peak) pass.
 
-The patch application snapshot is `a66b274b59240ab26c04a6e0c00ac9e1c189367b`; subsequent completion/proof changes contain documentation only. Main is still the separate 12.9.5.1 release. No production CMS was changed.
+The patch application snapshot is `a66b274b59240ab26c04a6e0c00ac9e1c189367b`; subsequent completion/proof changes contain documentation only. Main is still the separate 12.9.5.1 release.
