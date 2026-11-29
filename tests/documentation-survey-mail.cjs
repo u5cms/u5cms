@@ -109,7 +109,7 @@ async function sendSerialMail(mail) {
     await mail.getByText(/Serial mail will be sent to all 2 records/).waitFor();
     await mail.getByRole('link', {name: 'Send serial mails to the above data selection'}).click();
     await mail.getByText('[youremail*]', {exact: true}).waitFor();
-    const list = mail.frameLocator('iframe[name="ml"]');
+    let list = mail.frameLocator('iframe[name="ml"]');
     const editor = mail.frameLocator('iframe[name="me"]').locator('form[name="form"]');
     const previewArea = mail.frameLocator('iframe[name="mp"]');
     const shown = previewArea.frameLocator('frame[name="mapr_view"]');
@@ -160,8 +160,35 @@ async function sendSerialMail(mail) {
             assert.equal(response.status(), 200);
             return response.text();
         }
-        await advanceQueue();
-        assert.equal(captured(), 1);
+        const phase = process.env.U5_MAIL_RESTART_PHASE;
+        assert.ok(['before-first', 'after-first'].includes(phase));
+        const dispatchUrl = mail.frames().find(frame => frame.name() === 'ml').url();
+        assert.ok(new URL(dispatchUrl).pathname.endsWith('/mailsend.php'));
+        if (phase === 'after-first') {
+            await advanceQueue();
+            assert.equal(captured(), 1);
+        }
+        const beforeClose = captured();
+        const backend = mail.context().pages().find(page => new URL(page.url()).pathname.endsWith('/u5admin/formdata.php'));
+        assert.ok(backend, 'The real backend remains available for reopening the mail view');
+        await mail.close();
+        assert.equal(captured(), beforeClose);
+        const reopening = backend.waitForEvent('popup');
+        await backend.getByRole('row').filter({hasText: 'workshopformat'}).getByRole('link', {name:'mail',exact:true}).click();
+        mail = await reopening;
+        await mail.getByText(/Serial mail will be sent to all 2 records/).waitFor();
+        await mail.getByRole('link', {name:'Send serial mails to the above data selection'}).click();
+        list = mail.frameLocator('iframe[name="ml"]');
+        await list.getByText('sent', {exact:true}).waitFor();
+        assert.equal(await list.getByRole('link', {name:'send',exact:true}).count(), 0);
+        const replay = await mail.request.get(dispatchUrl);
+        assert.equal(replay.status(), 200);
+        assert.match(await replay.text(), /Do not reload!/);
+        assert.equal(captured(), beforeClose);
+        if (phase === 'before-first') {
+            await advanceQueue();
+            assert.equal(captured(), 1);
+        }
         const waiting = (await advanceQueue()).match(/next sending possible in (\d+) seconds/);
         if (waiting) {
             assert.equal(captured(), 1);
@@ -170,9 +197,9 @@ async function sendSerialMail(mail) {
         }
         assert.equal(captured(), 2);
         assert.match(await advanceQueue(), /nothing to send/);
-        console.log('PASS paced serial mail: queued without delivery, one message per eligible call, empty queue after completion');
+        console.log('PASS serial-mail-restart '+JSON.stringify({phase, beforeClose, delivered:captured(), replayBlocked:true, reopenedThroughBackend:true}));
     }
-    await list.getByRole('button', {name: 'ok', exact: true}).click();
+    if (!process.env.U5_MAIL_RESTART_PHASE) await list.getByRole('button', {name: 'ok', exact: true}).click();
     await mail.waitForFunction(() => {
         try {
             const frame = document.querySelector('iframe[name="ml"]');

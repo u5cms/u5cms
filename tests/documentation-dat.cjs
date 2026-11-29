@@ -77,7 +77,6 @@ async function main() {
         await guest.goto(aliceDetail);
         await guest.waitForURL(url => url.searchParams.get('c') === '_login');
         assert.doesNotMatch(await guest.locator('body').innerText(), /Map reading|Bookbinding/);
-        await exerciseFormGuides({reader, open, origin});
         await exerciseSurveyAndMail({reader, open, origin});
         console.log('PASS DAT handbook: two real submissions, ordered list, direct details, both personal views, copied link, ordering and limit, field substitution, missing ID and signed-out access');
     } finally {

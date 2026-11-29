@@ -1,0 +1,63 @@
+name: Serial mail close and resume through actual links
+on:
+  push:
+    branches: ['audit/mail-restart-20261129']
+permissions:
+  contents: read
+jobs:
+  restart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        revision: ["9d366253417822c279692767b89dcf1ff0388c5c","27d6f6ec02f2921a3a187de6c69cea8c874dcb06","ade0955d414e01d9db74ac03f532f425afb388e2","602ad34144d07dbecf46f9fa3bb4ce4de128443d","b3e0eadd19586203d0204e4a28b6cee5e0f43fbb","43cbf468e472c356106f96a9e41320dc0449ca09","d8f5c939e1a4c086563c2ded281abee2d2e07375","928e7a71f353290910d3acefb0fe04281c4d6e9c"]
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5_MAIL_REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09
+        with:
+          php-version: '8.4'
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: Install isolated browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/browser/node_modules/playwright/cli.js" install chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Resume actual saved serial mail with isolated SMTP
+        run: |
+          set -e
+          mkdir "$RUNNER_TEMP/application"
+          git archive "$U5_MAIL_REVISION" | tar -x -C "$RUNNER_TEMP/application"
+          # Shared synthetic page sources and harness only; application runtime remains the pinned archive.
+          cp -R tests "$RUNNER_TEMP/application/"
+          cp -R docs "$RUNNER_TEMP/application/"
+          for engine in chromium firefox; do
+            for phase in before-first after-first; do
+              echo "RESTART_COORDINATE source=$U5_MAIL_REVISION browser=$engine phase=$phase"
+              U5_TEST_ENGINE="$engine" U5_MAIL_RESTART_PHASE="$phase" U5_DOCUMENTATION_SOURCE="$RUNNER_TEMP/application" python3 tests/mail-restart.py
+            done
+          done
