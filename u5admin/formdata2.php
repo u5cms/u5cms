@@ -138,7 +138,11 @@ $emails='';
 $rowaid='';
 $trattribs='onclick="cedit(this.firstChild,event)" style="background:#e1e1e1" onmouseover="this.style.background=\'#eeeeee\'" onmouseout="this.style.background=\'#e1e1e1\'"';
 
+// Render one record at a time instead of retaining the complete CSV and HTML.
+$u5TableRow='<tr '.$trattribs.'><td ondblclick="dbl(this)">';
+echo '<table>';
 for ($i_a=0; $i_a<$num_a; $i_a++) {
+$csv='';
 $row_a = mysql_fetch_array($result_a);
 if (!empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no') $u5EvidenceCells = u5EvidenceSummary($row_a, false);
 
@@ -175,9 +179,9 @@ $notesformend='</form>';
 if($noteslines==1)$notes=$notesformstart.'<input id="no'.$row_a['id'].'" name="note" style="width:'.$noteswidth.'px" type="text" '.$noteslogic.' value="'.$notesvalue.'">'.$notesformend;
 else $notes=$notesformstart.'<textarea id="no'.$row_a['id'].'" name="note" rows="'.$noteslines.'" style="width:'.$noteswidth.'px" type="text" '.$noteslogic.'><!!!u5dl_mtr!!!'.$notesvalue.'!!!u5dl_mtr!!!></textarea>'.$notesformend;
 $csv.='<a title="edit: Click here or Alt+Click anywhere" id="i'.$row_a['id'].'" style="text-decoration:none" onclick="document.cookie=\'fd2y='.$row_a['id'].'\'" href="../formdataedit.php?n='.$_GET['n'].'&a=1&id='.$row_a['id'].'"><small>'.$lnnr++.'</small><br>'.$row_a['id'].'</a>;<iframe scrolling="no" width="100%" height="3" frameborder="0" name="ifr'.$row_a['id'].'"></iframe><select onchange="ifr'.$row_a['id'].'.location.href=\'statussave.php?status=\'+this.value+\'&id='.$row_a['id'].'\'" id="sel'.$row_a['id'].'"><option value="1">1) new</option><option value="2">2) pending</option><option value="3">3) problem</option><option value="4">4) done</option><option value="5">'.$delete.'</option><option value="6">former version</option><option value="7">imported</option></select><script src=sel.php?id='.$row_a['id'].'&status='.$row_a['status'].'></script>;'.$notes.$notesscript.';'.str_replace(';',',.',($row_a['authuser'])).';'.((!empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no') ? $u5EvidenceCells : '').str_replace("<br />"," | ",str_replace("\n","",str_replace("\r","",nl2br(str_replace(':&lt,.:','<',str_replace(':&gt,.:','>',str_replace('<','&lt,.',str_replace('>','&gt,.',($row_a['datacsv']))))))))).(date('Y.m.d H:i:s',$row_a['time'])).';'.$row_a['ip']."<br />";
-}
-$dnummer=date("YmdHis");
-$echo = str_replace(',.',';',str_replace('<tr '.$trattribs.'><td ondblclick="dbl(this)"><b>','<tr '.$trattribs.' style="font-weight:bold"><td ondblclick="dbl(this)"><b>','<table><tr '.$trattribs.'><td ondblclick="dbl(this)">'.str_replace(';','</td><td ondblclick="dbl(this)">',str_replace('<br />','</td></tr><tr '.$trattribs.'><td ondblclick="dbl(this)">',nl2br($csv))).'</tr></table>'));
+$echo = str_replace(',.',';',str_replace('<tr '.$trattribs.'><td ondblclick="dbl(this)"><b>','<tr '.$trattribs.' style="font-weight:bold"><td ondblclick="dbl(this)"><b>',$u5TableRow.str_replace(';','</td><td ondblclick="dbl(this)">',str_replace('<br />','</td></tr><tr '.$trattribs.'><td ondblclick="dbl(this)">',nl2br($csv)))));
+// Each record ends with a row separator; the following record supplies its opening tag.
+$echo=substr($echo,0,-strlen($u5TableRow));
 
 for ($k=0;$k<count($keywords);$k++) {
 $keyword = trim($keywords[$k]);
@@ -187,6 +191,9 @@ if ($keyword!='') $echo = highlight_all_visible_text($keyword, $echo);
 $echo = str_replace('<!!!u5dl_mtr!!!','',$echo);
 $echo = str_replace('!!!u5dl_mtr!!!>','',$echo);
 echo str_replace('</span>;',';</span>',$echo);
+}
+echo $u5TableRow.'</tr></table>';
+$dnummer=date("YmdHis");
 ?>
 <script>
 function replace(string,text,by) {
