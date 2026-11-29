@@ -67,7 +67,7 @@ foreach(array(40=>0,41=>3,42=>7) as $job=>$size){
   $q="INSERT INTO formdata(id,formname,headcsv,datacsv,status,time,lastmut,authuser,notes,ip) VALUES($id,'auditmulti$job','".mysql_real_escape_string($head)."','".mysql_real_escape_string($data)."',1,1700000000,1700000000,'auditadmin','','127.0.0.1')";
   if(!mysql_query($q))throw new RuntimeException(mysql_error());
  }
- $q="INSERT INTO mailing(id,mailsubject,mailfrom,mailto,mailtext,mailcc,mailbcc,mailtested,mailsent,mailsaved,maildeleted) VALUES($job,'Job $job for [name]','fixture@example.org','[email]','<p>Dear [name], unique job $job checks multiple queued jobs and partial batches without external delivery.</p>','','',1,1700000000,1700000000,0)";
+ $q="INSERT INTO mailing(id,mailsubject,mailfrom,mailto,mailtext,mailcc,mailbcc,mailtested,mailsent,mailsaved,maildeleted,mailsentto,mailsentts) VALUES($job,'Job $job for [name]','fixture@example.org','[email]','<p>Dear [name], unique job $job checks multiple queued jobs and partial batches without external delivery.</p>','','',1,1700000000,1700000000,0,'','')";
  if(!mysql_query($q))throw new RuntimeException(mysql_error());
  $selection=base64_encode("SELECT * FROM formdata WHERE formname='auditmulti$job' AND status=1 ORDER BY id ASC");
  if(!mysql_query("INSERT INTO mailingcron(mailingid,sqla,numa,nextmail,done,lastcall) VALUES($job,'".mysql_real_escape_string($selection)."',$size,0,0,0)"))throw new RuntimeException(mysql_error());
