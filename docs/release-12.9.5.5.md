@@ -68,7 +68,7 @@ acceptance then passed in both PHP profiles.
 
 Install the complete release and preserve site configuration and data. Finish
 any pending Rename with its matching current source and recovery files before
-switching CMS versions. No production deployment is claimed by this report.
+switching CMS versions.
 The Policies-only November condition remains outside the release.
 
 ## Complete changed-path inventory against v12.9.5.4
