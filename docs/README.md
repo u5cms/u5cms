@@ -69,6 +69,7 @@ To learn by building, follow these exercises in order:
 | Read one submitted value in a PHP calculation/report | [`gfdf`: get form data field](forms/gfdf.md) |
 | Choose a date and show the saved event | [Calendar and workshop date list](calendar.md) |
 | Keep evidence of who submitted an authenticated message | [Authenticated messaging with sender evidence](authenticated-messaging.md) |
+| Preserve and examine a message for court proceedings or an audit | [Evidence chain, signatures and worked examination](authenticated-messaging/evidence.md) |
 
 ## Set up and run an installation
 

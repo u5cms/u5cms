@@ -6,6 +6,8 @@
 
 The module links a submission to an authenticated, archived SAML response and protects an original snapshot with HMAC-SHA-256. Working records remain editable. Verification of the snapshot, current form contents, identity-provider authentication and actual inbox delivery are distinct checks.
 
+For a complete explanation of evidential weight, signature equivalence, preservation and a reproducible examination, read [Evidence for courts and audits](evidence.md).
+
 **For** administrators and integrators. **Version** u5CMS 12.10.0 and later for the workflow described here.
 
 ## Original and working record
@@ -55,6 +57,8 @@ Use this only when the previous variable supplies a real retained key. Keep the 
 Roles are attempted separately, even when two destinations happen to be the same mailbox. The original SAML response is not included in these messages. The transport has its own confidentiality properties; an owner notification can contain message text.
 
 Journal events have their own HMAC over submission, attempt, role, state and UTC time. They describe transport attempts, not recipient actions. The evidence header in HTML/CSV is a summary, rather than an export of the envelope and journal.
+
+The event MAC covers `"u5-form-mail-1\0"` followed by PHP JSON encoding of the ordered array `[submission ID, attempt ID, role, state, UTC time]`. Verify using the retained appropriate key and exact strings/types. Individual valid events do not prove that no event was removed; the journal is not a cryptographically chained completeness record. Reconcile all expected routes with independent records.
 
 ## Source and verification
 
