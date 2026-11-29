@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
     output.mkdir(parents=True,exist_ok=True)
     site = directory / 'site'
     shutil.copytree(root, site, ignore=shutil.ignore_patterns('.git','tests'))
-    fixture = json.loads(subprocess.check_output(php+[str(root/'tests/rename-web-fixture.php'),str(site)],cwd=site,text=True))
+    fixture = json.loads(subprocess.check_output(php+[str(lab/'rename-web-fixture.php'),str(site)],cwd=site,text=True))
     # Capture the actual SMTP envelopes and MIME messages from the serial-mail exercise.
     mailbox = directory / 'mailbox'
     mailbox.mkdir()
@@ -156,4 +156,4 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
     finally:
         proxy.shutdown();proxy.server_close();server.terminate();server.wait(timeout=10)
         shutil.copyfile(directory/'php.log',output/'documentation-server.log')
-        subprocess.run(php+[str(root/'tests/rename-web-fixture.php'),'cleanup',fixture['database']],check=True)
+        subprocess.run(php+[str(lab/'rename-web-fixture.php'),'cleanup',fixture['database']],check=True)

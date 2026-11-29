@@ -169,7 +169,7 @@ async function sendSerialMail(mail) {
             assert.equal(captured(), 1);
         }
         const beforeClose = captured();
-        const backend = mail.context().pages().find(page => new URL(page.url()).pathname.endsWith('/u5admin/formdata.php'));
+        const backend = mail.context().pages().find(page => /\/u5admin\/formdata_(h|n)\.php$/.test(new URL(page.url()).pathname));
         assert.ok(backend, 'The real backend remains available for reopening the mail view');
         await mail.close();
         assert.equal(captured(), beforeClose);
