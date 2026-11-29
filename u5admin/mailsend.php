@@ -209,6 +209,8 @@ if ((validateemailaddress($zendfrom))&&((validateemailaddress($zendto)))) {
     } catch (Throwable $e) {
         u5mail_error($e);
         $countsentmails--;
+        // Keep the cron cursor at the failed recipient so a later call can retry.
+        if ($cron=='cron') break;
         continue;
     }
 
