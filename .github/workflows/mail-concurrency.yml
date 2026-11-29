@@ -1,7 +1,7 @@
 name: Actual mail queue two-worker diagnosis
 on:
   push:
-    branches: ['audit/mail-concurrency-20261129']
+    branches: ['audit/mail-concurrency-baseline-complete-20261129']
 permissions:
   contents: read
 jobs:

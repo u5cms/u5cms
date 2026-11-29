@@ -1,7 +1,7 @@
 name: Actual mail queue two-worker repair acceptance
 on:
   push:
-    branches: ['audit/mail-concurrency-20261129']
+    branches: ['audit/mail-concurrency-final-20261129']
 permissions:
   contents: read
 jobs:
