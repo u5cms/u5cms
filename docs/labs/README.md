@@ -18,7 +18,7 @@ The handbook's examples were exercised independently against the actual u5CMS so
 
 The environment used PHP **8.4.28**, MariaDB **11.8.9** and Chromium Headless Shell **156.0.8078.108** on Linux. The application base was main `42215f7521cf99b9440d705993e2e7a9d7a5da1a` (12.10.0), with the trusted-page referrer-policy correction described below. [Machine-readable observations](observations-2026-11-25.json) retain the individual cases.
 
-The browser walkthrough creates a disposable installation from the repository's original schema, generates its own account credential and uses a local HTTPS proxy. Browser requests to non-loopback hosts are blocked. It exercises ordinary CMS authentication; it does not claim a live AGOV, OIDC-provider or cloud-browser persistence test.
+The browser walkthrough creates a disposable installation from the repository's original schema, generates its own account credential and uses a local HTTPS proxy. Browser requests to non-loopback hosts are blocked. It exercises ordinary CMS authentication with local fixtures for external integrations.
 
 ## Recheck after release 12.10.1
 
