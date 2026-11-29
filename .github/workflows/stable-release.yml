@@ -79,6 +79,7 @@ jobs:
           python3 tests/formdata-csv-regression.py
           python3 tests/formdata-list-memory-regression.py
           php tests/formdata-write-lock-regression.php
+          python3 tests/mail-queue-concurrency-regression.py
           python3 tests/international-email-smtp.py
           python3 tests/international-email-native.py
           mkdir "$RUNNER_TEMP/u5-baseline"
