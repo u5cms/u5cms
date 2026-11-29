@@ -49,14 +49,21 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
     pages={'doclesson':['First-language version.',lesson], 'docfragment':['A reusable opening.','A reusable opening.'], 'docfallback':['Fallback text from the first language.',''], 'docform':[form,form], 'docsearch':['A search exercise.','The atlasquartz workshop begins here.']}
     # Run each exercise from the same page sources that readers copy from the handbook.
     example_pages = {}
-    for guide in ('dat.md', 'dat/parameters.md', 'forms/survey-results.md', 'forms/manage-entries.md', 'forms/multipage-surveys.md'):
+    for guide in ('dat.md', 'dat/parameters.md', 'forms/survey-results.md', 'forms/manage-entries.md', 'forms/multipage-surveys.md',
+                  'questionnaires.md', 'forms/gfdf.md', 'calendar.md', 'dat/recipes.md'):
         handbook = (root/'docs'/guide).read_text(encoding='utf-8')
         example_pages.update(re.findall(r'^### `([a-z]+)`\n\n```text\n(.*?)\n```$', handbook, re.MULTILINE | re.DOTALL))
     expected_pages = {'courseentry', 'courses', 'coursedetail', 'mycourses', 'mycourse', 'datcheck',
                       'workshoppoll', 'pollresults', 'polltitles', 'loanentry', 'myloans', 'timepreference',
-                      'youremail', 'workshopchoice', 'workshopformat', 'workshopthanks'}
+                      'youremail', 'workshopchoice', 'workshopformat', 'workshopthanks',
+                      'workshopevaluation', 'evaluationthanks', 'evaluationreport', 'evaluationdat',
+                      'evententry', 'eventsaved', 'events'}
     if set(example_pages) != expected_pages:
         raise ValueError('Expected the named page sources in the DAT and form guides')
+    for name, source in example_pages.items():
+        copy = root/'docs/examples/pages'/(name+'.txt')
+        if copy.read_text(encoding='utf-8').rstrip('\n') != source:
+            raise ValueError('Downloadable page source differs from the tutorial: '+name)
     pages.update({name: [source, source, True] for name, source in example_pages.items()})
     insert = """
         $_SERVER['REQUEST_URI'] = '/';
@@ -137,6 +144,10 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         assert sorted(envelopes) == sorted('<' + address + '>' for address in recipients), envelopes
         print('PASS serial mail transport: two individual envelopes, sender, subjects, plain text and HTML for each recipient')
 
+        # Each independent guide gets fresh rate-limit accounting in this
+        # disposable database; deliberate guest denials must not throttle the
+        # following guide's otherwise ordinary login form.
+        subprocess.run(php+['-r', "$_SERVER['REQUEST_URI']='/';$_SERVER['HTTP_HOST']='localhost';require 'connect.inc.php';if(!mysql_query('DELETE FROM loginattempts'))throw new RuntimeException(mysql_error());"],cwd=site,check=True)
         subprocess.run(['node',str(lab/'documentation-trusted-browser.cjs')],env=environment,check=True)
         print((output/'trusted-browser-observations.json').read_text())
         subprocess.run(['node',str(lab/'documentation-content.cjs')],env=environment,check=True)

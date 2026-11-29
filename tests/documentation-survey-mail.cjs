@@ -95,7 +95,8 @@ async function surveySteps({reader, open, origin}) {
 }
 
 async function sendSerialMail(mail) {
-    const guide = fs.readFileSync(path.join(process.env.U5_DOCUMENTATION_SOURCE, 'docs', 'serial-mail.md'), 'utf8');
+    const guide = fs.readFileSync(path.join(process.env.U5_DOCUMENTATION_SOURCE, 'docs', 'serial-mail.md'), 'utf8')
+        .split('## 2. Compose the job')[1].split('## 3. Preview, test and send')[0];
     const template = guide.match(/^```text\nFrom: ([^\n]+)\nTo: ([^\n]+)\nSubject: ([^\n]+)\n\n(.+?)\n```$/ms);
     assert.ok(template, 'Expected the copyable mail template in the handbook');
     const [, from, to, subject, message] = template;

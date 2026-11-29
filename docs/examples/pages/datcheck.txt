@@ -1,0 +1,6 @@
+[h:]
+<h2>Latest course</h2>
+<p id="latest-course">[course*|courseentry|ALL||1||||id DESC LIMIT 1:dat]</p>
+<h2>Local label</h2>
+<p id="local-label">[town*|courseentry|ALL||1|||||||Bern|Local course|0:dat]</p>
+[:h]

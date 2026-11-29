@@ -42,6 +42,8 @@ The [two-page survey](../forms/multipage-surveys.md) runs from the printed page 
 
 ## Repeat the independent exercises
 
+The [questionnaire and application exercises of 29 November 2026](questionnaires-2026-11-29.md) add known-answer statistics, a checked `gfdf` report, DAT recipes, the shipped calendar, an executable multipage-export join and the printed spreadsheet mailing. Their page sources are loaded from the handbook and their downloadable copies are checked for equality.
+
 The [DynaForm and attachment teaching checks of 28 November 2026](dynaform-2026-11-28.md) record a separate run of the complete room-handover builder, definition edits, two form families, MF initialisation and two protected attachments on stable 12.10.16. Follow that record's links to repeat those printed exercises; the historical results above retain their original versions.
 
 Use an isolated local database server and a disposable test database. The walkthrough needs permission to create and drop its randomly named fixture database. The ownership exercise uses temporary tables in the configured test database. Do not point these commands at production.

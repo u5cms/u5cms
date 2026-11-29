@@ -4,7 +4,7 @@
 
 ## Documentation and tutorials
 
-**[Read the u5CMS documentation](docs/README.md)** — practical guides, configuration examples and reproducible exercises in British English.
+**[Read the u5CMS handbook](docs/README.md)** — practical guides, complete page sources and reproducible exercises in British English.
 
 u5CMS is a multilingual content management system with reusable page objects, media, protected areas and forms backed by MariaDB/MySQL. Start with the task you want to complete:
 
@@ -13,6 +13,12 @@ u5CMS is a multilingual content management system with reusable page objects, me
 | Set up an empty website | [Install u5CMS](docs/installation.md) |
 | Create, save and publish my first page | [Your first page](docs/first-page.md) |
 | Build a form and export its responses | [Workshop registration form](docs/forms.md) |
+| Build a questionnaire and understand its statistics | [Complete questionnaire](docs/questionnaires.md) · [Counts, means and non-answers](docs/statistics.md) |
+| Collect answers in several steps | [Multipage survey and export join](docs/forms/multipage-surveys.md) |
+| Send a personalised mailing | [Selection, preview, test and send](docs/serial-mail.md) |
+| Display stored form data | [DAT tutorial](docs/dat.md) · [Recipes](docs/dat/recipes.md) · [Parameters a–n](docs/dat/parameters.md) |
+| Read submitted fields in PHP | [`gfdf` report](docs/forms/gfdf.md) |
+| Add a calendar and publish workshop dates | [Date picker, save and event list](docs/calendar.md) |
 | Let people maintain their own saved entries | [Equipment lending list](docs/forms/manage-entries.md) |
 | Build a form that configures other forms | [DynaForm: the complete room-handover tutorial](docs/dynaform.md) |
 | Add attachments and display their generated links | [Two-attachment example](docs/forms/uploads.md#build-a-two-attachment-example) |

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const {launchBrowser} = require('./browser-runtime.cjs');
 const {exerciseFormGuides} = require('./documentation-form-exercises.cjs');
 const {exerciseSurveyAndMail} = require('./documentation-survey-mail.cjs');
+const {exerciseHandbook} = require('./documentation-handbook.cjs');
 
 async function main() {
     const origin = process.env.U5_DOCUMENTATION_ORIGIN;
@@ -25,7 +26,7 @@ async function main() {
     }
 
     async function open(page, object) {
-        await page.goto(origin + '/index.php?c=' + object + '&l=en');
+        await page.goto(origin + '/index.php?c=' + object + '&l=en', {waitUntil: 'domcontentloaded'});
     }
 
     async function addCourse(page, title, town) {
@@ -79,6 +80,7 @@ async function main() {
         assert.doesNotMatch(await guest.locator('body').innerText(), /Map reading|Bookbinding/);
         await exerciseFormGuides({reader, open, origin});
         await exerciseSurveyAndMail({reader, open, origin});
+        await exerciseHandbook({reader, open, origin});
         console.log('PASS DAT handbook: two real submissions, ordered list, direct details, both personal views, copied link, ordering and limit, field substitution, missing ID and signed-out access');
     } finally {
         await browser.close();

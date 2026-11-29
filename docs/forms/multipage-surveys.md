@@ -6,7 +6,7 @@
 
 Use one form per step. Its hidden `thanks` field opens the next page after u5CMS saves the answer. This exercise asks participants to choose a workshop, then give their name and attendance preference. Both forms record the same email address so the organiser can match the two exports and see who stopped after the first step.
 
-**For** form authors and editors with access to **Form data**. **Version** checked on u5CMS 12.10.4. **You need** a test installation, four page objects and two browser profiles. The exercise uses a named survey with one response per email address as its working assumption.
+**For** form authors and editors with access to **Form data**. **Version** checked on u5CMS 12.10.4 and rechecked on 12.10.20. **You need** a test installation, four page objects and separate browser profiles. The exercise uses a named survey with one response per email address as its working assumption.
 
 ## 1. Create the four pages
 
@@ -97,6 +97,24 @@ Open **S → special functions → form data**. On the `workshopchoice` row sele
 | lee@example.org | Map reading | — | — |
 
 An empty match shows a start without a corresponding finish. Each step has its own record ID and submission time. If an address occurs twice in either export, or appears only in step two, set those rows aside for review before counting people. A shared mailbox or a corrected address can make a one-to-one match ambiguous. For a survey that permits repeat participation, choose a distinct response identifier for each run.
+
+## 4. Reproduce the join without manual row matching
+
+Download [join-survey.py](../examples/survey/join-survey.py). It uses Python 3's standard library. Rename the two exported files to `workshopchoice.csv` and `workshopformat.csv`, put them beside the script and run:
+
+```sh
+python3 join-survey.py workshopchoice.csv workshopformat.csv workshop-joined.csv
+```
+
+Expect **3 starts; 2 finishes; 1 incomplete**. Open `workshop-joined.csv` as UTF-8 with a semicolon delimiter. Alex and Jo have `Complete=yes`; Lee has `Complete=no` and empty final-step answers. The script writes a new file and refuses to overwrite an existing one.
+
+It checks the actual header names, preserves the plus sign in Alex's address, keeps incomplete starts and rejects repeated addresses, repeated layout headers and finishes without starts. It matches the trimmed address exactly; it does not merge different case/spelling or remove plus-address tags. Resolve an ambiguity in your source selection before joining. The script is for this named one-response-per-address exercise, not for arbitrary repeated participation.
+
+## Add a third page
+
+Create a new page such as `workshopaccess` with its own native `[fo:]` form and include `[$$$:youremail]` **inside** it. Give its `thanks` field the value `workshopthanks`. Change only `workshopformat`'s existing `thanks` value from `workshopthanks` to `workshopaccess`, then walk the entire sequence again. Each step saves immediately and has its own export. Extend the matching by the same deliberately chosen identifier; the two-input script above still joins only its two named steps.
+
+The email cookie prefill improves convenience. It neither proves ownership of the address nor makes the steps one transaction. If someone changes the address on step two, the first record still has the original address. Use the export check to detect the unmatched pair.
 
 ## If the result differs
 
