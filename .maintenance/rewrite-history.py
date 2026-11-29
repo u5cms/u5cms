@@ -13,7 +13,10 @@ def main():
     parser.add_argument('--plan',required=True)
     options=parser.parse_args()
     plan=json.loads(Path(options.plan).read_text())
-    replacements={old.encode():new.encode('utf-8') for old,new in plan['blob_replacements'].items()}
+    if 'cleaned_blobs' in plan:
+        replacements={old.encode():plan['cleaned_blobs'][new].encode('utf-8') for old,new in plan['blob_replacements'].items()}
+    else:
+        replacements={old.encode():new.encode('utf-8') for old,new in plan['blob_replacements'].items()}
     os.chdir(options.repository)
     args=['--force','--quiet','--prune-empty','never','--prune-degenerate','never','--preserve-commit-hashes','--preserve-commit-encoding','--replace-refs','delete-no-add','--refs']
     args.extend(plan['filter_refs'])
