@@ -95,6 +95,22 @@ async function surveySteps({reader, open, origin}) {
 }
 
 async function sendSerialMail(mail) {
+    const events=[]; const started=Date.now();
+    const clean=raw=>{try{const u=new URL(raw);return u.pathname+(u.searchParams.has('id')?'?id='+u.searchParams.get('id'):'');}catch{return 'unavailable';}};
+    const record=(type,detail={})=>{events.push({ms:Date.now()-started,type,...detail});if(events.length>512)events.shift();};
+    const attach=page=>{
+      page.on('framenavigated',frame=>record('navigation',{frame:frame.name(),url:clean(frame.url())}));
+      page.on('pageerror',e=>record('pageerror',{message:e.message}));
+      page.on('close',()=>record('page-closed',{url:clean(page.url())}));
+    };
+    attach(mail);
+    mail.context().on('page',page=>{record('context-page',{url:clean(page.url())});attach(page);});
+    mail.context().on('response',r=>{if(/\/(mailinglist|mailsend|mailinfo|mailingeditor)\.php/.test(r.url()))record('response',{url:clean(r.url()),status:r.status()});});
+    mail.context().on('requestfailed',r=>record('requestfailed',{url:clean(r.url()),failure:r.failure()}));
+    let gate=false;
+    await mail.route('**/u5admin/mailinglist.php*',async route=>{if(gate&&Number(process.env.U5_MAIL_LIST_DELAY))await new Promise(r=>setTimeout(r,Number(process.env.U5_MAIL_LIST_DELAY)));await route.continue();});
+    try {
+
     const guide = fs.readFileSync(path.join(process.env.U5_DOCUMENTATION_SOURCE, 'docs', 'serial-mail.md'), 'utf8');
     const template = guide.match(/^```text\nFrom: ([^\n]+)\nTo: ([^\n]+)\nSubject: ([^\n]+)\n\n(.+?)\n```$/ms);
     assert.ok(template, 'Expected the copyable mail template in the handbook');
@@ -172,7 +188,9 @@ async function sendSerialMail(mail) {
         assert.match(await advanceQueue(), /nothing to send/);
         console.log('PASS paced serial mail: queued without delivery, one message per eligible call, empty queue after completion');
     }
+    gate=true;record('before-ok');
     await list.getByRole('button', {name: 'ok', exact: true}).click();
+    record('after-ok');
     await mail.waitForFunction(() => {
         try {
             const frame = document.querySelector('iframe[name="ml"]');
@@ -183,6 +201,7 @@ async function sendSerialMail(mail) {
     });
     const infoLink = list.getByRole('link', {name: 'info', exact: true});
     const infoHref = await infoLink.getAttribute('href');
+    record('info-href',{href:infoHref});
     assert.match(infoHref, /^mailinfo\.php\?id=[1-9][0-9]*$/);
     const [info] = await Promise.all([
         mail.context().waitForEvent('page'),
@@ -191,9 +210,16 @@ async function sendSerialMail(mail) {
     await info.waitForURL(url => url.pathname.endsWith('/u5admin/mailinfo.php') && /^[1-9][0-9]*$/.test(url.searchParams.get('id') || ''));
     for (const {address} of participants) await info.getByText(address, {exact: false}).first().waitFor();
     assert.equal(captured(), 2);
+    record('info-open',{url:clean(info.url())});
     await info.close();
     await mail.close();
     console.log('PASS serial mail editor: filtered selection, both previews, saved job, dry run, confirmed dispatch and job information');
+    console.log('PASSIVE_MAIL_TRACE '+JSON.stringify({revision:process.env.U5_MAIL_REVISION,engine:process.env.U5_TEST_ENGINE,delay:process.env.U5_MAIL_LIST_DELAY,events}));
+    } catch(error) {
+      console.log('PASSIVE_MAIL_FAILURE '+JSON.stringify({revision:process.env.U5_MAIL_REVISION,events,error:error.message}));
+      for(const frame of mail.frames())console.log('POST_FAILURE_FRAME '+JSON.stringify({name:frame.name(),url:clean(frame.url()),dom:await frame.evaluate(()=>({ready:document.readyState,links:[...document.querySelectorAll('a[href*=mailinfo]')].map(a=>({href:a.getAttribute('href'),text:a.textContent})),text:document.body?.innerText.slice(0,700)})).catch(e=>({error:e.message}))}));
+      throw error;
+    }
 }
 
 async function exerciseSurveyAndMail(options) {
