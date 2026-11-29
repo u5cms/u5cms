@@ -18,4 +18,4 @@ See the [evolution checkpoint and acceptance scope](evolution-audit-2026-11-26.m
 
 Use the normal complete release update, preserving configuration, site content, uploaded files and local integrations. No database or configuration migration is required. A manual targeted repair consists only of the two corresponding return-target lines in `loginsave.php` and `u5admin/loginsave.php`; retain the installed variant and compare it before editing.
 
-Check ordinary and federated login, a metadata edit with fresh reopening, and the installation's own complex forms in its disposable acceptance environment. Source acceptance and production deployment are separate operations. Restore the saved matching files to roll back the targeted repair; the previous edge cases then return.
+Check ordinary and federated login, a metadata edit with fresh reopening, and the installation's own complex forms in its disposable acceptance environment.  Restore the saved matching files to roll back the targeted repair; the previous edge cases then return.
