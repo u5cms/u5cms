@@ -27,3 +27,22 @@ Final current-head CI, five future-line runtime checks, merge-head push CI and r
 Run [46204207312](https://github.com/u5cms/u5cms/actions/runs/46204207312) at corrected head `da0026201c35b147bac93f193ad10337bd6060cf` now completes successfully in both PHP 8.3 and 8.4, including all 20 new HTTP probes and the existing server/browser acceptance. Both 832-row / 192 MiB requests complete, with a measured PHP peak of 75,497,472 bytes. These are PR checks, not merge-head push checks.
 
 Independent six-line own-predecessor byte-parity matrix [46204850775](https://github.com/u5cms/u5cms/actions/runs/46204850775), audit commit `e221ae63b9376c9493d1b412ac458cce6bdfc3ab`, is queued at this checkpoint. Future-line current-head checks remain pending. No merge, release or deployment approval is claimed.
+
+## Completed six-line matrix, merges and release
+
+Run [46204850775](https://github.com/u5cms/u5cms/actions/runs/46204850775), audit commit `e221ae63b9376c9493d1b412ac458cce6bdfc3ab`, completed on all six pinned candidates against their own exact previous endpoint. Six complete logs read: 288 HTTP probes comprise 144 complete corrected responses, 138 complete original controls and six expected original memory failures. The six failures are not passes. All 144 table byte comparisons passed (eight size/limit and 16 varied comparisons per line).
+
+All 28 final PR/fix-branch workflow runs succeeded. PRs #384–389 were merged with expected-head SHA checks; each merge tree equals the reviewed candidate tree. Future null/count/scroll behaviour, versions 13.0.0–17.0.0 and each line's runonce blob are retained. All eleven actual maintained merge-head push runs completed successfully on their first attempt; all twelve acceptance logs and fifteen future regression logs were read. Each acceptance job includes 20 passing new HTTP probes plus the existing PHP, update, form and Chromium/Firefox browser checks. These are CI runtime evidence, not a new local PHP execution.
+
+| Line | Verified remote merge head | Successful push runs |
+| --- | --- | --- |
+| main | `ade0955d414e01d9db74ac03f532f425afb388e2` | 46209291602 |
+| V13-more-Img-Formats | `602ad34144d07dbecf46f9fa3bb4ce4de128443d` | 46209308941 / 46209308991 |
+| V14-JS-CSS-HTML-Exports | `b3e0eadd19586203d0204e4a28b6cee5e0f43fbb` | 46209331020 / 46209331026 |
+| V15-Phrase-Search-and-OIDC | `43cbf468e472c356106f96a9e41320dc0449ca09` | 46209364806 / 46209364774 |
+| V16-Default-Design | `d8f5c939e1a4c086563c2ded281abee2d2e07375` | 46209380366 / 46209380413 |
+| V17-New-Responsive-Layouts | `928e7a71f353290910d3acefb0fe04281c4d6e9c` | 46209401836 / 46209401877 |
+
+Release [v12.10.18](https://github.com/u5cms/u5cms/releases/tag/v12.10.18), ID **461984990**, published **2026-11-29T01:14:40Z**, is Latest, not draft and not prerelease. The direct tag resolves to `ade0955d414e01d9db74ac03f532f425afb388e2`; target_commitish is main, verified at that same commit when publishing. The direct predecessor is now v12.10.17/`27d6f6ec02f2921a3a187de6c69cea8c874dcb06`. Open PR inventory is empty.
+
+This closes the reproduced aggregate-list formatting memory defect for the measured contract. SQL remains buffered; single-record and total-result size remain finite limits. The large-list proof is HTTP/HTML completeness and byte parity, not a claim about painting or operating a 70 MB browser DOM. Full site-specific Dossier workflows, cumulative final future-line acceptance and the three previously recorded intermittent browser causes remain open. No production/reference installation, deployment approval or deployment mail was performed.
