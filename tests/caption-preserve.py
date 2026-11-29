@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix='u5-caption-preserve-') as temp:
  work=Path(temp);site=work/'site';shutil.copytree(APP,site,ignore=shutil.ignore_patterns('.git','tests'))
  factory=LAB/'rename-web-fixture.php'
  fixture=json.loads(subprocess.check_output(PHP+[str(factory),str(site)],text=True))
- helper=work/'query.php';helper.write_text("""<?php $_SERVER['HTTP_HOST']='localhost';$_SERVER['REQUEST_URI']='/';require 'connect.inc.php';$r=mysql_query($argv[1]);if(!$r)throw new RuntimeException(mysql_error());$a=array();if($r!==true)while($v=mysql_fetch_assoc($r))$a[]=$v;echo json_encode($a);""")
+ helper=work/'query.php';helper.write_text("""<?php $_SERVER['HTTP_HOST']='localhost';$_SERVER['REQUEST_URI']='/';require 'connect.inc.php';mysql_query('SET NAMES utf8mb4');$r=mysql_query($argv[1]);if(!$r)throw new RuntimeException(mysql_error());$a=array();if($r!==true)while($v=mysql_fetch_assoc($r))$a[]=$v;echo json_encode($a);""")
  def sql(q):return json.loads(subprocess.check_output(PHP+[str(helper),q],cwd=site,text=True))
  with (site/'config.php').open('a') as f:f.write("\n$usesessioninsteadofbasicauth='no';$checksaveversionconflictinbackend='all';\n")
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
@@ -40,25 +40,12 @@ with tempfile.TemporaryDirectory(prefix='u5-caption-preserve-') as temp:
    try:
     with socket.create_connection(('127.0.0.1',port),timeout=.2):break
    except OSError:time.sleep(.03)
-  for editor in ('meta.php','metai.php'):
-   name='caption'+editor.split('.')[0]
-   sql("INSERT INTO resources(name,typ,deleted,lastmut,logins,key_1,key_2,key_3,key_4,key_5,content_1,title_1,desc_1,content_2,title_2,desc_2) VALUES('"+name+"','a',0,100,'?reader:old-secret;','old-key','',NULL,'Müller','clé','old caption','old alt','old desc','','','')")
-   before=sql("SELECT * FROM resources WHERE name='"+name+"'")[0]
-   status,html=req('/u5admin/'+editor+'?name='+name+'&typ=a');form=Form(html)
-   assert status==200 and form.action and form.fields['name']==name
-   assert 'logins' not in form.fields and all('key_'+str(i) not in form.fields for i in range(1,6))
-   form.fields['title_1']='Changed Genève & O\'Connor'
-   form.fields['desc_2']='';form.fields['content_3']='中文 🙂'
-   status,body=req('/u5admin/'+form.action,form.fields)
-   assert status==200 and 'saved '+name in body and 'CONFLICT' not in body,body[-1800:]
-   after=sql("SELECT * FROM resources WHERE name='"+name+"'")[0]
-   keys=['logins']+['key_'+str(i) for i in range(1,6)]
-   lost={k:{'before':before[k],'after':after[k]} for k in keys if before[k]!=after[k]}
-   result={'revision':os.environ['U5_AUDIT_REVISION'],'editor':editor,'unposted_changes':lost,'caption_changed':after['title_1']!=before['title_1'],'history':sql("SELECT logins,key_1,key_2,key_3,key_4,key_5 FROM resources_log WHERE name='"+name+"'")}
-   print('CAPTION_PRESERVE_DIAGNOSIS '+json.dumps(result),flush=True)
-   if os.environ.get('U5_EXPECT_PRESERVED')=='1':
-    assert not lost,result
-    assert result['history'][-1]=={k:before[k] for k in keys},result
+  for editor in ('meta','metai'):
+   for engine in ('chromium','firefox'):
+    name='caption'+editor+engine
+    sql("INSERT INTO resources(name,typ,deleted,lastmut,logins,key_1,key_2,key_3,key_4,key_5,content_1,title_1,desc_1,content_2,title_2,desc_2) VALUES('"+name+"','a',0,100,'?reader:old-secret;','old-key','',NULL,'Müller','clé','old caption','old alt','old desc','','','')")
+  env=dict(os.environ,U5_CAPTION_SITE=str(site),U5_CAPTION_QUERY=str(helper),U5_CAPTION_ORIGIN=origin)
+  subprocess.run(['node',str(LAB/'caption-preserve.cjs')],env=env,check=True)
   text=(work/'php.log').read_text(errors='replace');assert 'PHP Fatal error' not in text and 'PHP Parse error' not in text,text[-2000:]
  finally:
   server.terminate();server.wait(timeout=10);log.close()
