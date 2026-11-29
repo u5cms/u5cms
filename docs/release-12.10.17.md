@@ -15,5 +15,3 @@ The maintained V13–V17 lines already include the corresponding conditional che
 ## Updating
 
 Use the complete runtime update, including the existing `formdata-prefill.inc.php` helper and `r/runonce.php`, and preserve site configuration and resources through the normal update procedure. No new database column or configuration setting is introduced.
-
-Site-specific Dossier acceptance remains separate from the isolated runtime checks. The optional mobile script configuration and custom database components are outside this correction.
