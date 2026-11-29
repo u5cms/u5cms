@@ -94,7 +94,9 @@ echo "seeded";
             auth=base64.b64encode(('auditadmin:'+os.environ['U5CMS_FIXTURE_PASSWORD']).encode()).decode()
             con.request('GET','/mailingcron.php',headers={'Authorization':'Basic '+auth})
             r=con.getresponse();data=r.read().decode('latin1');value={'http':r.status,'pid':r.getheader('X-U5-Worker'),'text':data}
-            con.close();assert r.status==200,value;return value
+            con.close();
+            if os.environ.get('U5_ORIGIN_DIAGNOSIS')!='1':assert r.status==200,value
+            return value
         def recipients():
             result=[]
             for capture in smtp.messages:
@@ -113,9 +115,11 @@ echo "seeded";
                 for position in ((None,) if phase=='none' else range(3)):
                     reset();smtp.messages.clear();smtp.attempts.clear();smtp.errors.clear()
                     smtp.phase=phase;smtp.reject_to=expected[position] if position is not None else None;smtp.rejected=False
-                    calls=[];states=[]
+                    calls=[];states=[];prefixes=[];statuses=[]
                     for request in range(8):
-                        response=call(0);calls.append(response['text']);states.append(snapshot())
+                        response=call(0);calls.append(response['text']);statuses.append(response['http']);states.append(snapshot())
+                        prefixes.append(recipients()==expected[:int(states[-1]['queue'][0]['nextmail'])])
+                        if os.environ.get('U5_EXPECT_RECOVERY')=='1':assert prefixes[-1],(states[-1],recipients())
                         if int(states[-1]['queue'][0]['done'])==1:break
                     actual=recipients();final=snapshot()
                     assert not smtp.errors,smtp.errors
@@ -126,8 +130,8 @@ echo "seeded";
                     assert audit==actual,(audit,actual)
                     assert len(smtp.attempts)==len(actual)+(phase!='none'),smtp.attempts
                     before=snapshot();nothing=call(0);assert 'nothing to send' in nothing['text'];assert snapshot()==before
-                    ok=actual==expected
-                    result={'revision':os.environ['U5_AUDIT_REVISION'],'batch':batch,'phase':phase,'failed_position':position,'functional_pass':ok,'accepted':actual,'attempts':smtp.attempts,'cursors':[int(x['queue'][0]['nextmail']) for x in states],'final':final['queue']}
+                    ok=actual==expected and all(prefixes) and all(x==200 for x in statuses)
+                    result={'revision':os.environ['U5_AUDIT_REVISION'],'batch':batch,'phase':phase,'failed_position':position,'functional_pass':ok,'accepted':actual,'attempts':smtp.attempts,'statuses':statuses,'prefixes':prefixes,'cursors':[int(x['queue'][0]['nextmail']) for x in states],'final':final['queue']}
                     results.append(result);print('MAIL_FAILURE_CASE '+json.dumps(result),flush=True)
                     if os.environ.get('U5_EXPECT_RECOVERY')=='1':assert ok,result
         print('MAIL_FAILURE_SUMMARY '+json.dumps({'revision':os.environ['U5_AUDIT_REVISION'],'complete_cases':len(results),'passed':sum(x['functional_pass'] for x in results),'failed':sum(not x['functional_pass'] for x in results),'accepted_messages':sum(len(x['accepted']) for x in results)}),flush=True)
@@ -135,5 +139,8 @@ echo "seeded";
         smtp.shutdown();smtp.server_close()
         for proc in servers:proc.terminate();proc.wait(timeout=10)
         for log in logs:log.close()
+        for p in work.glob('php*.log'):
+            errors=[x for x in p.read_text(errors='replace').splitlines() if 'Fatal error' in x or 'Uncaught' in x]
+            if errors:print('PHP_FAILURE_LOG '+json.dumps(errors),flush=True)
         subprocess.run(PHP+[str(helper),'cleanup',fixture['database']],check=True)
 

@@ -1,7 +1,7 @@
 name: Mail queue explicit rejection and recovery
 on:
   push:
-    branches: ['audit/mail-failure-20261129']
+    branches: ['audit/mail-failure-origin-20261129']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        revision: ["9d366253417822c279692767b89dcf1ff0388c5c","9a262cf7d8df54d01c1ae9592cfe58fccb5dc52e","d09c87b8b2889f4c58eef9d0df4796c8bb7f8588","66e0e6deb4583e6e7a665afcb5eab508d9cdaea0","513a86609ef3144a918ee3bbbc3adf9555f876b4","874f7901b9a9f52329803696f9e33c3192248ba6","1be40b3c2e0ee8aefd277189bc42e3494d62dbcc","c93830b369d3817afab9b2013409e23c1343c5e5"]
+        revision: ["9d366253417822c279692767b89dcf1ff0388c5c"]
     services:
       database:
         image: mariadb:11.4
@@ -45,4 +45,4 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/application"
           git archive "$U5_AUDIT_REVISION" | tar -x -C "$RUNNER_TEMP/application"
-          U5_AUDIT_APPLICATION="$RUNNER_TEMP/application" python3 tests/mail-failure.py
+          U5_ORIGIN_DIAGNOSIS=1 U5_AUDIT_APPLICATION="$RUNNER_TEMP/application" python3 tests/mail-failure.py
