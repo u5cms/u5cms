@@ -61,7 +61,7 @@ Counter still requires `$u5onlyminescope = 'domain';` and `$u5onlymineadmindomai
 
 Five seconds bounds one SQL lock wait, rather than every SQL execution, network/filesystem operation or complete dynamic PHP resource. One difficult page can exceed the two-second budget checked between pages. A persistently failing renderer continues to retry with delay and needs repair; it is not silently marked successfully indexed. Automatic full rebuilding still needs eligible visits and normally waits 30 minutes after the last save. It remains due after single-resource retries run out.
 
-The database and filesystem are not one atomic transaction. Uncoordinated external database/file changes and arbitrary site PHP extensions are not blanket-accepted flows. This review is not complete recertification of old PHP/MySQL runtimes or a production SMTP provider. No real test messages were sent to third parties and no production counter data was changed. Production deployment or acceptance is not claimed here.
+The database and filesystem are not one atomic transaction. Uncoordinated external database/file changes and arbitrary site PHP extensions are not blanket-accepted flows. This review is not complete recertification of old PHP/MySQL runtimes or a production SMTP provider. No real test messages were sent to third parties and no production counter data was changed.
 
 <a id="branch-umfang-und-prüffortsetzung"></a>
 ### Branch scope and continued verification
