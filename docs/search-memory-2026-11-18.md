@@ -1,8 +1,6 @@
 # u5CMS 12.9.5.1 — search memory correction
 
-Date: 18 November 2026 (Europe/Zurich). The user authorized a patch release from
-current main, branch-local backports to all existing branches, an installed test
-on policies.eiam.admin.ch, and a deployment request to Markus Gaschen.
+Date: 18 November 2026. Search-memory correction for the stable release and corresponding development lines.
 
 Release base: `bf6863337cd6dd64284cf429f65da986d821d741`. The public version in
 `index.php` is **12.9.5.1**. The earlier v12.9.5 tag is not replaced. No later
@@ -31,7 +29,7 @@ records every examined branch; the [verified publication map](search-memory-back
 * The old `alloc.inc.php` HTML length/substrings now stream entity boundaries
   instead of allocating a PHP array for every source character. Existing byte,
   entity and positive/negative-offset output semantics are preserved. This
-  resolves a second large-page failure exposed by French Policies excerpts.
+  resolves a second large-page failure exposed by entity-rich French excerpts.
 * A missing no-result `terms` node no longer causes the old callback to throw.
 
 There is no database schema/content, index-format, configuration or template
@@ -74,42 +72,6 @@ Its active code and test are unchanged; the complete browser/HTTP suite above
 passes. No change to scrolling is included or certified by this memory patch.
 Historical PHP/actual future PHP-9 runtimes were not re-certified by this run.
 
-## Actual Policies installation and measurements
-
-The installed old result entry points matched the original main source hashes.
-The audit found 234 non-deleted/non-hidden resources and 8,327,944 German indexed
-bytes. The old no-result search exhausted a hard 134,217,728-byte memory limit
-inside its buffered database query. Restricting suggestion scans alone exposed
-a second buffered-result failure; the result projection fixes it. French testing
-then exposed the per-character excerpt array; the HTML stream fixes it.
-
-All final cases below ran the actual installed legacy result entry point with
-`memory_limit=64M`, against its real database. Every final fatal-error field was
-null. Timing is one server sample, not an HTTP latency guarantee.
-
-| Language / input | Hits | Peak MiB | Seconds |
-| --- | ---: | ---: | ---: |
-| DE: Informationssicherhet | 64 | 8 | 0.549 |
-| FR: informatiqe | 104 | 12 | 0.483 |
-| IT: sicureza | 70 | 6 | 0.257 |
-| RM: segireza | 57 | 4 | 0.211 |
-| EN: securty | 61 | 6 | 0.239 |
-| DE: Informationssicherheit (exact) | 64 | 8 | 0.144 |
-| DE: Informationssicherhet Datenschuz | 42 | 8 | 0.661 |
-| DE: und (broad exact result set) | 193 | 18 | 0.194 |
-
-A live browser also verified the corrected German query and its 64 rendered
-results. Original files are backed up outside the document root, with source
-hash guards and syntax checks before atomic replacements. Installation was
-limited to the search correction; no content, account or configuration migration
-was performed.
-
-On a separate explicit instruction, only Policies' automatic indexer iframe
-trigger was paused through November 2026. It resumes at 2026-12-01 00:00
-Europe/Zurich (Unix 1796079600). The htaccess trigger and manual indexing remain
-available. This local date condition is not included in the release/backports.
-Preserve it if another full deployment is made on Policies before December.
-
 ## Installation and rollback
 
 For the main-based release, back up and deploy `index.php`, `alloc.inc.php`,
@@ -122,8 +84,7 @@ were already present in its requested main base after v12.9.5.
 Use the repaired development branch for installations already on that branch's
 newer features. Their own version comments are retained. Restore the saved
 previous source set to roll back; no database rollback is needed for this
-source-only correction. Keep the Policies-only indexer pause separate from the
-release rollback.
+source-only correction.
 
 ## Publication checkpoint
 
@@ -131,7 +92,5 @@ All 20 branch-local backports are published and verified against their exact
 starting parents. The old-engine application blobs match the tested patch; the
 ten modern-engine branches retain every active search file byte-for-byte.
 [Machine verification](../tests/search-memory-branch-verification.json).
-Main publication uses the authorized pull request and v12.9.5.1 tag;
-the release metadata records the final merge SHA. The installed Policies code
-was independently hash-verified with all eight final live cases and its
-November-only automatic-indexer pause.
+Main publication uses the release pull request and v12.9.5.1 tag;
+the release metadata records the final merge SHA.

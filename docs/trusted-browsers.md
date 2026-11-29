@@ -45,7 +45,7 @@ Eine bewusste Abmeldung über die CMS-Abmeldefunktion widerruft das Vertrauen de
 
 ## Cloudbrowser von mehreren Personen
 
-Stefan und Markus verwenden vorzugsweise ihre eigenen CMS-Konten. Beide Konten können unabhängige Grenzen haben. Auch dasselbe Konto kann innerhalb seines Kontingents mehrere Browser registrieren; es arbeitet dann überall mit denselben Kontoberechtigungen.
+Jedes CMS-Konto kann ein eigenes Browserkontingent haben. Auch dasselbe Konto kann innerhalb seines Kontingents mehrere Browser registrieren; es arbeitet dann überall mit denselben Kontoberechtigungen.
 
 Das CMS erkennt den geheimen Cookie im registrierten Browserprofil. Es kann nicht feststellen, ob vor dem Browser ChatGPT oder eine andere Person sitzt. Browserprofile und Cookies dürfen deshalb nicht weitergegeben oder zwischen Profilen kopiert werden. Die Freigabe bleibt nur erhalten, solange das jeweilige Cloudbrowserprofil seinen Cookie behält. Ein neues Chatfenster allein garantiert weder dessen Erhalt noch dessen Verlust.
 
