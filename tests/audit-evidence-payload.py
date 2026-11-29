@@ -215,7 +215,7 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
     ob_start(); require 'formdata2csv.php'; file_put_contents(__DIR__.'/export.csv',ob_get_clean()); chdir('..');
 }
 """)
-    import base64,csv,io
+    import base64,csv,io,re
     results=[]
     for seed in ['ascii','fr']:
       for mode in ['none','data','header','empty','notes','status']:
@@ -224,7 +224,7 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
         probe=json.loads((site/'probe.json').read_text())
         assert probe['unchanged'] and probe['envelope_unchanged'],(mode,seed,probe)
         raw=(site/'export.csv').read_bytes();html=(site/'view.html').read_bytes()
-        assert b'"verified"' in raw and b'verified' in html,(mode,seed,raw[:300])
+        assert b'"verified"' in raw and re.search(rb'(?<![a-z])verified(?![a-z])',html),(mode,seed,raw[:300])
         assert b'Sender evidence;' in raw and b'Sender evidence' in html
         assert (probe['data']==probe['snapshot']['data_b64'])==(mode not in ['data','empty'])
         assert (probe['head']==probe['snapshot']['head_b64'])==(mode!='header')
