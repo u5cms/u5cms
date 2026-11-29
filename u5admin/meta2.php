@@ -15,36 +15,38 @@ $deleted=$u5EditorSnapshot['deleted'];
 $row_a=$u5EditorSnapshot;
 $u5SaveRevision=u5SaveNextRevision($row_a);
 $u5SavePolicyConflict=$_POST['coco']<$row_a['lastmut'] && (($checksaveversionconflictinbackend!='none'&&$checksaveversionconflictinbackend!='foreign')||($checksaveversionconflictinbackend=='foreign'&&trim(u5flatidnlower($row_a['operator']))!=trim(u5flatidnlower($_SERVER['PHP_AUTH_USER']))));
-$conflict='';
-if ($u5SavePolicyConflict || !u5SaveResource($row_a,array(
+$changes=array(
     'content_1'=>trim($_POST['content_1']),
     'title_1'=>trim($_POST['title_1']),
     'desc_1'=>trim($_POST['desc_1']),
-    'key_1'=>trim($_POST['key_1']),
     'content_2'=>trim($_POST['content_2']),
     'title_2'=>trim($_POST['title_2']),
     'desc_2'=>trim($_POST['desc_2']),
-    'key_2'=>trim($_POST['key_2']),
     'content_3'=>trim($_POST['content_3']),
     'title_3'=>trim($_POST['title_3']),
     'desc_3'=>trim($_POST['desc_3']),
-    'key_3'=>trim($_POST['key_3']),
     'content_4'=>trim($_POST['content_4']),
     'title_4'=>trim($_POST['title_4']),
     'desc_4'=>trim($_POST['desc_4']),
-    'key_4'=>trim($_POST['key_4']),
     'content_5'=>trim($_POST['content_5']),
     'title_5'=>trim($_POST['title_5']),
     'desc_5'=>trim($_POST['desc_5']),
-    'key_5'=>trim($_POST['key_5']),
-    'logins'=>trim($_POST['logins']),
     'hidden'=>0,
     'operator'=>u5flatidnlower($_SERVER['PHP_AUTH_USER']),
     'ip'=>$_SERVER['REMOTE_ADDR'],
     'deleted'=>$deleted,
     'typ'=>$_GET['typ'],
     'ishomepage'=>0
-),$u5SaveRevision)) {
+);
+// Caption editors omit search keys and access rules; only explicit fields may change them.
+foreach (array('key_1','key_2','key_3','key_4','key_5','logins') as $field) {
+    if (array_key_exists($field,$_POST)) {
+        if (!is_string($_POST[$field])) throw new RuntimeException('Invalid metadata field.');
+        $changes[$field]=trim($_POST[$field]);
+    }
+}
+$conflict='';
+if ($u5SavePolicyConflict || !u5SaveResource($row_a,$changes,$u5SaveRevision)) {
 $conflict='(!)';
 $row_a=u5SaveSnapshot($_POST['name']);
 $u5SaveRevision=(int)$row_a['lastmut'];
@@ -59,41 +61,19 @@ if(window.name=='ametai'){
 }
 
 
-$sql_a="INSERT INTO resources_log (name,content_1,content_2,content_3,content_4,content_5,title_1,title_2,title_3,title_4,title_5,desc_1,desc_2,desc_3,desc_4,desc_5,key_1,key_2,key_3,key_4,key_5,logins,hidden,operator,ip,lastmut,deleted,typ) VALUES 
-(
-'".mysql_real_escape_string(trim($_POST['name']))."',
-'".mysql_real_escape_string(trim($_POST['content_1']))."',
-'".mysql_real_escape_string(trim($_POST['content_2']))."',
-'".mysql_real_escape_string(trim($_POST['content_3']))."',
-'".mysql_real_escape_string(trim($_POST['content_4']))."',
-'".mysql_real_escape_string(trim($_POST['content_5']))."',
-'".mysql_real_escape_string(trim($_POST['title_1']))."',
-'".mysql_real_escape_string(trim($_POST['title_2']))."',
-'".mysql_real_escape_string(trim($_POST['title_3']))."',
-'".mysql_real_escape_string(trim($_POST['title_4']))."',
-'".mysql_real_escape_string(trim($_POST['title_5']))."',
-'".mysql_real_escape_string(trim($_POST['desc_1']))."',
-'".mysql_real_escape_string(trim($_POST['desc_2']))."',
-'".mysql_real_escape_string(trim($_POST['desc_3']))."',
-'".mysql_real_escape_string(trim($_POST['desc_4']))."',
-'".mysql_real_escape_string(trim($_POST['desc_5']))."',
-'".mysql_real_escape_string(trim($_POST['key_1']))."',
-'".mysql_real_escape_string(trim($_POST['key_2']))."',
-'".mysql_real_escape_string(trim($_POST['key_3']))."',
-'".mysql_real_escape_string(trim($_POST['key_4']))."',
-'".mysql_real_escape_string(trim($_POST['key_5']))."',
-'".mysql_real_escape_string(trim($_POST['logins']))."',
-0,
-'".mysql_real_escape_string($_SERVER['PHP_AUTH_USER'].$conflict)."',
-'".mysql_real_escape_string($_SERVER['REMOTE_ADDR'])."',
-'".($conflict==='' ? $u5SaveRevision : time())."','$deleted','".mysql_real_escape_string($_GET['typ'])."')";
-
-
-$result_a=mysql_query($sql_a);
-
-if ($result_a==false) {
-die('SQL_a-Query failed!...!<p>');
+// Retain unposted columns, including SQL NULL and original character bytes, in history.
+$history=$changes;
+$history['operator']=$_SERVER['PHP_AUTH_USER'].$conflict;
+$history['lastmut']=$conflict==='' ? $u5SaveRevision : time();
+$columns=array();$values=array();
+foreach (u5SaveFields() as $field) {
+    $column=u5RenameStorageIdentifier($field);
+    $columns[]=$column;
+    $values[]=array_key_exists($field,$history) ? "'".mysql_real_escape_string((string)$history[$field])."'" : $column;
 }
+$sql_a='INSERT INTO resources_log ('.implode(',',$columns).') SELECT '.implode(',',$values).
+       " FROM resources WHERE name='".mysql_real_escape_string($_POST['name'])."' AND deleted=".(int)$deleted.' LIMIT 1';
+if (!mysql_query($sql_a) || mysql_affected_rows()!==1) die('Could not record the metadata text version.');
 
 trxlog('metadata'.$conflict.' '.$_POST['name']);
 ?> 

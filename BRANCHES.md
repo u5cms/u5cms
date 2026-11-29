@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.20](docs/release-12.10.20.md) | Preserve unposted metadata fields when editing media captions |
 | [12.10.19](docs/release-12.10.19.md) | Serialise simultaneous mail queue cron dispatch |
 | [12.10.18](docs/release-12.10.18.md) | Render large form-data lists without complete-table memory copies |
 | [12.10.17](docs/release-12.10.17.md) | Apply the configured administrator restriction to status and assignment mutations |

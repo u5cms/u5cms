@@ -1,4 +1,4 @@
-# u5CMS 12.10.19
+# u5CMS 12.10.20
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -26,6 +26,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.20 preserves search keys and access fields omitted by native media-caption forms. [Release notes](docs/release-12.10.20.md).
 
 Version 12.10.19 serialises simultaneous mail queue cron requests so competing workers cannot deliver the same queued recipient twice. [Release notes](docs/release-12.10.19.md).
 
