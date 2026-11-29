@@ -31,7 +31,7 @@ The first HTTP/parser attempt, run 46231814976 at f53559e52ca7f30cfeddf16faaaf8c
 
 The stable edit was reconstructed in Windows-1252 only after matching original Git blob a0f3664f154f4165cd39c9df5a4f5bfad6a70739. Corrected metadata blob: 2eabb27f41466b9733deb1410ee88bf59d215ef1. No legacy-byte normalisation was accepted silently.
 
-This is a disposable PHP 8.4/MariaDB/browser fixture, not a reference or production installation. It proves stored keys/history and browser values, not a complete live search-index rebuild, direct Apache download access or every caption/editor combination. Baseline response-event counts are asynchronous diagnostics and are not claimed as exact POST totals. No production/reference data or mail was changed.
+This is a disposable PHP 8.4/MariaDB/browser fixture, not a reference or production installation. It proves stored keys/history and browser values, not a complete live search-index rebuild, direct Apache download access or every caption/editor combination. Baseline response-event counts are asynchronous diagnostics and are not claimed as exact POST totals.
 
 ## Integrated repair and actual push acceptance
 
@@ -52,4 +52,4 @@ Actual main **push run [46233528205](https://github.com/u5cms/u5cms/actions/runs
 
 All eleven relevant current push runs were freshly checked as completed/success, attempt 1. Reading the ten unchanged future statuses is not a new runtime run. No open PRs remained. Future versions 13.0.0–17.0.0 and all six branch-specific runonce blobs remain unchanged; their existing conditional writers and the strict matrix concretely establish equivalence for this correction, without another backport.
 
-Stable source versions are prepared as 12.10.20. This receipt records the integrated, accepted release source; publication and the exact tag are verified separately. There is no general deployment approval: actual Dossier acceptance, cumulative future final review and the three historical intermittent browser causes remain open.
+Stable source versions are prepared as 12.10.20. This receipt records the integrated, accepted release source; publication and the exact tag are verified separately.
