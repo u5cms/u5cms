@@ -2,7 +2,15 @@
 
 ## Result
 
-**The reproduced overlapping-worker defect is repaired and accepted on stable and all five maintained future lines. Overall site and deployment acceptance remains open.** The stable source prepares 12.10.19; publication and its immutable tag are verified separately.
+**The reproduced overlapping-worker defect is repaired and accepted on stable and all five maintained future lines. Overall site and deployment acceptance remains open.** 12.10.19 is published and independently verified below.
+
+## Publication verified
+
+[v12.10.19](https://github.com/u5cms/u5cms/releases/tag/v12.10.19), release ID **462052802**, was published at **2026-11-29 03:48:41 UTC** (04:48:41 Europe/Zurich). The visible GitHub page and subsequent release API/direct tag ref confirm Latest, `draft=false`, `prerelease=false`, and the immutable tag points directly to stable `9a262cf7d8df54d01c1ae9592cfe58fccb5dc52e`. The target was `main`, freshly checked at that exact source immediately before publication. The direct predecessor is now 12.10.18 `ade0955d414e01d9db74ac03f532f425afb388e2`.
+
+The six refs and their relevant workflow states were reread after publication; all remain as recorded below and successful, with zero open PRs. The release description links the complete functional and actual-head CI receipt at `ac4e19ac3bb6d88af79230bff0244a337746dad6`.
+
+The optional API-workflow publication preparation stopped before creating its commit/branch, so no publisher workflow ran. Publication was completed through the ordinary authenticated GitHub release interface. No extra release or tag was created by that unused preparation.
 
 ## Hypothesis and actual baseline
 
