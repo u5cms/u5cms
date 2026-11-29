@@ -43,3 +43,13 @@ Start a new page from the [topic template](_templates/topic.md). Apply these con
 Check the current implementation and relevant version history, then try the documented path in an isolated environment where practical. Check examples, relative links and the expected results. Use existing relevant tests to support behavioural claims; record what was tested and where fixtures replace real integrations. Do not claim production acceptance from a simulated login or transport.
 
 Before merging, check that every new handbook page has a Summary, the shortest usable path is easy to find, permissions and prerequisites are explicit, terms are accurate and no private deployment information escaped into an example. Change the guide when behaviour changes; update its version statement and relevant checks in the same change.
+
+## Public documentation
+
+Keep public documentation, release notes, pull requests and comments focused on
+product behaviour, reproducible validation and technical limitations. Use
+invented examples and reserved example domains. Keep customer or installation
+identifiers, private contacts, internal work orders, correspondence, ticket
+instructions and internal acceptance or deployment decisions out of public
+texts. Record private project coordination outside this repository. Apply this
+rule to checkpoints and validation reports as well as handbook pages.
