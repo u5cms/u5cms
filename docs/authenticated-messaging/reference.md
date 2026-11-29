@@ -18,6 +18,7 @@ One `formdata` insert stores the ordinary columns and `sender_evidence_json`. Th
 - Verified identity metadata, contact comparison, archive ID and decoded-XML digest.
 - `head_b64` and `data_b64`: Base64-encoded original CMS CSV header and data strings.
 - Expected destinations, identified by the `admin`, `owner` and `receipt` roles.
+- From 12.10.22, an optional `receipt` object when the stored form explicitly uses `em2cu=copy`: format `form-copy-1`, UTF-8 subject and Base64-encoded UTF-8 body. This content is covered by the same envelope HMAC.
 
 The original header and data use the CMS's encoding and field serialisation. They are a snapshot of the stored submission representation, rather than the raw HTTP request. Editing or creating a delete-version preserves the original envelope while the working values can change.
 
@@ -52,9 +53,11 @@ Use this only when the previous variable supplies a real retained key. Keep the 
 | --- | --- | --- |
 | `admin` | `$mymail` | Submission/delivery references, form, authenticated and contact addresses, comparison, archive ID and XML digest. |
 | `owner` | Approved form `ouremail`, or `$mymail` | The same metadata plus the form message assembled under its server-side display controls. |
-| `receipt` | Supplied contact address | Submission and delivery references only. |
+| `receipt` | Supplied contact address | References only by default. From 12.10.22, explicit `em2cu=copy` adds the retained native form copy and information text. |
 
 Roles are attempted separately, even when two destinations happen to be the same mailbox. The original SAML response is not included in these messages. The transport has its own confidentiality properties; an owner notification can contain message text.
+
+In copy mode, the body comes from the normal server-assembled `thankstext`, question/value section and `thanksgreetings`, respecting `nt2cu` and `qv2bo`. Its retained copy does not include the per-attempt reference prefix; the outgoing email prefixes the retained body with submission and delivery IDs. The server-rendered form controls the mode and text. A normal `em2cu=on` keeps the reference-only behaviour. See [the copy setup and privacy considerations](setup.md#optional-native-form-copy-121022-or-later).
 
 Journal events have their own HMAC over submission, attempt, role, state and UTC time. They describe transport attempts, not recipient actions. The evidence header in HTML/CSV is a summary, rather than an export of the envelope and journal.
 

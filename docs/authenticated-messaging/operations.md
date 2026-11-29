@@ -14,7 +14,7 @@ For the sender:
 
 1. Open the message page and sign in through the configured identity provider.
 2. Enter the message and, if wanted, a contact address. The contact can differ from the signed-in address.
-3. Choose **Send message** once and follow the confirmation. A contact receipt contains submission and delivery references, rather than a copy of the message.
+3. Choose **Send message** once and follow the confirmation. A contact receipt contains submission and delivery references. A service explicitly configured for native copies can also include your submitted fields and important information; check the contact address and retain that email.
 4. If the page says **Submission saved. Mail delivery is unconfirmed.**, keep its reference and contact support. A new submission would create another record.
 
 For authorised staff:
@@ -35,6 +35,9 @@ Use synthetic messages and controlled mailboxes on the test installation. Record
 | --- | --- |
 | Fresh SAML login; same contact | One new submission, `verified` evidence and comparison `match`. |
 | Different contact | Authenticated identity retained; comparison `changed`; receipt contains only references. |
+| Explicit copy mode (12.10.22+) | Receipt contains the configured information, submitted fields and closing; exact UTF-8 subject/body retained in the envelope. Native exclusions hide the intended technical fields. Test a different contact as well. |
+| Browser changes receipt controls | Stored form's destination, mode, subject and notice prevail. `on` cannot be changed to `copy` by posting another hidden value. |
+| Missing required field or unoffered required-select value | No submission, evidence journal event or mail; the original form's required controls govern acceptance. |
 | No optional contact | Comparison `missing`; internal notification attempted; no contact receipt. |
 | Expired login, mismatched account or damaged archive | No submission or mail accepted through the evidence path. |
 | Unapproved owner address | Submission rejected before storage and mail. |

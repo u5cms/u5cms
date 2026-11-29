@@ -1,4 +1,4 @@
-# u5CMS 12.10.21
+# u5CMS 12.10.22
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.22 adds explicit native receipt copies with protected information text and checks required controls against the stored evidence form. [Release notes](docs/release-12.10.22.md).
 
 Version 12.10.21 retains the queued recipient after an explicit mail transport rejection, allowing the next cron call to retry without skipping it or repeating a later recipient. [Release notes](docs/release-12.10.21.md).
 
