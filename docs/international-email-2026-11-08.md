@@ -1,7 +1,7 @@
 <a id="internationale-e-mail-adressen-idn-und-smtputf8"></a>
 # International email addresses: IDN and SMTPUTF8
 
-8 November 2026. Authorised scope: correct domain handling and support international local parts on all 19 existing branches, followed by a further in-depth review and correction of collateral damage. These changes concern the source on GitHub. No production CMS installation was changed.
+8 November 2026. Scope: correct domain handling and support international local parts on all 19 existing branches, followed by a further in-depth review and correction of collateral damage. These changes concern the source on GitHub.
 
 <a id="ergebnis"></a>
 ## Result
