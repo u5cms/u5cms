@@ -1,0 +1,55 @@
+name: Complete stable-history form comparison
+on:
+  push:
+    branches: ['audit/final-form-history-20261130']
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl
+          coverage: none
+          ini-values: sendmail_path=/bin/false, date.timezone=Europe/Zurich
+      - name: Compare every stable patch and all five development candidates
+        shell: python
+        run: |
+          import json, os, subprocess
+          tags=subprocess.check_output(['git','tag','--list','--sort=version:refname'],text=True).splitlines()
+          stable=[t for t in tags if t=='v12.9.5' or t.startswith('v12.9.5.') or (t.startswith('v12.10.') and t.rsplit('.',1)[1].isdigit() and int(t.rsplit('.',1)[1])<=24)]
+          assert len(stable)==41, stable
+          futures=['faf603b67b8ea21ad7aaaf78cb2c49d4f1a5c652','8c8a951924456a59270c2d3a9cb7bf6c0c2f2f94','02431957b0da8853b8139a023966e15c9488ad44','1958b2961e4cb7afa326175d47b1e519f84de7b5','4f85fc7a6da6f906f4adde19f3c0d938670a9a9e']
+          env=os.environ.copy()
+          env['U5_EVOLUTION_REFS']=json.dumps(stable+futures)
+          print('Exact stable sources: '+json.dumps(stable),flush=True)
+          print('Exact future sources: '+json.dumps(futures),flush=True)
+          subprocess.run(['python3','tests/form-evolution-regression.py'],check=True,env=env)
