@@ -27,7 +27,7 @@ function u5EvidenceRequireMode($apiVersion) {
 
 function u5EvidenceEmail($email, $encoding = 'utf8') {
     require_once __DIR__.'/mail/addresses.php';
-    if (!is_string($email) || preg_match('/[\r\n\x00]/', $email)) throw new RuntimeException('Invalid email value.');
+    if (!is_string($email) || preg_match('/[\r\n\x00]/', $email)) throw new InvalidArgumentException('Invalid email value.');
     return u5mail_address(trim($email), $encoding);
 }
 
@@ -49,15 +49,32 @@ function u5EvidenceAttributeEmail(array $attributes) {
     return reset($emails);
 }
 
+/* These names identify correctable form inputs, never an authentication failure. */
+final class U5EvidenceFieldErrors extends RuntimeException {
+    public $fields;
+
+    public function __construct(array $fields) {
+        parent::__construct('Invalid form input.');
+        $this->fields = $fields;
+    }
+}
+
 function u5EvidenceFormEmail(array $post) {
     $values = array();
+    $invalidFields = array();
     foreach (array('youremail', 'youremail_mandatory') as $key) {
-        if (isset($post[$key]) && $post[$key] !== '') {
-            $email = u5EvidenceEmail($post[$key], 'cms');
+        if (!isset($post[$key])) continue;
+        $value = $post[$key];
+        if (is_string($value) && trim($value, ' ') === '') continue;
+        try {
+            $email = u5EvidenceEmail($value, 'cms');
             $values[strtolower($email)] = $email;
+        } catch (InvalidArgumentException $error) {
+            $invalidFields[$key] = true;
         }
     }
-    if (count($values) > 1) throw new RuntimeException('Conflicting form email fields.');
+    if ($invalidFields) throw new U5EvidenceFieldErrors($invalidFields);
+    if (count($values) > 1) throw new U5EvidenceFieldErrors(array('youremail' => true, 'youremail_mandatory' => true));
     return $values ? reset($values) : null;
 }
 
@@ -110,6 +127,7 @@ function u5EvidenceValidateArchive(array $row, array $previous, $source, array $
 /* Resolve precisely one archive entry for the currently authenticated SP session. */
 function u5EvidenceIdentity($account, array $post) {
     global $u5samlsspconfigdir, $u5samlsspauthsourcekey, $u5samlmockauth;
+    $contact = u5EvidenceFormEmail($post);
     if ($u5samlmockauth === 'yes' || !$u5samlsspauthsourcekey || !$u5samlsspconfigdir) {
         throw new RuntimeException('A configured SAML service provider is required.');
     }
@@ -137,7 +155,6 @@ function u5EvidenceIdentity($account, array $post) {
     if (u5EvidenceEmailKey($login) !== u5EvidenceEmailKey($source['email'])) {
         throw new RuntimeException('Login and verified sender differ.');
     }
-    $contact = u5EvidenceFormEmail($post);
     return array('archive_id'=>(string)$row['id'], 'xml_sha256'=>$source['xml_sha256'],
         'saml_email'=>$source['email'], 'login_email'=>$login, 'form_email'=>$contact,
         'comparison'=>$contact === null ? 'missing' : (u5EvidenceEmailKey($contact) === u5EvidenceEmailKey($login) ? 'match' : 'changed'));
@@ -212,12 +229,14 @@ function u5EvidencePrepare(array &$post, $html) {
     $xpath = new DOMXPath($doc);
     $forms = $xpath->query('//form[@name="u5form"]');
     if ($forms->length !== 1) throw new RuntimeException('Expected one CMS form.');
+    $invalidFields = array();
     foreach ($forms->item(0)->getElementsByTagName('*') as $field) {
-        $name = $field->getAttribute('name');
+        $name = mb_convert_encoding($field->getAttribute('name'), 'Windows-1252', 'UTF-8');
         if (!in_array(strtolower($field->tagName), array('input','textarea','select'), true)
             || u5EvidenceDisabled($field) || strpos($name, '_mandatory') === false) continue;
         if (!isset($post[$name]) || !is_string($post[$name]) || trim($post[$name]) === '') {
-            throw new RuntimeException('A required form field is missing.');
+            $invalidFields[$name] = true;
+            continue;
         }
         if (strtolower($field->tagName) === 'select') {
             $allowedValues = array();
@@ -229,9 +248,17 @@ function u5EvidencePrepare(array &$post, $html) {
                 $allowedValues[] = mb_convert_encoding($value, 'Windows-1252', 'UTF-8');
             }
             if (!in_array($post[$name], $allowedValues, true)) {
-                throw new RuntimeException('The selected form value is not offered.');
+                $invalidFields[$name] = true;
             }
         }
+    }
+    if ($invalidFields) {
+        try {
+            u5EvidenceFormEmail($post);
+        } catch (U5EvidenceFieldErrors $error) {
+            $invalidFields += $error->fields;
+        }
+        throw new U5EvidenceFieldErrors($invalidFields);
     }
     $controls = array_fill_keys(array('ouremail','thankssubject','thankstext','thanksgreetings','thanks',
         'em2me','em2cu','in2my','nt2me','nt2cu','qv2bo','ed2cu'), '');
