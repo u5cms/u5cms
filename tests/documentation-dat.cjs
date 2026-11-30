@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const {launchBrowser} = require('./browser-runtime.cjs');
 const {exerciseFormGuides} = require('./documentation-form-exercises.cjs');
 const {exerciseSurveyAndMail} = require('./documentation-survey-mail.cjs');
+const {exerciseHandbook} = require('./documentation-handbook.cjs');
+const {picture, illustrateSetup} = require('./documentation-illustrations.cjs');
 
 async function main() {
     const origin = process.env.U5_DOCUMENTATION_ORIGIN;
@@ -25,7 +27,7 @@ async function main() {
     }
 
     async function open(page, object) {
-        await page.goto(origin + '/index.php?c=' + object + '&l=en');
+        await page.goto(origin + '/index.php?c=' + object + '&l=en', {waitUntil: 'domcontentloaded'});
     }
 
     async function addCourse(page, title, town) {
@@ -41,15 +43,18 @@ async function main() {
     }
 
     try {
+        await illustrateSetup({reader, origin});
         const alice = await reader('alice@example.org');
         const bob = await reader('bob@example.org');
         await addCourse(alice, 'Map reading', 'Bern');
         await addCourse(bob, 'Bookbinding', 'Biel');
         const shared = links(bob, 'coursedetail');
         assert.deepEqual(await shared.allTextContents(), ['Map reading / Bern', 'Bookbinding / Biel']);
+        await picture(bob, '12-dat-course-list');
         await shared.last().click();
         assert.match(new URL(bob.url()).searchParams.get('id'), /^[1-9][0-9]*$/);
         await bob.getByText('Bookbinding in Biel', {exact: true}).waitFor();
+        await picture(bob, '13-dat-course-detail');
         assert.equal(await bob.getByText('Map reading in Bern', {exact: true}).count(), 0);
 
         await open(alice, 'mycourses');
@@ -79,6 +84,7 @@ async function main() {
         assert.doesNotMatch(await guest.locator('body').innerText(), /Map reading|Bookbinding/);
         await exerciseFormGuides({reader, open, origin});
         await exerciseSurveyAndMail({reader, open, origin});
+        await exerciseHandbook({reader, open, origin});
         console.log('PASS DAT handbook: two real submissions, ordered list, direct details, both personal views, copied link, ordering and limit, field substitution, missing ID and signed-out access');
     } finally {
         await browser.close();

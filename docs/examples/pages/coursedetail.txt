@@ -1,0 +1,3 @@
+[h:]
+[course*,town*|courseentry|?||1|<p><strong>|</p>|</strong> in :dat]
+[:h]

@@ -1,0 +1,5 @@
+[h:]
+<ul>
+[course*,town*|courseentry|ALL|SELF|1|<li><a href="?c=mycourse&amp;l=en&amp;id=$id">|</a></li>| / |id ASC:dat]
+</ul>
+[:h]

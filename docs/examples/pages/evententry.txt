@@ -1,0 +1,37 @@
+[[[[Add a workshop date]]]]
+[fo:]
+[fi:]
+[le:]Workshop details[:le]
+[h:]
+<input type="hidden" name="thanks" value="eventsaved">
+<input type="hidden" name="in2my" value="off">
+<input type="hidden" name="em2cu" value="off">
+<input type="hidden" name="em2me" value="off">
+<label>Workshop title*
+<input type="text" name="eventtitle_mandatory" required>
+</label>
+<label for="eventdate_mandatory">Date* (YYYY-MM-DD)</label>
+<input type="text" name="eventdate_mandatory" id="eventdate_mandatory"
+       required pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" placeholder="2027-02-16">
+<button type="button" id="choose-event-date">Choose date</button>
+<label>Venue*
+<input type="text" name="venue_mandatory" required>
+</label>
+<button type="submit">Save workshop date</button>
+<link rel="stylesheet" href="calendar/calendar-win2k-1.css">
+<script src="calendar/calendar.js"></script>
+<script src="calendar/lang/calendar-en.js"></script>
+<script src="calendar/calendar-setup.js"></script>
+<script>
+Calendar.setup({
+    inputField: 'eventdate_mandatory',
+    ifFormat: '%Y-%m-%d',
+    button: 'choose-event-date',
+    singleClick: true,
+    firstDay: 1,
+    showOthers: true
+});
+</script>
+[:h]
+[:fi]
+[:fo]

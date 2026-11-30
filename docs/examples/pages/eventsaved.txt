@@ -1,0 +1,3 @@
+[[[[Workshop date saved]]]]
+[View workshop dates:events]
+[Add another workshop:evententry]

@@ -6,7 +6,17 @@
 
 Use `:dat` in a page's source to display selected fields from saved form records. This exercise builds a shared course directory, links each course to its details and gives each contributor a view of their own courses. Choose the pages' readers first. A list and its detail page each select records independently.
 
-**For** form authors and content editors. **Version** worked example checked on stable 12.10.3 and 12.10.4, with personal SELF scope. **Scope** a form and its display pages on one installation.
+**For** form authors and content editors. **Version** worked example checked on stable 12.10.3 and 12.10.4 and rechecked on 12.10.20, with personal SELF scope. **Scope** a form and its display pages on one installation.
+
+## What you will build
+
+Enter **Map reading / Bern** and **Bookbinding / Biel** through a form. The list below reads those two saved records. Clicking **Bookbinding / Biel** opens the detail underneath. Both pictures show the actual output of the sources in this lesson.
+
+![The actual DAT course list with Map reading / Bern and Bookbinding / Biel as separate links.](images/handbook/12-dat-course-list.png)
+
+![The actual linked detail page showing Bookbinding in Biel.](images/handbook/13-dat-course-detail.png)
+
+For the original `yuba.ch/dat` subject, use this tutorial first, then the [fourteen-position reference](dat/parameters.md) and [copyable recipe page](dat/recipes.md). For PHP access to individual stored values, use [`gfdf`](forms/gfdf.md).
 
 ## Set up the exercise
 
