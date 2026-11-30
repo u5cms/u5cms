@@ -35,6 +35,16 @@ Use a cropped screenshot for a control that is easily confused with its neighbou
 
 Use a diagram for relationships across pages, as in [the course directory](dat.md#set-up-the-exercise). Keep file contents and commands as selectable text. A reader should be able to complete the task with images hidden.
 
+## Make a tutorial a lesson someone can follow
+
+Show the finished example near the beginning. Give the reader a small, concrete role and task, then retain the same object names and practice values through creation, submission, inspection and the next edit. The [pictured questionnaire lesson](questionnaires.md) starts with Sample A's filled form and follows it to a saved row and a checked chart.
+
+Use a **Click or enter → Check before continuing** table when several neighbouring controls can be confused. Identify the actual field label and exact value; avoid directions such as “configure the form” or “set the appropriate options” without naming those operations. Separate the first successful submission from later variants.
+
+Put an image beside the step it explains. Crop empty layout space, retain the surrounding controls needed for orientation and keep labels readable at the handbook's normal width. Numbered teaching overlays must be identified as annotations. Use actual screenshots of an invented practice dataset; do not reconstruct an interface or alter a shown result. In particular, do not publish an empty editor as the picture of a populated source field.
+
+For a workflow with changing output, show both states: the two recipients' mail previews, the full and filtered chart, or the picked date and saved list. Captions say what the reader should compare. Keep the actual source selectable rather than embedding code in a picture. The [illustration catalogue](images/handbook/README.md) gives the reproducible capture route.
+
 ## Write concise, usable instructions
 
 - Use British English throughout: for example, *authorised*, *organisation*, *normalise* and *behaviour*. Preserve literal API names, filenames, interface labels and test data.

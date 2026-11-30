@@ -1,0 +1,38 @@
+[[[[Workshop evaluation]]]]
+Please evaluate the workshop you have just attended.
+[fo:]
+[fi:]
+[le:]Your answers[:le]
+[h:]
+<input type="hidden" name="thanks" value="evaluationthanks">
+<input type="hidden" name="in2my" value="off">
+<input type="hidden" name="em2cu" value="off">
+<input type="hidden" name="em2me" value="off">
+<label>Practice reference*
+<input type="text" name="reference_mandatory" required>
+</label>
+<label>The workshop was useful*
+<select name="useful_mandatory">
+<option value="">Please choose</option>
+<option value="+1">Strongly disagree</option>
+<option value="+2">Disagree</option>
+<option value="+3">Neither agree nor disagree</option>
+<option value="+4">Agree</option>
+<option value="+5">Strongly agree</option>
+<option value="+9">I do not know</option>
+</select>
+</label>
+<label>Workshop session*
+<select name="session_mandatory">
+<option value="">Please choose</option>
+<option value="Morning">Morning</option>
+<option value="Afternoon">Afternoon</option>
+</select>
+</label>
+<label>What should we improve?
+<textarea name="comments" rows="3"></textarea>
+</label>
+<button type="submit">Save evaluation</button>
+[:h]
+[:fi]
+[:fo]

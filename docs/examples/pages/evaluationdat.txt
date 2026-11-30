@@ -1,0 +1,22 @@
+[[[[Practice evaluation views]]]]
+[h:]
+<h2>New responses</h2>
+<table id="evaluation-dat">
+<thead><tr><th>Reference</th><th>Score</th><th>Session</th><th>Comment</th></tr></thead>
+<tbody>
+[reference*,useful*,session*,comments|workshopevaluation|ALL||1|<tr><td>|</td></tr>|</td><td>|id ASC|<br>:dat]
+</tbody>
+</table>
+<h2>Most recently entered response</h2>
+<p id="evaluation-latest">[reference*|workshopevaluation|ALL||1||||id DESC LIMIT 1:dat]</p>
+<h2>Different separators within one record</h2>
+<ul id="evaluation-sentences">
+[reference*,session*,useful*|workshopevaluation|ALL||1|<li>|</li>| attended @@; score |id ASC:dat]
+</ul>
+<h2>Show a label only for non-answers</h2>
+<p id="evaluation-nonanswers">[useful*|workshopevaluation|ALL||1|||||||+9|No numerical answer|0:dat]</p>
+<h2>Staff-reviewed rows</h2>
+<ul id="evaluation-reviewed">
+[reference*|workshopevaluation|ALL|publish-summary|4|<li>|</li>||id ASC:dat]
+</ul>
+[:h]

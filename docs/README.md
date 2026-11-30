@@ -1,8 +1,34 @@
-# u5CMS documentation
+# u5CMS handbook
 
 ## Summary
 
 If this is your first visit to the backend, start with [Create and publish your first page](first-page.md). It takes you from the page list to a saved page you can share. If you already have a site open, choose the task below that matches what you want to change.
+
+**Start with a pictured lesson:** [Build the workshop questionnaire](questionnaires.md). Follow the marked controls from a new page to a saved response, then [read the actual chart](statistics.md). Every picture uses the same invented objects and answers as the copyable source.
+
+![The real workshop questionnaire used in the illustrated lesson, filled with its first practice response.](images/handbook/04-questionnaire-filled.png)
+
+## Learn through complete examples
+
+Each tutorial gives the page object names, complete source to paste, the next action and the result to check. Create new exercise objects on a practice installation. Keep existing pages and shared fragments until you have checked what uses them.
+
+| Build this | What you will check |
+| --- | --- |
+| [First page](first-page.md) | Saved text, language and the visitor page |
+| [Registration form](forms.md) | Required answer, saved record and CSV export |
+| [Questionnaire](questionnaires.md) | Four known evaluations with a numerical scale and a category question |
+| [Statistics](statistics.md) | Counts, percentages, valid sample, mean, sample deviation and median |
+| [Multipage survey](forms/multipage-surveys.md) | Two forms, remembered address, incomplete participation and an executable export join |
+| [Mailing](serial-mail.md) | Recipient selection, per-person conditions, preview, test and delivery |
+| [DAT course directory](dat.md) | Shared/personal lists and linked detail pages |
+| [DAT recipe page](dat/recipes.md) | Limits, separators, conditional labels, notes and reviewed status |
+| [`gfdf` report](forms/gfdf.md) | Individual packed fields, missing values, encoding and escaped output |
+| [Calendar and workshop dates](calendar.md) | Shipped date picker, form save and a persistent event list |
+| [Editable equipment list](forms/manage-entries.md) | Contributors add, revise and withdraw their own entries |
+| [Two attachments](forms/uploads.md) | Upload completion, saved file links and reader access |
+| [DynaForm](dynaform.md) | A complete eight-component form builder and revised answers |
+
+The [example source catalogue](examples/README.md) links the named objects and supporting code. The [laboratory](labs/questionnaires-2026-11-29.md) explains how the questionnaire, statistics, DAT, PHP, calendar, survey and mail exercises were run.
 
 <a id="topics"></a>
 <a id="learn-through-an-exercise"></a>
@@ -38,8 +64,12 @@ To learn by building, follow these exercises in order:
 | Build a configuration form which generates other forms | [DynaForm: room-handover tutorial](dynaform.md) · [Complete component sources](dynaform/example/README.md) · [Field and code reference](dynaform/schema.md) |
 | Add attachments and display their generated links | [Form uploads](forms/uploads.md) |
 | Collect answers over two pages and match the exports | [Multipage surveys](forms/multipage-surveys.md) |
+| Design answer scales and interpret charts | [Questionnaires](questionnaires.md) · [Statistics](statistics.md) |
 | Send individual messages to selected respondents | [Personalised serial mail](serial-mail.md) |
+| Read one submitted value in a PHP calculation/report | [`gfdf`: get form data field](forms/gfdf.md) |
+| Choose a date and show the saved event | [Calendar and workshop date list](calendar.md) |
 | Keep evidence of who submitted an authenticated message | [Authenticated messaging with sender evidence](authenticated-messaging.md) |
+| Preserve and examine a message for court proceedings or an audit | [Evidence chain, signatures and worked examination](authenticated-messaging/evidence.md) |
 
 ## Set up and run an installation
 
