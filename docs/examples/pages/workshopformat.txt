@@ -1,0 +1,18 @@
+[fo:]
+[fi:]
+[le:]2 of 2. How will you attend?[:le]
+[$$$:youremail]
+[h:]
+<input type="hidden" name="thanks" value="workshopthanks">
+<input type="hidden" name="in2my" value="off">
+<input type="hidden" name="em2cu" value="off">
+<input type="hidden" name="em2me" value="off">
+<label>First name <input name="firstname_mandatory" required></label>
+<label for="survey-attendance">Attendance</label>
+<select id="survey-attendance" name="attendance_mandatory">
+  <option>Online</option><option>In person</option>
+</select>
+<button type="submit">Finish survey</button>
+[:h]
+[:fi]
+[:fo]

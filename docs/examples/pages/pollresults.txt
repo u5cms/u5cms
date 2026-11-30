@@ -1,0 +1,9 @@
+[h:]
+<table>
+<caption>Reviewed workshop suggestions</caption>
+<thead><tr><th scope="col">Workshop</th><th scope="col">Preferred time</th><th scope="col">Image</th></tr></thead>
+<tbody>
+[workshop*,slot*,userupload1|workshoppoll|ALL||4|<tr><td>|</td></tr>|</td><td>|id ASC||120x0:dat]
+</tbody>
+</table>
+[:h]
