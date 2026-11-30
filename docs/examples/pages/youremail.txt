@@ -1,0 +1,7 @@
+[h:]
+<label for="youremail_mandatory">Email address</label>
+<input type="email" required name="youremail_mandatory" id="youremail_mandatory"
+       onchange="document.getElementById('survey-email-store').src='saveyouremail.php?youremail='+encodeURIComponent(this.value)">
+<iframe hidden id="survey-email-store" title="Remember the address"></iframe>
+<iframe hidden src="writeyouremail.php" title="Restore the address"></iframe>
+[:h]

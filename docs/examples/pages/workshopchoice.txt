@@ -1,0 +1,17 @@
+[fo:]
+[fi:]
+[le:]1 of 2. Choose a workshop[:le]
+[$$$:youremail]
+[h:]
+<input type="hidden" name="thanks" value="workshopformat">
+<input type="hidden" name="in2my" value="off">
+<input type="hidden" name="em2cu" value="off">
+<input type="hidden" name="em2me" value="off">
+<label for="survey-topic">Workshop</label>
+<select id="survey-topic" name="topic_mandatory">
+  <option>Map reading</option><option>Bookbinding</option>
+</select>
+<button type="submit">Save and continue</button>
+[:h]
+[:fi]
+[:fo]
