@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix='u5-form-') as tmp:
     site = Path(tmp)
     for folder in ['u5admin', 'fileversions', 'mail', 'simplesaml']:
         (site / folder).mkdir()
-    for name in ['formsave.php', 'editformsave.php', 'delformsave.php', 'formdata-write-lock.inc.php','formdata-version.inc.php', 'form-evidence.inc.php',
+    for name in ['formsave.php', 'editformsave.php', 'delformsave.php', 'formdata-write-lock.inc.php','formdata-version.inc.php','form-field-feedback.inc.php', 'form-evidence.inc.php',
                  'onlymine.inc.php', 'mysql.php', 'mail/addresses.php', 'u5admin/formdata2csv.php',
                  'u5admin/formdata.php', 'u5admin/formdata2.php', 'u5admin/formdatamail.php', 'request.inc.php', 'u5admin/cleanuseruploads.php', 'u5admin/formdata_n.php','u5admin/formdata_h.php',
                  'u5admin/formdata.query.php','u5admin/formdata.intro.php','u5admin/formdata.filterlabel.php', 'u5admin/formdatacookies.inc.php']:
@@ -36,7 +36,7 @@ class Session {
 namespace SimpleSAML\\Auth;
 class Simple {
     function __construct($source) {}
-    function isAuthenticated() { return $GLOBALS['scenario'] !== 'expired'; }
+    function isAuthenticated() { return !str_starts_with($GLOBALS['scenario'], 'expired'); }
     function getAuthData($key) { return ['id'=>'response-fixture','issuer'=>'issuer-fixture']; }
     function getAttributes() { return ['mail'=>['sender@example.org']]; }
 }
@@ -89,6 +89,9 @@ if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','miss
     if (str_starts_with($scenario,'copy')) $html=str_replace('name="em2cu" value="on"','name="em2cu" value="copy"',$html);
 }
 if ($scenario==='international-field') $html=str_replace('message_mandatory','Pr'.chr(252).'fung_mandatory',$html);
+if ($scenario==='two-invalid-addresses') $html=str_replace('</form>','<input name="youremail_mandatory"></form>',$html);
+if (str_starts_with($scenario,'legacy-amend-')) $html=str_replace('</form>','<input name="arrival-time_mandatory"><input name="thanks"></form>',$html);
+if ($scenario==='fieldset-legend') $html=str_replace('</form>','<fieldset disabled><legend><input name="legend_mandatory"></legend><input name="unused_mandatory"><legend><input name="later_mandatory"></legend></fieldset></form>',$html);
 if ($scenario==='required-email') $html=str_replace('name="youremail"','name="youremail_mandatory"',$html);
 if ($scenario==='invalid-option-group') $html=str_replace('</select>','<optgroup disabled><option value="Disabled">Disabled</option></optgroup></select>',$html);
 if (in_array($scenario,['ordinary-monofill','protected-monofill'],true)) {
@@ -145,7 +148,10 @@ if ($scenario==='several-fields') {
     $_POST['message_mandatory']='   ';
     $_POST['consent_mandatory']='';
 }
-if ($scenario==='invalid-email') $_POST['youremail']='person@';
+if (in_array($scenario,['invalid-email','expired-invalid-email','two-invalid-addresses'],true)) $_POST['youremail']='person@';
+if ($scenario==='two-invalid-addresses') $_POST['youremail_mandatory']='second@';
+if ($scenario==='optional-spaces') $_POST['youremail']='   ';
+if ($scenario==='fieldset-legend') $_POST['legend_mandatory']='confirmed';
 if ($scenario==='required-email') {
     unset($_POST['youremail']);
     $_POST['youremail_mandatory']='missing-at-sign';
@@ -168,7 +174,15 @@ register_shutdown_function(function(){
     }
     file_put_contents(__DIR__.'/results.json',json_encode([$rows,$events,http_response_code(),function_exists('u5EvidenceIdentity')],JSON_INVALID_UTF8_SUBSTITUTE));
 });
-require 'formsave.php';
+if (str_starts_with($scenario,'legacy-amend-')) {
+    require_once 'connect.inc.php';
+    checked("INSERT INTO formdata (formname,headcsv,datacsv,time,authuser,humantime,lastmut,status) VALUES ('caseform','arrival','original',100,'reader','fixture',100,1)");
+    $_GET+=['id'=>1,'ti'=>100,'hu'=>'fixture','st'=>1,'a'=>0];
+    $_POST=['arrival-time_mandatory'=>str_ends_with($scenario,'invalid')?'':'Monday', 'thanks'=>'receipt'];
+    require str_contains($scenario,'-edit-') ? 'editformsave.php' : 'delformsave.php';
+} else {
+    require 'formsave.php';
+}
 if ($scenario==='custom-edit'||$scenario==='custom-edit-explicit') { $_POST=$u5Initial; require 'formsave.php'; }
 if ($scenario==='edit-delete') {
     $row=mysql_fetch_assoc(checked('SELECT * FROM formdata LIMIT 1'));
@@ -201,12 +215,16 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
 """)
     field_errors = {
         'legacy-blank': {'message_mandatory'},
+        'legacy-amend-edit-invalid': {'arrival-time_mandatory'},
+        'legacy-amend-delete-invalid': {'arrival-time_mandatory'},
         'missing-consent': {'consent_mandatory'},
         'blank-consent': {'consent_mandatory'},
         'invalid-consent': {'consent_mandatory'},
         'invalid-option-group': {'consent_mandatory'},
         'missing-required': {'message_mandatory'},
         'invalid-email': {'youremail'},
+        'expired-invalid-email': {'youremail'},
+        'two-invalid-addresses': {'youremail', 'youremail_mandatory'},
         'required-email': {'youremail_mandatory'},
         'several-fields': {'youremail', 'message_mandatory', 'consent_mandatory'},
     }
@@ -214,13 +232,17 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
                      'digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer','uncertain','edit-delete','legacy-cleanup','secure-cleanup',
                      'legacy-view-formdata_n','legacy-view-formdata_h','legacy-view-formdata2','legacy-view-formdatamail',
                      'secure-view-formdata2','secure-view-formdatamail','ordinary-monofill','protected-monofill',
-                     'copy','copy-changed','copy-uncertain','forged-copy','international-field', *field_errors]:
+                     'copy','copy-changed','copy-uncertain','forged-copy','international-field', 'fieldset-legend', 'optional-spaces', 'legacy-amend-edit-ok', 'legacy-amend-delete-ok', *field_errors]:
         for name in ['results.json','mails.jsonl','export.csv','writer.txt']:
             (site / name).unlink(missing_ok=True)
         run = subprocess.run([PHP, 'worker.php', scenario], cwd=site, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         assert run.returncode == 0, (scenario, run.stderr[-1500:], run.stdout[-400:])
         rows, events, status, loaded = json.loads((site / 'results.json').read_text())
         mails = [json.loads(s) for s in (site / 'mails.jsonl').read_text().splitlines()] if (site / 'mails.jsonl').exists() else []
+        if scenario in ['off', 'copy', 'legacy-amend-edit-ok', 'legacy-amend-delete-ok'] and os.environ.get('U5_FORM_FEEDBACK_DIR'):
+            destination = Path(os.environ['U5_FORM_FEEDBACK_DIR'])
+            destination.mkdir(parents=True, exist_ok=True)
+            (destination / (scenario + '.html')).write_bytes(run.stdout)
         if 'view-' in scenario:
             html = (site/'view.html').read_bytes()
             assert b'caseform' in html
@@ -232,8 +254,12 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
         if scenario == 'protected-monofill':
             assert status == 409 and not rows and not mails and not events, (scenario, status, len(rows))
         elif scenario in field_errors:
-            assert not rows and not events and not mails and status in [False, 200], (scenario, status)
-            assert b'alert(' not in run.stdout and b'firstInvalid.focus()' in run.stdout, scenario
+            if scenario.startswith('legacy-amend-'):
+                assert len(rows) == 1 and rows[0]['datacsv'] == 'original' and rows[0]['status'] == '1', scenario
+            else:
+                assert not rows, scenario
+            assert not events and not mails and status in [False, 200], (scenario, status)
+            assert b'alert(' not in run.stdout, scenario
             feedback = json.loads(re.search(rb'\}\)\((\{.*?\})\);', run.stdout).group(1))
             assert {name for name, invalid in feedback.items() if invalid} == field_errors[scenario], scenario
             if os.environ.get('U5_FORM_FEEDBACK_DIR'):
@@ -244,6 +270,9 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
             if scenario in ['expired', 'digest-error', 'wrong-account']:
                 assert b'Please sign in again' in run.stdout and status == 403, scenario
             assert not rows and not events and not mails and status in [403,409,503], (scenario,status)
+        elif scenario.startswith('legacy-amend-'):
+            assert len(rows) == 2 and not mails and not events and not loaded, scenario
+            assert {row['status'] for row in rows} == {'6', '5' if '-delete-' in scenario else '1'}, scenario
         elif scenario.startswith('legacy-') or scenario in ['unset','off','writer','custom-edit','custom-edit-explicit','ordinary-monofill']:
             expected = 0 if scenario=='writer' else 2 if scenario.startswith('custom-edit') else 1
             assert len(rows)==expected and not loaded and not events, (scenario,len(rows),loaded)
@@ -257,9 +286,9 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
             envelope = json.loads(rows[0]['sender_evidence_json'])
             record = envelope['record']
             assert all(row['sender_evidence_json']==rows[0]['sender_evidence_json'] for row in rows)
-            expected = 'changed' if scenario in ['changed','copy-changed'] else 'missing' if scenario=='missing' else 'match'
+            expected = 'changed' if scenario in ['changed','copy-changed'] else 'missing' if scenario in ['missing','optional-spaces'] else 'match'
             assert record['identity']['comparison']==expected
-            assert len(events)==2*len(mails) and len(mails)==(2 if scenario=='missing' else 3), (scenario,len(events),len(mails))
+            assert len(events)==2*len(mails) and len(mails)==(2 if scenario in ['missing','optional-spaces'] else 3), (scenario,len(events),len(mails))
             assert {e['event_state'] for e in events}=={'started','unconfirmed' if scenario.endswith('uncertain') else 'accepted'}
             for message in mails:
                 assert 'untrusted@example.org' not in message['to']

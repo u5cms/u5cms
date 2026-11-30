@@ -88,63 +88,8 @@ if ($evidenceMode) {
         exit('Sender evidence unavailable.<script>alert("Form not saved. Please sign in again or contact support.");</script>');
     }
 }
-/* Include stored required controls omitted from the request in the normal field feedback. */
-$fieldsToCheck = $_POST + $invalidFields;
-$fieldStates = array();
-$hasFieldErrors = false;
-$foundliving = 0;
-foreach ($fieldsToCheck as $key => $value) {
-    $mandatory = strpos($key, '_mandatory') !== false;
-    $living = strpos($key, 'living') == 1;
-    if ($living) $foundliving = 1;
-    $invalid = isset($invalidFields[$key])
-        || ($key === 'youremail_mandatory' && strpos($value, '@') < 1)
-        || ($living && ord($key[0]) != trim($value))
-        || ($mandatory && trim($value) === '');
-    if ($invalid || $mandatory || ($key === 'youremail' && $evidenceMode)) {
-        // Field names in the CMS use Windows-1252. JSON keeps names out of executable JS.
-        $encodedName = htmlentities($key, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'Windows-1252');
-        $name = html_entity_decode($encodedName, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $fieldStates[$name] = $invalid;
-        if ($invalid) $hasFieldErrors = true;
-    }
-}
-if ($fieldStates) {
-    ?>
-<script>
-(function (states) {
-    var form = parent.document.forms.namedItem('u5form');
-    if (!form) return;
-    var firstInvalid = null;
-    Array.prototype.forEach.call(form.elements, function (field) {
-        if (!Object.prototype.hasOwnProperty.call(states, field.name)) return;
-        var invalid = states[field.name];
-        // Leave the site's optional contact control alone unless an earlier attempt marked it.
-        if (field.name === 'youremail') {
-            if (!invalid) {
-                if (field.u5ContactStyle) {
-                    field.style.borderColor = field.u5ContactStyle.border;
-                    field.style.background = field.u5ContactStyle.background;
-                    delete field.u5ContactStyle;
-                }
-                return;
-            }
-            if (!field.u5ContactStyle) field.u5ContactStyle = {border: field.style.borderColor, background: field.style.background};
-        }
-        field.style.borderColor = invalid ? 'red' : 'black';
-        field.style.background = invalid ? 'yellow' : 'white';
-        if (invalid && !firstInvalid && !field.disabled && field.type !== 'hidden') firstInvalid = field;
-    });
-    if (firstInvalid) {
-        firstInvalid.focus();
-        firstInvalid.scrollIntoView();
-        parent.window.scrollBy(0, -100);
-    }
-})(<?php echo json_encode((object)$fieldStates, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_INVALID_UTF8_SUBSTITUTE); ?>);
-</script>
-<?php
-}
-if ($invalidFields || $hasFieldErrors) die(0);
+require_once __DIR__.'/form-field-feedback.inc.php';
+$foundliving = u5FormValidateFields($_POST, $invalidFields, $evidenceMode);
 
 $email1='';
 $email2='';
@@ -323,7 +268,8 @@ ziel='index.php?c=<?php echo htmlspecialchars($thanks) ?>&l=<?php echo $_GET['l'
 parent.u5form.action=ziel;
 parent.u5form.target='_self';
 firstsaverwins();
-parent.u5form.submit();
+if (typeof parent.u5form.submit === 'function') parent.u5form.submit();
+else parent.HTMLFormElement.prototype.submit.call(parent.u5form);
 }
 <?php if(preg_match('/^\s*([A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*)\s*\(\s*\)\s*$/',$thanks,$m)) echo 'else {firstsaverwins();if(parent&&typeof parent.'.$m[1].'==="function")parent.'.$m[1].'();};'?>;
 <?php file_put_contents('fileversions/lastsave.txt',time()); ?>

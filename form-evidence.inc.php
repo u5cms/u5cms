@@ -61,16 +61,19 @@ final class U5EvidenceFieldErrors extends RuntimeException {
 
 function u5EvidenceFormEmail(array $post) {
     $values = array();
+    $invalidFields = array();
     foreach (array('youremail', 'youremail_mandatory') as $key) {
-        if (isset($post[$key]) && $post[$key] !== '') {
-            try {
-                $email = u5EvidenceEmail($post[$key], 'cms');
-            } catch (InvalidArgumentException $error) {
-                throw new U5EvidenceFieldErrors(array($key => true));
-            }
+        if (!isset($post[$key])) continue;
+        $value = $post[$key];
+        if (is_string($value) && trim($value, ' ') === '') continue;
+        try {
+            $email = u5EvidenceEmail($value, 'cms');
             $values[strtolower($email)] = $email;
+        } catch (InvalidArgumentException $error) {
+            $invalidFields[$key] = true;
         }
     }
+    if ($invalidFields) throw new U5EvidenceFieldErrors($invalidFields);
     if (count($values) > 1) throw new U5EvidenceFieldErrors(array('youremail' => true, 'youremail_mandatory' => true));
     return $values ? reset($values) : null;
 }
@@ -124,6 +127,7 @@ function u5EvidenceValidateArchive(array $row, array $previous, $source, array $
 /* Resolve precisely one archive entry for the currently authenticated SP session. */
 function u5EvidenceIdentity($account, array $post) {
     global $u5samlsspconfigdir, $u5samlsspauthsourcekey, $u5samlmockauth;
+    $contact = u5EvidenceFormEmail($post);
     if ($u5samlmockauth === 'yes' || !$u5samlsspauthsourcekey || !$u5samlsspconfigdir) {
         throw new RuntimeException('A configured SAML service provider is required.');
     }
@@ -151,7 +155,6 @@ function u5EvidenceIdentity($account, array $post) {
     if (u5EvidenceEmailKey($login) !== u5EvidenceEmailKey($source['email'])) {
         throw new RuntimeException('Login and verified sender differ.');
     }
-    $contact = u5EvidenceFormEmail($post);
     return array('archive_id'=>(string)$row['id'], 'xml_sha256'=>$source['xml_sha256'],
         'saml_email'=>$source['email'], 'login_email'=>$login, 'form_email'=>$contact,
         'comparison'=>$contact === null ? 'missing' : (u5EvidenceEmailKey($contact) === u5EvidenceEmailKey($login) ? 'match' : 'changed'));
