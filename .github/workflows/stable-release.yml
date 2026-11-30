@@ -72,7 +72,7 @@ jobs:
           python3 tests/backup-restore-default-regression.py
           U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 python3 tests/audit-save-during-index.py
           U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 U5_AUDIT_INDEX_HOOK='$row_ii = mysql_fetch_assoc($u5Result);' python3 tests/audit-save-during-index.py
-          python3 tests/form-evidence-regression.py
+          U5_FORM_FEEDBACK_DIR="$RUNNER_TEMP/form-feedback" python3 tests/form-evidence-regression.py
           python3 tests/form-version-http-regression.py
           python3 tests/formdata-admin-policy-regression.py
           python3 tests/runonce-update-regression.py
@@ -102,6 +102,7 @@ jobs:
           U5_EXPECT_PRESERVED=1 U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="$GITHUB_SHA" python3 tests/caption-preserve.py
           python3 tests/documentation-walkthrough.py
           U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
+          node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
           node tests/background-browser.cjs
           python3 tests/rename-web-regression.py
 

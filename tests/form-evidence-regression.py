@@ -1,6 +1,7 @@
 """Exercise the shipped form handlers using connection-private MariaDB tables."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -76,7 +77,7 @@ if (!str_starts_with($scenario,'legacy-') && !in_array($scenario,['off','writer'
     checked("INSERT INTO saml_response_archive VALUES (7,'response-fixture','sp-fixture','issuer-fixture','$attr','$raw','$digest')");
 }
 $html='<form name="u5form"><input name="youremail"><input name="message_mandatory"><input type="hidden" name="ouremail" value="owner@example.org"><input type="hidden" name="em2me" value="on"><input type="hidden" name="em2cu" value="on"></form>';
-if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','missing-consent','invalid-consent'],true)) {
+if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','missing-consent','invalid-consent','blank-consent','several-fields','invalid-option-group'],true)) {
     $extra='<select name="consent_mandatory"><option value=""></option><option value="I confirm my personal declaration.">I confirm.</option></select>'
         .'<input type="hidden" name="thankssubject" value="Receipt caf&#233;">'
         .'<input type="hidden" name="thankstext" value="Important information: retained fixture notice.">'
@@ -87,6 +88,9 @@ if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','miss
     $html=str_replace('</form>',$extra.'</form>',$html);
     if (str_starts_with($scenario,'copy')) $html=str_replace('name="em2cu" value="on"','name="em2cu" value="copy"',$html);
 }
+if ($scenario==='international-field') $html=str_replace('message_mandatory','Pr'.chr(252).'fung_mandatory',$html);
+if ($scenario==='required-email') $html=str_replace('name="youremail"','name="youremail_mandatory"',$html);
+if ($scenario==='invalid-option-group') $html=str_replace('</select>','<optgroup disabled><option value="Disabled">Disabled</option></optgroup></select>',$html);
 if (in_array($scenario,['ordinary-monofill','protected-monofill'],true)) {
     $html .= '<!-- ifrmonofill -->';
     $allowmultiu5formloginsonfrontendpages='yes';
@@ -126,13 +130,30 @@ $_SERVER['PHP_AUTH_USER']=$scenario==='wrong-account' ? 'wrong@example.org' : 's
 $_GET=['n'=>'caseform','l'=>'de'];
 $_POST=['youremail'=>in_array($scenario,['changed','copy-changed'],true) ? 'other@example.org' : 'sender@example.org','message_mandatory'=>'A message',
     'ouremail'=>'untrusted@example.org','em2me'=>'off','em2cu'=>'on'];
-if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','missing-consent','invalid-consent'],true)) {
+if (str_starts_with($scenario,'copy') || in_array($scenario,['forged-copy','missing-consent','invalid-consent','blank-consent','several-fields','invalid-option-group'],true)) {
     $_POST+=['consent_mandatory'=>'I confirm my personal declaration.','thankssubject'=>'Forged subject','thankstext'=>'Forged notice',
         'thanksgreetings'=>'Forged greeting','authuser'=>'forged@example.org','hash'=>'forged-hash','nt2cu'=>''];
 }
 if ($scenario==='forged-copy') $_POST['em2cu']='copy';
 if ($scenario==='missing-consent') unset($_POST['consent_mandatory']);
 if ($scenario==='invalid-consent') $_POST['consent_mandatory']='No';
+if ($scenario==='legacy-blank') $_POST['message_mandatory']='  ';
+if ($scenario==='blank-consent') $_POST['consent_mandatory']='';
+if ($scenario==='invalid-option-group') $_POST['consent_mandatory']='Disabled';
+if ($scenario==='several-fields') {
+    $_POST['youremail']='person@';
+    $_POST['message_mandatory']='   ';
+    $_POST['consent_mandatory']='';
+}
+if ($scenario==='invalid-email') $_POST['youremail']='person@';
+if ($scenario==='required-email') {
+    unset($_POST['youremail']);
+    $_POST['youremail_mandatory']='missing-at-sign';
+}
+if ($scenario==='international-field') {
+    unset($_POST['message_mandatory']);
+    $_POST["Pr".chr(252)."fung_mandatory"]='A message';
+}
 if ($scenario==='missing-required') unset($_POST['message_mandatory']);
 if ($scenario==='missing') unset($_POST['youremail']);
 if ($scenario==='custom-edit'||$scenario==='custom-edit-explicit') $_POST['ed2cu']='on';
@@ -178,11 +199,22 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
     ob_start(); require 'formdata2csv.php'; file_put_contents(__DIR__.'/export.csv',ob_get_clean()); chdir('..');
 }
 """)
+    field_errors = {
+        'legacy-blank': {'message_mandatory'},
+        'missing-consent': {'consent_mandatory'},
+        'blank-consent': {'consent_mandatory'},
+        'invalid-consent': {'consent_mandatory'},
+        'invalid-option-group': {'consent_mandatory'},
+        'missing-required': {'message_mandatory'},
+        'invalid-email': {'youremail'},
+        'required-email': {'youremail_mandatory'},
+        'several-fields': {'youremail', 'message_mandatory', 'consent_mandatory'},
+    }
     for scenario in ['unset','off','writer','custom-edit','custom-edit-explicit','same','changed','missing','expired',
                      'digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer','uncertain','edit-delete','legacy-cleanup','secure-cleanup',
                      'legacy-view-formdata_n','legacy-view-formdata_h','legacy-view-formdata2','legacy-view-formdatamail',
                      'secure-view-formdata2','secure-view-formdatamail','ordinary-monofill','protected-monofill',
-                     'copy','copy-changed','copy-uncertain','forged-copy','missing-consent','invalid-consent','missing-required']:
+                     'copy','copy-changed','copy-uncertain','forged-copy','international-field', *field_errors]:
         for name in ['results.json','mails.jsonl','export.csv','writer.txt']:
             (site / name).unlink(missing_ok=True)
         run = subprocess.run([PHP, 'worker.php', scenario], cwd=site, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -199,8 +231,18 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
             assert (site/'fileversions/useruploads/old.dat').exists()==scenario.startswith('secure-')
         if scenario == 'protected-monofill':
             assert status == 409 and not rows and not mails and not events, (scenario, status, len(rows))
-        elif scenario in ['expired','digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer',
-                           'missing-consent','invalid-consent','missing-required']:
+        elif scenario in field_errors:
+            assert not rows and not events and not mails and status in [False, 200], (scenario, status)
+            assert b'alert(' not in run.stdout and b'firstInvalid.focus()' in run.stdout, scenario
+            feedback = json.loads(re.search(rb'\}\)\((\{.*?\})\);', run.stdout).group(1))
+            assert {name for name, invalid in feedback.items() if invalid} == field_errors[scenario], scenario
+            if os.environ.get('U5_FORM_FEEDBACK_DIR'):
+                destination = Path(os.environ['U5_FORM_FEEDBACK_DIR'])
+                destination.mkdir(parents=True, exist_ok=True)
+                (destination / (scenario + '.html')).write_bytes(run.stdout)
+        elif scenario in ['expired','digest-error','wrong-account','old-mode','no-journal','unlisted','protected-writer']:
+            if scenario in ['expired', 'digest-error', 'wrong-account']:
+                assert b'Please sign in again' in run.stdout and status == 403, scenario
             assert not rows and not events and not mails and status in [403,409,503], (scenario,status)
         elif scenario.startswith('legacy-') or scenario in ['unset','off','writer','custom-edit','custom-edit-explicit','ordinary-monofill']:
             expected = 0 if scenario=='writer' else 2 if scenario.startswith('custom-edit') else 1
