@@ -69,7 +69,9 @@ if ($pexerror>0 && $disableformfieldchecker!='yes') die('ERROR: Data cannot be s
 
 /////////////////////////////////////////////////////////////////////////////////////////////////
 
-if (!empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no') {
+$evidenceMode = !empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no';
+$invalidFields = array();
+if ($evidenceMode) {
     if ($ismformfs === '1') {
         http_response_code(409);
         exit('This form requires version checks and cannot use append-only sender evidence.');
@@ -79,11 +81,71 @@ if (!empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no')
         $u5Identity = u5EvidenceIdentity($_SERVER['PHP_AUTH_USER'] ?? '', $_POST);
         if (isset($_POST['authuser'])) $_POST['authuser'] = $_SERVER['PHP_AUTH_USER'];
         if (isset($_POST['hash'])) $_POST['hash'] = $u5Identity['xml_sha256'];
+    } catch (U5EvidenceFieldErrors $error) {
+        $invalidFields = $error->fields;
     } catch (Throwable $error) {
         http_response_code(403);
         exit('Sender evidence unavailable.<script>alert("Form not saved. Please sign in again or contact support.");</script>');
     }
 }
+/* Include stored required controls omitted from the request in the normal field feedback. */
+$fieldsToCheck = $_POST + $invalidFields;
+$fieldStates = array();
+$hasFieldErrors = false;
+$foundliving = 0;
+foreach ($fieldsToCheck as $key => $value) {
+    $mandatory = strpos($key, '_mandatory') !== false;
+    $living = strpos($key, 'living') == 1;
+    if ($living) $foundliving = 1;
+    $invalid = isset($invalidFields[$key])
+        || ($key === 'youremail_mandatory' && strpos($value, '@') < 1)
+        || ($living && ord($key[0]) != trim($value))
+        || ($mandatory && trim($value) === '');
+    if ($invalid || $mandatory || ($key === 'youremail' && $evidenceMode)) {
+        // Field names in the CMS use Windows-1252. JSON keeps names out of executable JS.
+        $encodedName = htmlentities($key, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'Windows-1252');
+        $name = html_entity_decode($encodedName, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $fieldStates[$name] = $invalid;
+        if ($invalid) $hasFieldErrors = true;
+    }
+}
+if ($fieldStates) {
+    ?>
+<script>
+(function (states) {
+    var form = parent.document.forms.namedItem('u5form');
+    if (!form) return;
+    var firstInvalid = null;
+    Array.prototype.forEach.call(form.elements, function (field) {
+        if (!Object.prototype.hasOwnProperty.call(states, field.name)) return;
+        var invalid = states[field.name];
+        // Leave the site's optional contact control alone unless an earlier attempt marked it.
+        if (field.name === 'youremail') {
+            if (!invalid) {
+                if (field.u5ContactStyle) {
+                    field.style.borderColor = field.u5ContactStyle.border;
+                    field.style.background = field.u5ContactStyle.background;
+                    delete field.u5ContactStyle;
+                }
+                return;
+            }
+            if (!field.u5ContactStyle) field.u5ContactStyle = {border: field.style.borderColor, background: field.style.background};
+        }
+        field.style.borderColor = invalid ? 'red' : 'black';
+        field.style.background = invalid ? 'yellow' : 'white';
+        if (invalid && !firstInvalid && !field.disabled && field.type !== 'hidden') firstInvalid = field;
+    });
+    if (firstInvalid) {
+        firstInvalid.focus();
+        firstInvalid.scrollIntoView();
+        parent.window.scrollBy(0, -100);
+    }
+})(<?php echo json_encode((object)$fieldStates, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_INVALID_UTF8_SUBSTITUTE); ?>);
+</script>
+<?php
+}
+if ($invalidFields || $hasFieldErrors) die(0);
+
 $email1='';
 $email2='';
 $head='';
@@ -99,11 +161,8 @@ $nt2cu=array_map('trim',$nt2cu);
 $zendsubject=$_POST['thankssubject'];
 if (trim($zendsubject)=='') $zendsubject='Quittung/Receipt/Acquit: '.$_SERVER['HTTP_HOST'];
 $zendmessage=$_POST['thankstext']."\r\n\r\n";
-$errors=0;
-$foundliving=0;
 
 foreach ($_POST as $key=>$value) {
-if (strpos($key,'living')==1) $foundliving=1;
 
 if ($key!='ouremail' && $key!='thanks' && $key!='thankssubject' &&  $key!='thankstext'  &&  $key!='thanksgreetings' && strpos($key,'living')!=1) {
 
@@ -118,51 +177,7 @@ if ($_POST['qv2bo']!='off') if (!in_array($key,$nt2cu)) $zendmessage.=str_replac
 
 
 if($key=='thanks') $thanks=$value;
-
-
-if($key=='youremail_mandatory' && strpos($value,'@')<1) {echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'red\';
-parent.document.u5form.'. $key .'.style.background=\'yellow\';
 }
-</script>
-');
-require('keyfocus.inc.php');
-$errors++;}
-
-else if(strpos($key,'living')==1 && ord($key[0])!=trim($value)) {echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'red\';
-parent.document.u5form.'. $key .'.style.background=\'yellow\';
-}
-</script>
-');
-require('keyfocus.inc.php');
-$errors++;}
-
-else if($key!=str_replace('_mandatory','',$key) && str_replace(' ','',trim($value))=='') {echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'red\';
-parent.document.u5form.'. $key .'.style.background=\'yellow\';
-}
-</script>
-');
-require('keyfocus.inc.php');
-$errors++;}
-
-else if($key!=str_replace('_mandatory','',$key) && str_replace(' ','',trim($value))!='') echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'black\';
-parent.document.u5form.'. $key .'.style.background=\'white\';
-}
-</script>
-');
-}
-if ($errors>0) die(0);
 
 /////////////////////////////////////////////////////////////
 $isliving=0;
