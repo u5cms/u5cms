@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const {picture, enabled: picturesEnabled} = require('./documentation-illustrations.cjs');
 
 const participants = [
     {address: 'alex+workshop@example.org', topic: 'Map reading', name: 'Alex', attendance: 'Online', sentence: 'We will send your joining link.'},
@@ -46,12 +47,14 @@ async function surveySteps({reader, open, origin}) {
             await address.press('Tab');
             assert.equal((await remembered).status(), 200);
             await page.getByLabel('Workshop', {exact: true}).selectOption(person.topic);
+            if (person.name === 'Alex') await picture(page, '09-survey-step-one');
             await page.getByRole('button', {name: 'Save and continue'}).click();
             await page.waitForURL(url => url.searchParams.get('c') === 'workshopformat');
             if (!person.name) continue;
             await page.waitForFunction(value => document.getElementById('youremail_mandatory')?.value === value, person.address);
             await page.getByLabel('First name').fill(person.name);
             await page.getByLabel('Attendance').selectOption(person.attendance);
+            if (person.name === 'Alex') await picture(page, '10-survey-step-two');
             await page.getByRole('button', {name: 'Finish survey'}).click();
             await page.getByRole('heading', {name: 'Survey complete'}).waitFor();
         } finally {
@@ -86,6 +89,9 @@ async function surveySteps({reader, open, origin}) {
         ['jo@example.org', 'Bookbinding', 'Jo', 'In person'],
         ['lee@example.org', 'Map reading', undefined, undefined],
     ]);
+    await picture(editor, '11-survey-export-links', {selector: 'body', height: 550,
+        marks: [formRow('workshopchoice').getByRole('link', {name: 'xls', exact: true}),
+            formRow('workshopformat').getByRole('link', {name: 'xls', exact: true})]});
     console.log('PASS multipage survey: separate browser profiles, remembered plus address, two CSV exports, two matches and one incomplete response');
 
     await checkImportedSelection(editor);
@@ -95,13 +101,18 @@ async function surveySteps({reader, open, origin}) {
 }
 
 async function sendSerialMail(mail) {
-    const guide = fs.readFileSync(path.join(process.env.U5_DOCUMENTATION_SOURCE, 'docs', 'serial-mail.md'), 'utf8');
+    const guide = fs.readFileSync(path.join(process.env.U5_DOCUMENTATION_SOURCE, 'docs', 'serial-mail.md'), 'utf8')
+        .split('## 2. Compose the job')[1].split('## 3. Preview, test and send')[0];
     const template = guide.match(/^```text\nFrom: ([^\n]+)\nTo: ([^\n]+)\nSubject: ([^\n]+)\n\n(.+?)\n```$/ms);
     assert.ok(template, 'Expected the copyable mail template in the handbook');
     const [, from, to, subject, message] = template;
     const captured = () => fs.readdirSync(process.env.U5_DOCUMENTATION_MAILBOX).length;
 
     await mail.getByText(/Serial mail will be sent to all 2 records/).waitFor();
+    if (picturesEnabled()) {
+        await mail.setViewportSize({width: 1500, height: 1040});
+        await picture(mail, '20-mail-recipient-selection', {selector: 'body', height: 460});
+    }
     await mail.locator('#filt').fill('Online');
     await mail.getByRole('button', {name: 'set', exact: true}).click();
     await mail.getByText(/Serial mail will be sent to all 1 records?/).waitFor();
@@ -133,6 +144,9 @@ async function sendSerialMail(mail) {
         const body = await shown.locator('#mmessage').innerText();
         assert.ok(body.includes('Dear ' + record.name + ',') && body.includes(record.sentence));
         assert.ok(!body.includes(participants.find(entry => entry !== record).sentence));
+        await picture(mail, record.name === 'Alex' ? '21-mail-preview-alex' : '22-mail-preview-jo',
+            {target: shown.locator('body'), height: 420});
+        if (position === 0) await picture(mail, '23-mail-three-panes', {selector: '#u5srmaya', height: 430});
         visited.add(record.address);
         if (position === 0) {
             const next = participants.find(entry => !visited.has(entry.address));
@@ -147,6 +161,7 @@ async function sendSerialMail(mail) {
     assert.equal((await list.locator('#errors').innerText()).trim(), '');
     for (const {address} of participants) assert.ok((await list.locator('#recipients').innerText()).includes(address));
     assert.equal(captured(), 0);
+    await picture(mail, '25-mail-test-nothing-sent', {target: list.locator('body'), height: 600});
     await list.getByRole('button', {name: /TESTED, NOTHING SENT/}).click();
 
     mail.once('dialog', dialog => dialog.accept());
