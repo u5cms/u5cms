@@ -69,3 +69,183 @@ that.name=that.innerHTML.replace(/</g,'&lt;').replace(/>/g,'&gt;');that.innerHTM
 }
 
 if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(/&amp;amp;amp;/g,'&');
+
+;
+/* u5CMS classic page tools: BEGIN (v1) */
+(function () {
+    'use strict';
+    if (window.u5ClassicPageTools) return;
+    window.u5ClassicPageTools = true;
+    // Supersede the earlier three-control addendum in migrated mobile objects.
+    window.u5MobileToolsInstalled = true;
+
+    var styleId = 'u5-mobile-tools-enhancement-style';
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var selector = '#webapp_monafloat, #webapp_monadesktop';
+    var captions = {
+        de: ['Seitenwerkzeuge', 'Navigation schliessen', 'Desktop-Ansicht anzeigen', 'Website durchsuchen', 'Mobile Ansicht anzeigen'],
+        fr: ['Outils de la page', 'Fermer la navigation', 'Afficher la version pour ordinateur', 'Rechercher sur le site', 'Afficher la version mobile'],
+        it: ['Strumenti della pagina', 'Chiudi la navigazione', 'Mostra la versione desktop', 'Cerca nel sito', 'Mostra la versione mobile'],
+        rm: ['Utensils da la pagina', 'Serrar la navigaziun', 'Mussar la versiun desktop', 'Tschertgar sin la pagina', 'Mussar la vista mobila'],
+        en: ['Page tools', 'Close navigation', 'Show desktop view', 'Search website', 'Show mobile view']
+    };
+
+    function excluded() {
+        return !!(document.getElementById('nevermobile') || window.__design2026LowstageGuardRan ||
+            document.querySelector('script[src*="/design2026/"]'));
+    }
+
+    function labels() {
+        var language = (document.documentElement.lang || '').toLowerCase().split('-')[0];
+        var aliases = {d: 'de', f: 'fr', i: 'it', e: 'en'};
+        language = aliases[language] || language;
+        return captions[language] || captions.en;
+    }
+
+    function styles() {
+        var style = document.getElementById(styleId);
+        if (style && style.getAttribute('data-u5-classic-tools') === '1') return;
+        if (!style) {
+            style = document.createElement('style');
+            style.id = styleId;
+            (document.head || document.documentElement).appendChild(style);
+        }
+        style.setAttribute('data-u5-classic-tools', '1');
+        style.textContent = [
+            '#webapp_mona.u5-mobile-tools-menu{padding-left:44px!important}',
+            '#webapp_monafloat.u5-mobile-tools{left:3px!important;width:50px!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important}',
+            '#webapp_monafloat .u5-mobile-tool-wrap{width:44px!important;height:44px!important;margin:0!important;padding:0!important}',
+            '#webapp_monafloat .u5-mobile-tool,.u5-mobile-return{box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;margin:0!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;border:1px solid var(--u5-tool-border,#d0d0d0)!important;border-radius:var(--u5-tool-radius,6px)!important;background:var(--u5-tool-background,#fff)!important;color:var(--u5-tool-color,#333)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important;text-decoration:none!important;font-size:0!important;line-height:1!important;cursor:pointer!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+            '#webapp_monafloat .u5-mobile-tool:hover,.u5-mobile-return:hover{background:var(--u5-tool-hover,#f2f2f2)!important}',
+            '#webapp_monafloat .u5-mobile-tool:focus-visible,.u5-mobile-return:focus-visible{outline:3px solid var(--u5-tool-focus,#2563eb)!important;outline-offset:2px!important}',
+            '#webapp_monafloat #webapp_monaclose.u5-mobile-tool{background:var(--u5-tool-close-background,#e63320)!important;border-color:var(--u5-tool-close-background,#e63320)!important;color:var(--u5-tool-close-color,#fff)!important;margin-bottom:0!important}',
+            '#webapp_monafloat #webapp_monaclose.u5-mobile-tool:hover{background:var(--u5-tool-close-hover,#c92c1c)!important;border-color:var(--u5-tool-close-hover,#c92c1c)!important}',
+            '#webapp_monafloat .u5-mobile-tool svg,.u5-mobile-return svg{display:block!important;width:22px!important;height:22px!important;pointer-events:none}',
+            '.u5-mobile-return-left{left:8px!important;left:max(8px,env(safe-area-inset-left))!important}',
+            '.u5-mobile-return-right{right:8px!important;right:max(8px,env(safe-area-inset-right))!important}'
+        ].join('\n');
+    }
+
+    function icon(kind) {
+        var svg = document.createElementNS(svgNS, 'svg');
+        var attributes = {viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'};
+        Object.keys(attributes).forEach(function (name) { svg.setAttribute(name, attributes[name]); });
+        function shape(name, values) {
+            var node = document.createElementNS(svgNS, name);
+            Object.keys(values).forEach(function (key) { node.setAttribute(key, values[key]); });
+            svg.appendChild(node);
+        }
+        if (kind === 'close') {
+            shape('path', {d: 'M6 6l12 12M18 6L6 18'});
+        } else if (kind === 'desktop') {
+            shape('rect', {x: '3', y: '4', width: '18', height: '13', rx: '1.5'});
+            shape('path', {d: 'M8 21h8M12 17v4'});
+        } else if (kind === 'search') {
+            shape('circle', {cx: '10.5', cy: '10.5', r: '6.5'});
+            shape('path', {d: 'M15.5 15.5L21 21'});
+        } else {
+            shape('rect', {x: '6.5', y: '2', width: '11', height: '20', rx: '2'});
+            shape('path', {d: 'M10 5h4M11.5 19h1'});
+        }
+        return svg;
+    }
+
+    function decorate(control, kind, label) {
+        if (!control) return;
+        control.classList.add(kind === 'mobile' ? 'u5-mobile-return' : 'u5-mobile-tool');
+        control.setAttribute('aria-label', label);
+        control.setAttribute('title', label);
+        if (control.tagName !== 'A' && control.tagName !== 'BUTTON') {
+            control.setAttribute('role', 'button');
+            control.setAttribute('tabindex', '0');
+        }
+        if (control.getAttribute('data-u5-mobile-icon') !== kind ||
+            control.childNodes.length !== 1 || !control.querySelector('svg')) {
+            while (control.firstChild) control.removeChild(control.firstChild);
+            control.appendChild(icon(kind));
+            control.setAttribute('data-u5-mobile-icon', kind);
+        }
+    }
+
+    function enhance() {
+        if (excluded()) return;
+        var bar = document.getElementById('webapp_monafloat');
+        var controls = document.querySelectorAll('#webapp_monadesktop');
+        if (!bar && !controls.length) return;
+        styles();
+        var text = labels();
+        if (bar) {
+            var menu = document.getElementById('webapp_mona');
+            if (menu) menu.classList.add('u5-mobile-tools-menu');
+            bar.classList.add('u5-mobile-tools');
+            bar.setAttribute('role', 'group');
+            bar.setAttribute('aria-label', text[0]);
+            var close = bar.querySelector('#webapp_monaclose');
+            if (close && !close.getAttribute('data-u5-mobile-icon') && close.style.backgroundColor) {
+                bar.style.setProperty('--u5-tool-close-background', close.style.backgroundColor);
+            }
+            decorate(close, 'close', text[1]);
+            if (close) close.setAttribute('aria-controls', 'webapp_mona');
+            decorate(bar.querySelector('#webapp_monadesktop'), 'desktop', text[2]);
+            var search = bar.querySelector('a[href*="c=_search"]');
+            decorate(search, 'search', text[3]);
+            if (search && search.parentElement !== bar) search.parentElement.classList.add('u5-mobile-tool-wrap');
+        }
+        for (var i = 0; i < controls.length; i++) {
+            var control = controls[i];
+            if (bar && bar.contains(control)) continue;
+            // Some older templates reuse the desktop ID for the return switch.
+            if ((control.getAttribute('onclick') || '').indexOf('u5cmsfrcthsvw=mobile') < 0) continue;
+            if (parseFloat(control.style.left) < 0) control.classList.add('u5-mobile-return-left');
+            if (parseFloat(control.style.right) < 0) control.classList.add('u5-mobile-return-right');
+            decorate(control, 'mobile', text[4]);
+        }
+    }
+
+    function start() {
+        if (excluded()) return;
+        enhance();
+        if (typeof MutationObserver === 'undefined') return;
+        new MutationObserver(function (mutations) {
+            if (excluded()) return;
+            for (var i = 0; i < mutations.length; i++) {
+                var target = mutations[i].target;
+                if (target.nodeType === 1 && target.closest && target.closest(selector)) {
+                    enhance();
+                    return;
+                }
+                var added = mutations[i].addedNodes;
+                for (var j = 0; j < added.length; j++) {
+                    var node = added[j];
+                    if (node.nodeType === 1 && ((node.matches && node.matches(selector)) || node.querySelector(selector))) {
+                        enhance();
+                        return;
+                    }
+                }
+            }
+        }).observe(document.documentElement, {childList: true, subtree: true});
+    }
+
+    document.addEventListener('keydown', function (event) {
+        var control = event.target;
+        if (excluded() || !control || !control.classList || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (!control.classList.contains('u5-mobile-tool') && !control.classList.contains('u5-mobile-return')) return;
+        if (control.tagName === 'A' || control.tagName === 'BUTTON') return;
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        control.click();
+    }, false);
+
+    document.addEventListener('click', function (event) {
+        if (excluded() || !event.target.closest || !event.target.closest('#webapp_monafloat #webapp_monaclose')) return;
+        window.setTimeout(function () {
+            var opener = document.getElementById('webapp_monalinka');
+            if (opener) opener.focus();
+        }, 0);
+    }, false);
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true});
+    else start();
+}());
+/* u5CMS classic page tools: END */
