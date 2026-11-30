@@ -81,7 +81,9 @@ const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browse
         await page.goto(origin + '/index.php?c=docsearch&l=en&q=formerworkshopname');
         assert.ok((await page.locator('body').innerText()).includes('The atlasquartz workshop begins here.'));
         assert.equal(await page.locator('.hitshilite:visible').count(), 0);
-        await page.evaluate(() => window.openshowblocks());
+        const noMatch = await page.evaluate(() => window.u5SearchHighlight.ready);
+        assert.equal(noMatch.status, 'complete');
+        assert.equal(noMatch.count, 0);
         assert.equal(await page.evaluate(() => window.scrollY), 0);
         passed('A saved search destination with no remaining match stays at the top without an exception');
         assert.equal(fs.existsSync(watermark)?fs.readFileSync(watermark,'utf8'):null,before);
