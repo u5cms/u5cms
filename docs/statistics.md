@@ -50,6 +50,8 @@ To reproduce this picture, return to **Form data → workshopevaluation → html
 
 ![The actual chart after filtering for compass, with n=1 and one Strongly disagree answer at 100 percent.](images/handbook/08-statistics-compass-filter.png)
 
+With one valid numerical answer (`n*=1`), the chart displays `σ=0`. This is the routine's fallback for samples smaller than two: the sample standard deviation is undefined in that case. Do not interpret the displayed zero as evidence of agreement or absence of variation. For an empty numerical sample (`n*=0`), the calculation routines also return zero for the mean and median; these fallback values are not estimates. Check `n*` before interpreting any numerical summary.
+
 The ordinary unqualified selection includes statuses below 5. A specific status, such as **1) new** or **4) done**, narrows it. Imported records are status 7 and need that explicit selection. A published DAT table may select a different status from your chart; compare like with like.
 
 ## How to design a numerical scale
@@ -92,6 +94,7 @@ The legacy chart recognises `ALLOW_CHART_PUBLICATION`, `CHART_LOGINS_SAME_AS_[pa
 | --- | --- |
 | `DATA INCONSISTENT DO NOT USE CHARTS` | The selected records have differing stored field layouts. Separate the versions and analyse comparable records. |
 | `n=4` but `n*=3` | Expected here: the non-answer counts in percentages and is excluded from the scale summary. |
+| Numerical `n*` is 0 or 1 | Treat zero fallback values as unavailable estimates; sample standard deviation needs at least two valid numerical answers. |
 | A numerical summary shows `-` | One or more declared option values are non-numeric. Use category counts or a properly specified numerical scale. |
 | A numeric `n*` is unexpectedly small | Check option order and the first change of interval. The routine stops accumulating the numerical sample there. |
 | The chart differs after opening another chart | Close the other tab, return to the desired form/status/filter and reopen. |
