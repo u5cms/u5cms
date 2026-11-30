@@ -35,6 +35,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 <details>
 <summary>Release notes and maintenance changes</summary>
 
+Version 12.10.25 adds consistent vector icons and keyboard support for classic navigation tools and the return-to-mobile switch. [Release notes](docs/release-12.10.25.md).
+
 Version 12.10.24 fixes validation and confirmation in existing form layouts. [Release notes](docs/release-12.10.24.md).
 
 Version 12.10.23 restores field-level feedback for authenticated forms. [Release notes](docs/release-12.10.23.md).
