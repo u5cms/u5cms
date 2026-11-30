@@ -90,7 +90,7 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
     };
 
     function excluded() {
-        return !!(document.getElementById('nevermobile') || window.__design2026LowstageGuardRan ||
+        return !!(document.getElementById('nevermobile') ||
             document.querySelector('script[src*="/design2026/"]'));
     }
 
