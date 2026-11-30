@@ -1,0 +1,42 @@
+[[[[Evaluation report]]]]
+[h:]
+<?php
+if (!function_exists('gfdf')) {
+    function gfdf($fieldname, $headcsv, $datacsv) {
+        $names = explode(';', $headcsv);
+        $values = explode(';', $datacsv);
+        foreach ($names as &$name) {
+            $name = substr($name, 1);
+        }
+        unset($name);
+        $position = array_search($fieldname, $names, true);
+        if ($position === false || !array_key_exists($position, $values)) {
+            return null;
+        }
+        return str_replace(',.', ';', substr($values[$position], 1));
+    }
+}
+$result = mysql_query(
+    "SELECT id, headcsv, datacsv FROM formdata " .
+    "WHERE formname='workshopevaluation' AND status=1 ORDER BY id ASC"
+);
+if ($result === false) {
+    echo '<p>The report could not be read.</p>';
+} else {
+    echo '<table id="evaluation-report">';
+    echo '<caption>New practice evaluations</caption>';
+    echo '<thead><tr><th>Reference</th><th>Score</th><th>Comment</th><th>Missing field</th></tr></thead><tbody>';
+    while ($row = mysql_fetch_assoc($result)) {
+        $reference = gfdf('reference_mandatory', $row['headcsv'], $row['datacsv']);
+        $score = gfdf('useful_mandatory', $row['headcsv'], $row['datacsv']);
+        $comment = gfdf('comments', $row['headcsv'], $row['datacsv']);
+        $missing = gfdf('not_a_question', $row['headcsv'], $row['datacsv']);
+        echo '<tr><td>' . ehtml($reference) . '</td><td>' . ehtml($score);
+        echo '</td><td>' . ehtml($comment) . '</td><td>';
+        echo $missing === null ? 'Not present' : ehtml($missing);
+        echo '</td></tr>';
+    }
+    echo '</tbody></table>';
+}
+?>
+[:h]
