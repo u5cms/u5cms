@@ -12,6 +12,14 @@ const {launchBrowser}=require('./browser-runtime.cjs');
    const context=await browser.newContext(mode==='basic'?{httpCredentials:{username:'auditadmin',password:fixturePassword,send:'always',origin:base}}:{});
    await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
    if(mode==='session')equal((await context.request.post(base+'/loginsave.php?u=u5admin/',{form:{u:'auditadmin',p:fixturePassword},maxRedirects:0})).status(),302,'real session login');
+   // The shipped updater schedules a top-level reload. Finish the native
+   // update before retaining frame handles for the editing assertions.
+   if (fs.existsSync(path.join(site,'r/runonce.php'))) {
+    const update=await context.request.get(base+'/u5admin/zr.php');
+    equal(update.status(),200,mode+': native updater initializes the disposable editor fixture');
+    ok(!fs.existsSync(path.join(site,'r/runonce.php')),mode+': updater completes before retaining editor frame handles');
+    console.log('FIXTURE_UPDATE: native updater completed before editor frame capture');
+   }
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.dismiss());
    await context.addCookies(['i1_p','i2_p','i1_l','i2_l'].map(name=>({name,value:name.endsWith('_p')?'textareatest':'1',url:base})));
    await page.goto(base+'/u5admin/index.php',{waitUntil:'domcontentloaded'});
