@@ -1,0 +1,71 @@
+name: Serial-mail navigation and popup ownership audit
+on:
+  push:
+    branches: ['audit/mail-ownership-20261130']
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {"revision":"f128d894225d311012d667b4ecf045d48ec186cb","engine":"firefox","php":"8.4","delay":"0","mode":"legacy-parent"}
+          - {"revision":"f128d894225d311012d667b4ecf045d48ec186cb","engine":"firefox","php":"8.4","delay":"0","mode":"context-page"}
+          - {"revision":"31ea5436ad372fa612d18a632f17e24b587670ec","engine":"firefox","php":"8.4","delay":"0","mode":"legacy-parent"}
+          - {"revision":"31ea5436ad372fa612d18a632f17e24b587670ec","engine":"firefox","php":"8.4","delay":"0","mode":"context-page"}
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5_MAIL_POPUP_MODE: ${{ matrix.mode }}
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5_TEST_ENGINE: ${{ matrix.engine }}
+      U5_MAIL_LIST_DELAY: ${{ matrix.delay }}
+      U5_MAIL_REVISION: ${{ matrix.revision }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: Install isolated browsers
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/browser/node_modules/playwright/cli.js" install chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Exercise actual mail links and record navigation evidence
+        run: |
+          git show 344ac4fe21f4dbf5e1e7e082056edf95f30f263f:tests/documentation-survey-mail.cjs > tests/documentation-survey-mail.cjs
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("tests/documentation-survey-mail.cjs")
+          s=p.read_text()
+          needle="'utf8');"
+          replacement="'utf8').split('## 2. Compose the job')[1].split('## 3. Preview, test and send')[0];"
+          assert s.count(needle)==1
+          p.write_text(s.replace(needle,replacement))
+          PY
+          mkdir "$RUNNER_TEMP/application"
+          git archive "$U5_MAIL_REVISION" | tar -x -C "$RUNNER_TEMP/application"
+          cp "$RUNNER_TEMP/application/tests/documentation-content.cjs" tests/documentation-content.cjs
+          U5_DOCUMENTATION_SOURCE="$RUNNER_TEMP/application" python3 tests/documentation-walkthrough.py
