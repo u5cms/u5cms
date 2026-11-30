@@ -55,7 +55,11 @@ function documentationSaved() {
 | Add, edit or withdraw their own entries | [Contributor list (Scenario 2)](forms/manage-entries.md) |
 | Browse a directory and open a single record | [Display records with DAT](dat.md) |
 | Answer a survey across two pages | [Multipage survey](forms/multipage-surveys.md) |
+| Build a questionnaire with a numerical scale | [Questionnaire and four known answers](questionnaires.md) |
+| Check percentages, mean, deviation and median | [Statistics](statistics.md) |
 | Receive a personalised message based on their response | [Serial mail](serial-mail.md) |
+| Enter a date using the shipped calendar | [Date picker and event list](calendar.md) |
+| Read one saved field in PHP | [`gfdf` report](forms/gfdf.md) |
 
 ## What the exercise demonstrated
 
