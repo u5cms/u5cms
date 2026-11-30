@@ -76,11 +76,10 @@ $zendsubject=$_POST['thankssubject'] ?? '';
 if (trim($zendsubject)=='') $zendsubject='Quittung/Receipt/Acquit: '.$_SERVER['HTTP_HOST'];
 $zendmessage=($_POST['thankstext'] ?? '')."\r\n\r\n";
 $efound=0;
-$errors=0;
-$foundliving=0;
+require_once __DIR__.'/form-field-feedback.inc.php';
+u5FormValidateFields($_POST);
 
 foreach ($_POST as $key=>$value) {
-if (strpos($key,'living')==1) $foundliving=1;
 
 if ($key!='ouremail' && $key!='thanks' && $key!='thankssubject' &&  $key!='thankstext'  &&  $key!='thanksgreetings' && strpos($key,'living')!=1) {
 if($key=='firstsaverwins')$key='frstsvrwnspgldtmstp';
@@ -102,58 +101,8 @@ $efound=1;
 
 
 if($key=='thanks') $thanks=$value;
-
-
-if($key=='youremail_mandatory' && strpos($value,'@')<1) {echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'red\';
-parent.document.u5form.'. $key .'.style.background=\'yellow\';
-}
-</script>
-');
-require('keyfocus.inc.php');
-$errors++;}
-
-else if(strpos($key,'living')==1 && ord($key[0])!=trim($value)) {echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'red\';
-parent.document.u5form.'. $key .'.style.background=\'yellow\';
-}
-</script>
-');
-require('keyfocus.inc.php');
-$errors++;}
-
-else if($key!=str_replace('_mandatory','',$key) && str_replace(' ','',trim($value))=='') {echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'red\';
-parent.document.u5form.'. $key .'.style.background=\'yellow\';
-}
-</script>
-');
-require('keyfocus.inc.php');
-$errors++;}
-
-else if($key!=str_replace('_mandatory','',$key) && str_replace(' ','',trim($value))!='') echo('
-<script type="text/javascript">
-if (parent.document.u5form && parent.document.u5form.'. $key .') {
-parent.document.u5form.'. $key .'.style.borderColor=\'black\';
-parent.document.u5form.'. $key .'.style.background=\'white\';
-}
-</script>
-');
-
-
 }
 
-if ($errors>0) die(0);
-
-/////////////////////////////////////////////////////////////
-$isliving=0;
-if (str_replace(trim('living_mandatory'),'',$pexcheck)!=$pexcheck) $isliving=1;
 /////////////////////////////////////////////////////////////
 
 $sql_a="SELECT id FROM formdata ORDER BY id DESC LIMIT 0,1";
@@ -228,7 +177,8 @@ ziel='index.php?c=<?php echo $thanks ?>&l=<?php echo $_GET['l']?>&f=<?php echo $
 parent.u5form.action=ziel;
 parent.u5form.target='_self';
 firstsaverwins();
-parent.u5form.submit();
+if (typeof parent.u5form.submit === 'function') parent.u5form.submit();
+else parent.HTMLFormElement.prototype.submit.call(parent.u5form);
 }
 <?php if(preg_match('/^\s*([A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*)\s*\(\s*\)\s*$/',$thanks,$m)) echo 'else {firstsaverwins();if(parent&&typeof parent.'.$m[1].'==="function")parent.'.$m[1].'();};'?>;
 
