@@ -1,5 +1,9 @@
 # Mobile controls backport
 
+The current core also enhances the return-to-mobile switch and supersedes the
+older three-control addendum described in the historical validation below.
+See [classic page tools](classic-page-tools.md) for current behaviour and tests.
+
 The mobile close, desktop and search controls are enhanced across the development lines from 12.11.0 through 12.14.0. The separate default-design work retains the existing mobile script.
 
 ## Implementation and operation

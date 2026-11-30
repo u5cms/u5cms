@@ -20,7 +20,7 @@ const {chromium} = require(process.env.U5_TEST_PLAYWRIGHT || 'playwright');
    check(await controls.count()===3,lang+': three controls');
    check(await page.locator('#webapp_monaclose').getAttribute('aria-label')===label,lang+': translated accessible label');
    const geometry=await controls.evaluateAll(nodes=>nodes.map(n=>({x:n.getBoundingClientRect().x,w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height,r:getComputedStyle(n).borderRadius,svg:n.querySelectorAll('svg').length,handler:n.getAttribute('onclick')})));
-   for(const g of geometry) check(g.w===44&&g.h===44&&g.r==='9px'&&g.svg===1,lang+': real dimensions, corners and SVG');
+   for(const g of geometry) check(g.w===44&&g.h===44&&g.r==='6px'&&g.svg===1,lang+': real dimensions, corners and SVG');
    check(geometry.every(g=>g.x>=5&&g.x+g.w<=375),lang+': targets and focus outlines fit the viewport');
    check(geometry[0].handler.includes('webapp_mona'),lang+': original close handler retained');
    const close=page.locator('#webapp_monaclose');await close.hover();
