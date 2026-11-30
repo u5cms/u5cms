@@ -1,0 +1,29 @@
+name: Classic page tools
+
+on:
+  pull_request:
+    paths: ['js/u5_scripts.js', 'tests/classic-page-tools*', 'scripts/classic-page-tools-rollout.py', '.github/workflows/classic-page-tools.yml']
+  push:
+    branches: ['main', 'V13-more-Img-Formats', 'V14-JS-CSS-HTML-Exports', 'V15-Phrase-Search-and-OIDC', 'V16-Default-Design', 'V17-New-Responsive-Layouts']
+    paths: ['js/u5_scripts.js', 'tests/classic-page-tools.cjs', '.github/workflows/classic-page-tools.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Install isolated browser runners
+        run: |
+          npm install --prefix "$RUNNER_TEMP/page-tools" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          node "$RUNNER_TEMP/page-tools/node_modules/playwright/cli.js" install --with-deps chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/page-tools/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Check control behaviour and excluded layouts
+        run: |
+          node --check js/u5_scripts.js
+          python3 tests/classic-page-tools-rollout.py
+          node tests/classic-page-tools.cjs
