@@ -1,0 +1,10 @@
+[[[[Workshop dates]]]]
+[h:]
+<table id="workshop-dates">
+<caption>Saved workshop dates, in entry order</caption>
+<thead><tr><th scope="col">Workshop</th><th scope="col">Date</th><th scope="col">Venue</th></tr></thead>
+<tbody>
+[eventtitle*,eventdate*,venue*|evententry|ALL||1|<tr><td>|</td></tr>|</td><td>|id ASC:dat]
+</tbody>
+</table>
+[:h]
