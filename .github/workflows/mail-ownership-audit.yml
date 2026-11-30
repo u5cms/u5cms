@@ -68,4 +68,5 @@ jobs:
           mkdir "$RUNNER_TEMP/application"
           git archive "$U5_MAIL_REVISION" | tar -x -C "$RUNNER_TEMP/application"
           cp -R docs/. "$RUNNER_TEMP/application/docs/"
+          cp "$RUNNER_TEMP/application/tests/documentation-content.cjs" tests/documentation-content.cjs
           U5_DOCUMENTATION_SOURCE="$RUNNER_TEMP/application" python3 tests/documentation-walkthrough.py
