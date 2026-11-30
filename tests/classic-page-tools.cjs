@@ -20,7 +20,7 @@ function fixture(url, cookie) {
  const desktop = !url.searchParams.has('mobile') && /u5cmsfrcthsvw=desktop/.test(cookie);
  const mode = url.searchParams.get('mode');
  const excluded = mode === 'design2026' || mode === 'nevermobile';
- const guards = mode === 'design2026' ? '<script>window.__design2026LowstageGuardRan=true;</script>' : mode === 'nevermobile' ? '<div id="nevermobile"></div>' : '';
+ const guards = mode === 'design2026' ? '<script src="/design2026/guard.js"></script>' : mode === 'classic-guard' ? '<script>window.__design2026LowstageGuardRan=true;</script>' : mode === 'nevermobile' ? '<div id="nevermobile"></div>' : '';
  const phone = `<div id="webapp_monadesktop" style="position:fixed;top:100px;left:-30px;z-index:9999999;cursor:pointer;font-size:100px" onclick="document.cookie='u5cmsfrcthsvw=mobile;path=/';location.href=location.href.replace(/mobile=off/,'')">&#128241;</div>`;
  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><script src="/js/u5_scripts.js"></script>${guards}<style>body{margin:8px;font:16px sans-serif;color:#333}#webapp_mona{position:relative;margin:0;box-sizing:border-box;min-height:165px}#content{max-width:500px;margin:auto}#webapp_monafloat{position:absolute;left:-10px;width:50px}#webapp_mona ul{padding-left:25px}#webapp_mona li{padding:8px}input{max-width:90%}</style></head><body><main id="content"><h1>Classic page tools</h1><a id="webapp_monalinka" href="javascript:void(0)" onclick="document.getElementById('webapp_mona').style.display='block'">Navigation</a><nav id="webapp_mona"><ul><li><a href="#example">Example page</a></li><li><a href="#another">Another page</a></li></ul></nav><form id="kept"><label>Draft <input name="draft" value="Unsaved example"></label></form><a id="webapp_monalinkabtm" href="javascript:void(0)" onclick="document.getElementById('webapp_mona').style.display='block'">Navigation below</a></main><footer id="footer">${desktop ? phone : ''}</footer><script>
 window.originalDraft=document.forms.kept.draft;window.closeCount=0;
@@ -35,6 +35,7 @@ async function run() {
  const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://fixture.example');
   if (url.pathname === '/js/u5_scripts.js') {response.setHeader('Content-Type', 'application/javascript'); response.end(source); return;}
+  if (url.pathname === '/design2026/guard.js') {response.setHeader('Content-Type', 'application/javascript'); response.end('window.__design2026LowstageGuardRan=true;'); return;}
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   response.end(fixture(url, request.headers.cookie || ''));
  });
@@ -118,6 +119,8 @@ async function run() {
      await page.goto(origin+'/?l='+alias+'&mobile=on');await page.waitForSelector('[data-u5-mobile-icon="search"]');
      check(await page.locator('#webapp_monaclose').getAttribute('aria-label')===names[lang][0],'Legacy language alias '+alias);
     }
+    await page.goto(origin+'/?mode=classic-guard&mobile=on');await page.waitForSelector('[data-u5-mobile-icon="search"]');
+    check(await page.locator('style[data-u5-classic-tools="1"]').count()===1,'A reused stage guard does not disable classic tools');
     await page.goto(origin+'/?mobile=on');await page.waitForSelector('[data-u5-mobile-icon="search"]');
     await page.waitForTimeout(10200);
     await page.evaluate(()=>{const bar=document.getElementById('webapp_monafloat');bar.querySelector('a').parentElement.remove();bar.insertAdjacentHTML('beforeend','<div><a href="?c=_search&q=late">late search</a></div>');});
