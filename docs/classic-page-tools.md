@@ -2,9 +2,11 @@
 
 Classic layouts use vector icons for closing navigation, switching to desktop,
 searching, and returning from desktop to the mobile view. The four controls use
-44-pixel targets, restrained corners and visible keyboard focus. The return
-switch fits inside the viewport instead of displaying a partly clipped phone
-character. Accessible names are available in German, French, Italian, Romansh
+44-pixel targets attached to the screen edge, outward rounded corners and
+visible keyboard focus. The menu tabs meet the left edge. The return tab uses
+the same presentation and retains its original side, including right-side
+variants. Its phone is a vector icon. The earlier palette and nine-pixel outer
+corners are retained, and navigation text stays clear of the tabs. Accessible names are available in German, French, Italian, Romansh
 and English, including the older one-letter language identifiers.
 
 The enhancement is part of `js/u5_scripts.js`, so replacing the application
@@ -16,8 +18,10 @@ replacement of the toolbar are supported without repeatedly rewriting page
 content. Earlier migrated three-control addenda defer to the core enhancement.
 
 Pages without classic controls receive no additional stylesheet. `nevermobile`
-and the separate `design2026` frontend are excluded. Responsive layouts that do
-not create the classic controls continue to use their own navigation.
+and the separate `design2026` frontend are excluded. A responsive body marked
+with `data-u5-layout="responsive"` or `u5-responsive` is also excluded, even if
+embedded content contains legacy IDs. V17 uses its own responsive navigation
+for new standard templates; retained classic templates still use these tabs.
 
 Sites can adjust the small controls through CSS custom properties on the menu
 or return switch: `--u5-tool-color`, `--u5-tool-background`, `--u5-tool-border`,
@@ -31,7 +35,10 @@ listed site's existing `js/u5_scripts.js`. Run without `--apply` first. It
 retains the complete previous core prefix, backs up changed sources outside the
 web root, checks for concurrent edits, retains ownership and permissions, writes
 atomically and verifies the result. A complete normal application update is
-also supported; no database migration or template reset is required.
+also supported; no database migration or template reset is required. Refresh
+the core-script URL cache token in the active template and its export when
+existing browser caches must pick up a feature-only deployment immediately.
+Preserve the surrounding template and its native revision history.
 
 `node tests/classic-page-tools.cjs` exercises five languages, four viewport
 widths, actual target geometry, mouse and keyboard activation, both view
