@@ -31,6 +31,10 @@ if(${JSON.stringify(mode !== 'normal' && !desktop)})setTimeout(function(){
 </script></body></html>`;
 }
 
+async function palette(control) {
+ return control.evaluate(node => [getComputedStyle(node).backgroundColor, getComputedStyle(node.querySelector('svg')).stroke]);
+}
+
 async function run() {
  const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://fixture.example');
@@ -60,6 +64,7 @@ async function run() {
      const geometry = await controls.evaluateAll(nodes=>nodes.map(node=>{const rect=node.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height,svg:node.querySelectorAll('svg').length,radius:getComputedStyle(node).borderRadius};}));
      check(geometry.every(g=>g.width===44 && g.height===44 && g.svg===1 && g.radius==='0px 9px 9px 0px'), 'Real target sizes, outward corners and vector icons');
      check(geometry.every(g=>g.x===0 && g.x+g.width<=width), 'Tabs meet the screen edge and remain fully visible');
+     assert.deepEqual(await palette(controls.nth(1)), ['rgb(255, 255, 255)', 'rgb(34, 34, 34)'], 'Desktop tab keeps its light palette'); checks++;
      const firstLink=await page.locator('#webapp_mona ul a').first().boundingBox();
      check(firstLink.x>=geometry[0].x+geometry[0].width,'Tabs do not overlap navigation text');
      check(geometry[1].y-geometry[0].y===52 && geometry[2].y-geometry[1].y===52,'Even spacing');
@@ -94,6 +99,8 @@ async function run() {
      check(page.url().includes('usetheotherlayout') && !page.url().includes('mobile=on'),'Desktop switch retains alternate layout');
      const phone=page.locator('.u5-mobile-return');
      assert.equal(await phone.getAttribute('aria-label'),labels[3]);checks++;
+     await page.mouse.move(width-1,0);
+     assert.deepEqual(await palette(phone), ['rgb(34, 34, 34)', 'rgb(255, 255, 255)'], 'Return tab has a white phone on anthracite'); checks++;
      const phoneBox=await phone.boundingBox();
      check(phoneBox.width===44 && phoneBox.height===44 && phoneBox.x===0,'Return tab meets the screen edge and remains fully visible');
      check(await phone.evaluate(e=>getComputedStyle(e).borderRadius)==='0px 9px 9px 0px','Return tab matches the menu tabs');
@@ -125,6 +132,9 @@ async function run() {
     const rightBox=await rightPhone.boundingBox();
     check(rightBox.x+rightBox.width===375 && rightBox.width===44 && rightBox.height===44,'A right-side return tab meets its original edge');
     check(await rightPhone.evaluate(e=>getComputedStyle(e).borderRadius)==='9px 0px 0px 9px','Right-side tab has mirrored outward corners');
+    assert.deepEqual(await palette(rightPhone), ['rgb(34, 34, 34)', 'rgb(255, 255, 255)'], 'Right-side return uses the inverse palette'); checks++;
+    await rightPhone.hover();
+    assert.deepEqual(await palette(rightPhone), ['rgb(56, 56, 56)', 'rgb(255, 255, 255)'], 'The phone remains white on hover'); checks++;
     await Promise.all([page.waitForNavigation(),rightPhone.click()]);
     check((await context.cookies()).some(c=>c.name==='u5cmsfrcthsvw' && c.value==='mobile'),'Right-side return keeps its original action');
     for(const [alias,lang] of [['d','de'],['f','fr'],['i','it'],['e','en']]){
