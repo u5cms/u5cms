@@ -1,4 +1,4 @@
-# u5CMS 12.10.24
+# u5CMS 12.10.26
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.26 restores edge-docked tabs for classic navigation and the return-to-mobile switch. Responsive navigation and design2026 retain their own controls. [Release notes](docs/release-12.10.26.md).
 
 Version 12.10.25 adds consistent vector icons and keyboard support for classic navigation tools and the return-to-mobile switch. [Release notes](docs/release-12.10.25.md).
 
