@@ -4,9 +4,10 @@ Classic layouts use vector icons for closing navigation, switching to desktop,
 searching, and returning from desktop to the mobile view. The four controls use
 44-pixel targets attached to the screen edge, outward rounded corners and
 visible keyboard focus. The menu tabs meet the left edge. The return tab uses
-the same presentation and retains its original side, including right-side
-variants. Its phone is a vector icon. The earlier palette and nine-pixel outer
-corners are retained, and navigation text stays clear of the tabs. Accessible names are available in German, French, Italian, Romansh
+its original side, including right-side variants. Its white phone outline sits
+on an anthracite background (`#222`). The desktop and search tabs use dark icons
+on a light background. The tabs have nine-pixel outer corners and leave the
+navigation text clear. Accessible names are available in German, French, Italian, Romansh
 and English, including the older one-letter language identifiers.
 
 The enhancement is part of `js/u5_scripts.js`, so replacing the application
@@ -27,7 +28,9 @@ Sites can adjust the small controls through CSS custom properties on the menu
 or return switch: `--u5-tool-color`, `--u5-tool-background`, `--u5-tool-border`,
 `--u5-tool-radius`, `--u5-tool-hover`, `--u5-tool-focus`,
 `--u5-tool-close-background`, `--u5-tool-close-color` and
-`--u5-tool-close-hover`. Existing close-button background colours are retained.
+`--u5-tool-close-hover`. The phone tab uses `--u5-tool-color` for its background
+and `--u5-tool-background` for its icon. Set `--u5-tool-return-hover` to change
+its hover background (default `#383838`). Existing close-button background colours are retained.
 
 For a feature-only rollout, `scripts/classic-page-tools-rollout.py` extracts
 the guarded addendum from the chosen release and appends it to each explicitly
