@@ -91,7 +91,7 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
 
     function excluded() {
         return !!(document.getElementById('nevermobile') ||
-            document.querySelector('script[src*="/design2026/"]'));
+            document.querySelector('script[src*="/design2026/"], body.u5-responsive, body[data-u5-layout="responsive"]'));
     }
 
     function labels() {
@@ -112,16 +112,17 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
         style.setAttribute('data-u5-classic-tools', '1');
         style.textContent = [
             '#webapp_mona.u5-mobile-tools-menu{padding-left:44px!important}',
-            '#webapp_monafloat.u5-mobile-tools{left:3px!important;width:50px!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important}',
+            '#webapp_monafloat.u5-mobile-tools{left:0!important;left:env(safe-area-inset-left,0px)!important;width:44px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:8px!important}',
             '#webapp_monafloat .u5-mobile-tool-wrap{width:44px!important;height:44px!important;margin:0!important;padding:0!important}',
-            '#webapp_monafloat .u5-mobile-tool,.u5-mobile-return{box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;margin:0!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;border:1px solid var(--u5-tool-border,#d0d0d0)!important;border-radius:var(--u5-tool-radius,6px)!important;background:var(--u5-tool-background,#fff)!important;color:var(--u5-tool-color,#333)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important;text-decoration:none!important;font-size:0!important;line-height:1!important;cursor:pointer!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
-            '#webapp_monafloat .u5-mobile-tool:hover,.u5-mobile-return:hover{background:var(--u5-tool-hover,#f2f2f2)!important}',
-            '#webapp_monafloat .u5-mobile-tool:focus-visible,.u5-mobile-return:focus-visible{outline:3px solid var(--u5-tool-focus,#2563eb)!important;outline-offset:2px!important}',
+            '#webapp_monafloat .u5-mobile-tool,.u5-mobile-return{box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;margin:0!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;border:1px solid var(--u5-tool-border,#d7d7d7)!important;border-radius:var(--u5-tool-radius,9px)!important;background:var(--u5-tool-background,#fff)!important;color:var(--u5-tool-color,#222)!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important;text-decoration:none!important;font-size:0!important;line-height:1!important;cursor:pointer!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+            '#webapp_monafloat .u5-mobile-tool:hover,.u5-mobile-return:hover{background:var(--u5-tool-hover,#f4f4f4)!important}',
+            '#webapp_monafloat .u5-mobile-tool:focus-visible,.u5-mobile-return:focus-visible{outline:3px solid var(--u5-tool-focus,#1a73e8)!important;outline-offset:2px!important}',
             '#webapp_monafloat #webapp_monaclose.u5-mobile-tool{background:var(--u5-tool-close-background,#e63320)!important;border-color:var(--u5-tool-close-background,#e63320)!important;color:var(--u5-tool-close-color,#fff)!important;margin-bottom:0!important}',
             '#webapp_monafloat #webapp_monaclose.u5-mobile-tool:hover{background:var(--u5-tool-close-hover,#c92c1c)!important;border-color:var(--u5-tool-close-hover,#c92c1c)!important}',
             '#webapp_monafloat .u5-mobile-tool svg,.u5-mobile-return svg{display:block!important;width:22px!important;height:22px!important;pointer-events:none}',
-            '.u5-mobile-return-left{left:8px!important;left:max(8px,env(safe-area-inset-left))!important}',
-            '.u5-mobile-return-right{right:8px!important;right:max(8px,env(safe-area-inset-right))!important}'
+            '#webapp_monafloat .u5-mobile-tool,.u5-mobile-return-left{border-left-width:0!important;border-top-left-radius:0!important;border-bottom-left-radius:0!important}',
+            '.u5-mobile-return-left{left:0!important;left:env(safe-area-inset-left,0px)!important}',
+            '.u5-mobile-return-right{right:0!important;right:env(safe-area-inset-right,0px)!important;border-right-width:0!important;border-top-right-radius:0!important;border-bottom-right-radius:0!important}'
         ].join('\n');
     }
 
@@ -195,8 +196,9 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
             if (bar && bar.contains(control)) continue;
             // Some older templates reuse the desktop ID for the return switch.
             if ((control.getAttribute('onclick') || '').indexOf('u5cmsfrcthsvw=mobile') < 0) continue;
-            if (parseFloat(control.style.left) < 0) control.classList.add('u5-mobile-return-left');
-            if (parseFloat(control.style.right) < 0) control.classList.add('u5-mobile-return-right');
+            var right = !!(control.style.right && (!control.style.left || control.style.left === 'auto'));
+            control.classList.toggle('u5-mobile-return-left', !right);
+            control.classList.toggle('u5-mobile-return-right', right);
             decorate(control, 'mobile', text[4]);
         }
     }

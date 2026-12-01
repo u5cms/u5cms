@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.26](docs/release-12.10.26.md) | Edge-docked classic navigation and return-to-mobile tabs; independent responsive layouts preserved |
 | [12.10.25](docs/release-12.10.25.md) | Classic page tools and return-to-mobile vector icons |
 | [12.10.24](docs/release-12.10.24.md) | Form feedback and confirmation in custom layouts |
 | [12.10.23](docs/release-12.10.23.md) | Native field feedback for authenticated forms |
