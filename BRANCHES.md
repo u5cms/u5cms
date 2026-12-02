@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.28](docs/release-12.10.28.md) | Rename on installations with read-only mutex files and accurate recovery status |
 | [12.10.27](docs/release-12.10.27.md) | Inverse colours for the classic return-to-mobile tab |
 | [12.10.26](docs/release-12.10.26.md) | Edge-docked classic navigation and return-to-mobile tabs; independent responsive layouts preserved |
 | [12.10.25](docs/release-12.10.25.md) | Classic page tools and return-to-mobile vector icons |

@@ -49,11 +49,13 @@ function u5ProvisionPending($root) {
 }
 
 function u5ProvisionLock($path,$operation) {
-    $file=fopen($path,'c+');
-    if (!$file) throw new RuntimeException('Cannot open provisioning lock.');
-    if (flock($file,$operation)) return $file;
+    require_once __DIR__.'/resource-activity.inc.php';
+    $file=u5ResourceOpenLock($path);
+    if (!$file) throw new RuntimeException('Cannot open provisioning lock '.basename($path).'. Check PHP access to fileversions/.u5-provision.');
+    if (flock($file,$operation,$wouldBlock)) return $file;
     fclose($file);
-    return null;
+    if (($operation & LOCK_NB) && $wouldBlock) return null;
+    throw new RuntimeException('Cannot lock '.basename($path).'. Check filesystem locking support and PHP access.');
 }
 
 function u5ProvisionName($name) {

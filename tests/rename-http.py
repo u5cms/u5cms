@@ -29,6 +29,49 @@ def token(opener,name):
     match=re.search(r'name="u5scrtytknfrfrms"[^>]*value="([^"]+)"',body)
     check(match is not None,'actual CSRF token in form')
     return match.group(1)
+def rename_with_installed_locks(admin, old, new, csrf, before, mode):
+    state = site / 'fileversions'
+    gate = state / 'resource-rename.lock.php'
+    asset = state / 'codeassets-12.11.0.lock.php'
+    route = '/u5admin/rename2.php?name=' + old
+    form = {'name': new, 'ulinks': 'yes', 'u5scrtytknfrfrms': csrf}
+    gate.touch(exist_ok=True)
+    asset.touch(exist_ok=True)
+    if asset.stat().st_size == 0:
+        asset.write_bytes(b'<?php exit; ?>\n')
+    original = asset.with_suffix('.fixture')
+    asset.rename(original)
+    asset.mkdir()
+    try:
+        status, body = request(admin, route, form)
+        check(status == 500 and 'Cannot open fileversions/' + asset.name in body, 'a non-file lock path is diagnosed')
+        check('No recovery plan is recorded for this rename' in body, 'a failure before planning has a specific result')
+        check('Show active Rename and recovery plans' not in body, 'a pre-plan error does not imply a recovery entry')
+        check(support('snapshot', mode) == before, 'a pre-plan error preserves rows and history')
+    finally:
+        asset.rmdir()
+        original.rename(asset)
+
+    permissions = {path: path.stat().st_mode & 0o7777 for path in (gate, asset)}
+    inode = asset.stat().st_ino
+    marker = asset.read_bytes()
+    try:
+        for path in permissions:
+            path.chmod(0o444)
+        if os.geteuid() != 0:
+            check(all(not os.access(path, os.W_OK) for path in permissions), 'PHP worker account has read-only mutex files')
+        with asset.open('rb') as owner:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status, body = request(admin, route, form)
+            check(status == 409 and 'Another code asset update' in body, 'a held read-only mutex still excludes rename')
+            check(support('snapshot', mode) == before, 'contention leaves rows and history intact')
+        result = request(admin, route, form)
+        check(asset.stat().st_ino == inode and asset.read_bytes() == marker, 'rename keeps the existing mutex inode and bytes')
+        return result
+    finally:
+        for path, mode in permissions.items():
+            path.chmod(mode)
+
 config=site/'config.php';original=config.read_bytes()
 try:
     status,_=request(client(basic=False),'/u5admin/rename.php?name=demo')
@@ -43,8 +86,8 @@ try:
         check(status==403,'missing CSRF denied '+mode);check(support('snapshot',mode)==before,'CSRF preserves all rows')
         status,_=request(admin,'/u5admin/rename3.php?name='+old+'&newname='+new+'&ulinks=yes')
         check(status==410,'history-only endpoint retired');check(support('snapshot',mode)==before,'retired endpoint preserves all rows')
-        status,body=request(admin,'/u5admin/rename2.php?name='+old,{'name':new,'ulinks':'yes','u5scrtytknfrfrms':csrf})
-        check(status==200 and 'Rename has not completed' not in body,'actual rename succeeds '+mode)
+        status,body=rename_with_installed_locks(admin,old,new,csrf,before,mode)
+        check(status==200 and 'Renamed '+old+' to '+new in body,'actual rename succeeds '+mode)
         state=support('snapshot',mode);row=next(x for x in state['resources'] if x['name']==new)
         check(row['operator']=='R original','one revision marker')
         for language in range(1,6):
@@ -81,6 +124,13 @@ try:
             check(support('snapshot','failure')==state,'live gate preserves source/history/form data')
         status,body=request(admin,'/u5admin/renaming.php')
         check(status==200 and 'These are recovery plans, not locks' in body and 'Rename in progress' not in body,'idle interrupted plan is distinguished from active Rename')
+        damaged=site/'fileversions/resource-rename-invalid.pending.php'
+        damaged.write_bytes(b'incomplete fixture')
+        try:
+            status,body=request(admin,'/u5admin/renaming.php')
+            check(status==200 and damaged.name in body and 'rename2.php?name='+old in body,'one damaged plan does not hide a recoverable rename')
+        finally:
+            damaged.unlink()
         lowcsrf=token(writer,old)
         status,_=request(writer,'/u5admin/rename2.php?name='+old,{'name':new,'ulinks':'yes','u5scrtytknfrfrms':lowcsrf})
         check(status==403 and support('snapshot','failure')==state,'retry retains archive rights after source has moved')
