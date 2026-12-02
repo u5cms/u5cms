@@ -286,12 +286,13 @@ final class U5IndexSlice {
 
     public function __construct($directory, $continuation, $automatic, $formatPending) {
         $this->directory = $directory;
-        $this->lock = fopen($directory.'/indexerrunning.txt', 'c+');
-        if (!$this->lock) throw new RuntimeException('Cannot open the index lock.');
-        if (!flock($this->lock, LOCK_EX | LOCK_NB)) {
-            $this->busy = true;
+        $this->lock = @fopen($directory.'/indexerrunning.txt', 'c+');
+        if (!$this->lock) throw new RuntimeException('Cannot open fileversions/indexerrunning.txt for reading and writing. Full indexing updates the run marker.');
+        if (!flock($this->lock, LOCK_EX | LOCK_NB, $wouldBlock)) {
             fclose($this->lock);
             $this->lock = null;
+            if (!$wouldBlock) throw new RuntimeException('Cannot lock fileversions/indexerrunning.txt. Check filesystem locking support.');
+            $this->busy = true;
             return;
         }
         register_shutdown_function(array($this, 'release'));
