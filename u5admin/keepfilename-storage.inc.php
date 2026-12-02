@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/publicfile-history.inc.php';
 function u5PublicFilename($source, $stem, $allowed) {
     if (!is_string($source) || !is_string($stem) || !preg_match('/\.([a-z0-9]+)$/iD', $source, $match)
         || !in_array(strtolower($match[1]), $allowed, true)) {
@@ -51,7 +52,11 @@ function u5PublicFiles($root) {
         $info = stat($file);
         if ($info !== false) $files[$entry] = array('revision' => $revision, 'size' => $info['size'], 'modified' => $info['mtime']);
     }
-    uksort($files, 'strnatcasecmp');
+    uksort($files, static function ($left, $right) use ($files) {
+        return ($files[$right]['modified'] <=> $files[$left]['modified'])
+            ?: strnatcasecmp($left, $right)
+            ?: strcmp($left, $right);
+    });
     return $files;
 }
 
@@ -77,7 +82,9 @@ function u5PublishNamedFile($root, $upload, $name, $expected) {
         if ($stage === false || realpath(dirname($stage)) !== realpath($dir)
             || !move_uploaded_file($upload, $stage)) throw new RuntimeException('The file could not be stored.');
         // tempnam creates mode 0600; public static-file servers must be able to read the download.
-        if (!@chmod($stage, 0644) || !@rename($stage, $target)) throw new RuntimeException('The file could not be published.');
+        if (!@chmod($stage, 0644) || !touch($stage)) throw new RuntimeException('The file could not be published.');
+        u5InstallPublicFile($root, $stage, $target, date('Ymd'));
+        u5LogPublicFile($revision === '' ? 'upload' : 'replace', $name, u5PublicFileRevision($target), $revision);
         $stage = null;
     } finally {
         if ($stage && is_file($stage)) @unlink($stage);
@@ -115,6 +122,7 @@ function u5DeletePublicFile($root, $entry, $revision) {
             throw new RuntimeException('The file has changed. Review it before deleting it.');
         }
         if (!unlink($path)) throw new RuntimeException('The file could not be deleted.');
+        u5LogPublicFile('delete', $entry, $revision);
     } finally {
         fclose($lock);
     }
