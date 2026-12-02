@@ -3,17 +3,37 @@ require_once('connect.inc.php');
 require_once('resource-rename.inc.php');
 $old=is_string($_GET['n'] ?? null) ? $_GET['n'] : '';
 $new=is_string($_GET['nn'] ?? null) ? $_GET['nn'] : '';
-$pending=false;$complete=false;$recoveries=array();$recoveryError='';
+$pending=false;$complete=false;$recoveries=array();$recoveryErrors=array();
 $active=u5ResourceRenameStatus(dirname(__DIR__));
 try {
     if ($old==='' && $new==='') {
-        foreach (glob(dirname(__DIR__).'/fileversions/resource-rename-*.pending.php') as $path) {
-            $saved=u5CodeMigrationReadGuarded($path);
-            u5RenameName($saved['old'] ?? '',true);u5RenameName($saved['new'] ?? '');
-            if (($saved['version'] ?? '')!=='12.12.1'
-                || u5RenameBase(dirname(__DIR__),$saved['old'],$saved['new']).'.pending.php'!==$path
-                || !isset($saved['options']['links'])) throw new RuntimeException('Invalid resource rename checkpoint.');
-            $recoveries[]=$saved;
+        $root=dirname(__DIR__);
+        if (!is_dir($root.'/fileversions') || !is_readable($root.'/fileversions')) {
+            throw new RuntimeException('Cannot read the fileversions directory to list recovery plans.');
+        }
+        foreach (array('resource-rename','codeasset-rename') as $kind) {
+            $paths=glob($root.'/fileversions/'.$kind.'-*.pending.php');
+            if ($paths===false) {
+                $recoveryErrors[]='Cannot list '.$kind.' checkpoints in fileversions.';
+                continue;
+            }
+            foreach ($paths as $path) {
+                try {
+                    if ($kind==='codeasset-rename') {
+                        if (!function_exists('u5CodeRenameRecoveryInfo')) throw new RuntimeException('This plan requires a CMS version with typed code resources.');
+                        $recoveries[]=u5CodeRenameRecoveryInfo($root,$path,u5CodeMigrationReadJournal($path));
+                        continue;
+                    }
+                    $saved=u5CodeMigrationReadGuarded($path);
+                    u5RenameName($saved['old'] ?? '',true);
+                    u5RenameName($saved['new'] ?? '',true);
+                    if (($saved['version'] ?? '')!=='12.12.1' || u5RenameBase($root,$saved['old'],$saved['new']).'.pending.php'!==$path
+                        || !isset($saved['options']['links'])) throw new RuntimeException('Invalid resource rename checkpoint.');
+                    $recoveries[]=array('old'=>$saved['old'],'new'=>$saved['new'],'links'=>(bool)$saved['options']['links']);
+                } catch (Throwable $error) {
+                    $recoveryErrors[]=basename($path).': '.$error->getMessage();
+                }
+            }
         }
     } else {
     u5RenameName($old,true);u5RenameName($new,true);
@@ -21,7 +41,7 @@ try {
     $pending=is_file($base.'.pending.php') || is_file('../fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php');
     $complete=!$pending && is_file($base.'.done.php');
     }
-} catch (Throwable $error) {http_response_code(400);$recoveryError=$error->getMessage();}
+} catch (Throwable $error) {http_response_code(400);$recoveryErrors[]=$error->getMessage();}
 ?><!doctype html><html lang="en"><head>
 <meta http-equiv="Content-Type" content="text/html; charset=Windows-1252" />
 <title>Resource rename status</title>
@@ -31,17 +51,23 @@ try {
 <p><?php echo htmlXspecialchars(u5ResourceRenameMessage($active)); ?></p>
 <script>setTimeout(function(){location.reload();},2000);</script>
 <?php } ?>
+<?php foreach ($recoveryErrors as $message) { ?><p><?php echo htmlXspecialchars($message); ?></p><?php } ?>
 <?php if ($old==='' && $new==='') { ?>
 <h1>Unfinished resource renames</h1>
-<?php if ($recoveryError!=='') { ?><p><?php echo htmlXspecialchars($recoveryError); ?></p>
-<?php } elseif (!$recoveries) { ?><p>No unfinished resource rename is recorded.</p>
-<?php } else { ?>
+<?php if (!$recoveries && !$recoveryErrors) { ?><p>No unfinished resource rename is recorded.</p>
+<?php } elseif ($recoveries) { ?>
 <p>These are recovery plans, not locks. Ordinary saves remain available when no Rename is running. Resume an interrupted operation after resolving its reported error. Retry checks your current permissions and keeps the original Rename policy.</p>
 <?php foreach ($recoveries as $saved) { ?>
 <h2><?php echo htmlXspecialchars($saved['old']).' to '.htmlXspecialchars($saved['new']); ?></h2>
 <form method="post" action="rename2.php?name=<?php echo rawurlencode($saved['old']); ?>">
 <input type="hidden" name="name" value="<?php echo htmlXspecialchars($saved['new']); ?>" />
-<input type="hidden" name="ulinks" value="<?php echo $saved['options']['links'] ? 'yes' : 'no'; ?>" />
+<?php if ($saved['links']===null) { ?>
+<fieldset><legend>This older plan did not record the original link setting. Select the setting used for this rename.</legend>
+<label><input type="radio" name="ulinks" value="yes" required /> Update links</label>
+<label><input type="radio" name="ulinks" value="no" required /> Keep links</label></fieldset>
+<?php } else { ?>
+<input type="hidden" name="ulinks" value="<?php echo $saved['links'] ? 'yes' : 'no'; ?>" />
+<?php } ?>
 <?php require('t1.php'); ?><button type="submit">Retry rename</button>
 </form>
 <?php } } ?>
