@@ -2,6 +2,55 @@
 /* Process-owned coordination only. A recovery journal is data, never a lock. */
 if (!class_exists('U5ResourceBusyException',false)) { class U5ResourceBusyException extends RuntimeException {} }
 
+function u5ResourceOpenLock($path, &$writable = null) {
+    $writable = false;
+    if (file_exists($path) && !is_file($path)) return false;
+    $handle = @fopen($path, 'c+');
+    if ($handle) {
+        $writable = true;
+        return $handle;
+    }
+    // A pre-existing mutex only needs a descriptor on filesystems that
+    // support flock on a read-only handle. Always use the original inode.
+    return is_file($path) ? @fopen($path, 'rb') : false;
+}
+
+function u5ResourceCodeAssetLock($root) {
+    static $held = array();
+    $key = realpath($root) ?: $root;
+    if (!isset($held[$key])) {
+        $relative = 'fileversions/codeassets-12.11.0.lock.php';
+        $handle = u5ResourceOpenLock($root.'/'.$relative, $writable);
+        if (!$handle) {
+            throw new RuntimeException('Cannot open '.$relative.'. Check PHP read access to the file and permission to create it in fileversions when missing.');
+        }
+        if (!flock($handle, LOCK_EX | LOCK_NB, $wouldBlock)) {
+            fclose($handle);
+            if ($wouldBlock) throw new U5ResourceBusyException('Another code asset update is already running. Retry the backend when it has finished.');
+            throw new RuntimeException('Cannot lock '.$relative.'. Check filesystem locking support and PHP write access if required by the filesystem.');
+        }
+        if ($writable && fstat($handle)['size'] === 0) {
+            $guard = "<?php exit; ?>\n";
+            if (fwrite($handle, $guard) !== strlen($guard)) {
+                fclose($handle);
+                throw new RuntimeException('Cannot initialise '.$relative.'. Check storage space and PHP write access.');
+            }
+        }
+        $held[$key] = array('handle' => $handle, 'depth' => 0);
+    }
+    $held[$key]['depth']++;
+    $released = false;
+    return function() use (&$held, $key, &$released) {
+        if ($released) return;
+        $released = true;
+        if (--$held[$key]['depth'] === 0) {
+            flock($held[$key]['handle'], LOCK_UN);
+            fclose($held[$key]['handle']);
+            unset($held[$key]);
+        }
+    };
+}
+
 function u5ResourceActivityState() {
     static $state;
     if ($state===null) $state=(object)array('locks'=>array(),'rename'=>array());
@@ -10,10 +59,12 @@ function u5ResourceActivityState() {
 
 function u5ResourceRenameStatus($root) {
     $path=$root.'/fileversions/resource-rename.lock.php';
+    if (!is_file($path)) return null;
     $handle=@fopen($path,'r');
     if (!$handle) return null;
     try {
-        if (flock($handle,LOCK_SH|LOCK_NB)) {flock($handle,LOCK_UN);return null;}
+        if (flock($handle,LOCK_SH|LOCK_NB,$wouldBlock)) {flock($handle,LOCK_UN);return null;}
+        if (!$wouldBlock) return null;
         $data=@file_get_contents($root.'/fileversions/resource-rename-active.php');
         $prefix="<?php exit; ?>\n";
         $status=is_string($data) && substr($data,0,strlen($prefix))===$prefix ? json_decode(substr($data,strlen($prefix)),true) : null;
@@ -39,15 +90,16 @@ function u5ResourceActivityLock($root,$rename=null) {
         if ($rename!==null && !$state->locks[$key]['exclusive']) throw new RuntimeException('Cannot start Rename inside a resource write.');
         $state->locks[$key]['depth']++;
     } else {
-        $handle=@fopen($root.'/fileversions/resource-rename.lock.php','c+');
-        if (!$handle && $rename===null) $handle=@fopen($root.'/fileversions/resource-rename.lock.php','r');
+        $path=$root.'/fileversions/resource-rename.lock.php';
+        $handle=u5ResourceOpenLock($path);
         if (!$handle) {
-            if ($rename!==null) throw new RuntimeException('Cannot open the resource rename gate. Check fileversions permissions.');
+            if ($rename!==null || file_exists($path)) throw new RuntimeException('Cannot open fileversions/resource-rename.lock.php. Check PHP access to the file and its directory.');
             error_log('u5CMS: Cannot open the Rename gate; check fileversions permissions.');
             return function() {};
         }
-        if (!flock($handle,($rename===null ? LOCK_SH : LOCK_EX)|LOCK_NB)) {
+        if (!flock($handle,($rename===null ? LOCK_SH : LOCK_EX)|LOCK_NB,$wouldBlock)) {
             fclose($handle);
+            if (!$wouldBlock) throw new RuntimeException('Cannot lock fileversions/resource-rename.lock.php. Check filesystem locking support and PHP access.');
             if ($rename===null) {
                 $status=u5ResourceRenameStatus($root);
                 throw new U5ResourceBusyException($status ? u5ResourceRenameMessage($status) : 'Rename has just finished. Save again; your editor contents remain available.');
