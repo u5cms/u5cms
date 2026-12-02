@@ -39,6 +39,22 @@ function u5PublicFileRevision($file) {
     return hash('sha256', implode(':', array($file, $info['dev'], $info['ino'], $info['size'], $info['mtime'], $info['ctime'])));
 }
 
+function u5PublicFiles($root) {
+    $dir = $root.'/r/F';
+    $files = array();
+    if (!is_dir($dir) || is_link($dir)) return $files;
+    foreach (scandir($dir) ?: array() as $entry) {
+        if ($entry[0] === '.' || !preg_match('//u', $entry)) continue;
+        $file = $dir.'/'.$entry;
+        $revision = u5PublicFileRevision($file);
+        if ($revision === '') continue;
+        $info = stat($file);
+        if ($info !== false) $files[$entry] = array('revision' => $revision, 'size' => $info['size'], 'modified' => $info['mtime']);
+    }
+    uksort($files, 'strnatcasecmp');
+    return $files;
+}
+
 function u5PublishNamedFile($root, $upload, $name, $expected) {
     $dir = $root.'/r/F';
     if (is_link($dir) || (!is_dir($dir) && !@mkdir($dir, 0777) && !is_dir($dir))) {
@@ -63,7 +79,8 @@ function u5PublishNamedFile($root, $upload, $name, $expected) {
         $stage = tempnam($dir, '.u5-');
         if ($stage === false || realpath(dirname($stage)) !== realpath($dir)
             || !move_uploaded_file($upload, $stage)) throw new RuntimeException('The file could not be stored.');
-        if (!@rename($stage, $target)) throw new RuntimeException('The file could not be published.');
+        // tempnam creates mode 0600; public static-file servers must be able to read the download.
+        if (!@chmod($stage, 0644) || !@rename($stage, $target)) throw new RuntimeException('The file could not be published.');
         $stage = null;
     } finally {
         if ($stage && is_file($stage)) @unlink($stage);
