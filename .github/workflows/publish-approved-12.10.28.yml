@@ -1,0 +1,23 @@
+name: Publish approved u5CMS 12.10.28
+on:
+  push:
+    branches: [release/publish-12.10.28-99e0c313]
+    paths: ['.github/workflows/publish-approved-12.10.28.yml', '.github/scripts/publish-approved-12.10.28.py']
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'u5cms/u5cms' && github.ref == 'refs/heads/release/publish-12.10.28-99e0c313'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify accepted tree and publish this single maintenance release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/publish-approved-12.10.28.py
