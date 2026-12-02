@@ -1,0 +1,33 @@
+name: Existing lock file access
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  locks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Native read-only mutex and concurrency regressions
+        run: python3 tests/lock-permissions-regression.py
+      - name: Verify the historical counterexamples
+        run: |
+          mkdir "$RUNNER_TEMP/lock-baseline"
+          git archive v12.10.27 | tar -x -C "$RUNNER_TEMP/lock-baseline"
+          U5_LOCK_SOURCE_ROOT="$RUNNER_TEMP/lock-baseline" U5_LOCK_EXPECT_FAILURES=rename-storage,rename-gate,provision,index-named,index-full python3 tests/lock-permissions-regression.py
