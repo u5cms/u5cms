@@ -323,24 +323,7 @@ function u5RenameStorageValidateRow($table,$before,$after,$columns) {
 
 function u5RenameStorageLock($root,$renameCheckpoint=null,$allowPendingRename=false) {
     if (function_exists('u5CodeMigrationLock')) return u5CodeMigrationLock($root,$renameCheckpoint,$allowPendingRename);
-    static $held=array();
-    $key=realpath($root) ?: $root;
-    if (isset($held[$key])) $held[$key]['depth']++;
-    else {
-        $handle=@fopen($root.'/fileversions/codeassets-12.11.0.lock.php','c+');
-        if (!$handle) throw new RuntimeException('Cannot open the code asset update lock.');
-        if (!flock($handle,LOCK_EX|LOCK_NB)) {
-            fclose($handle);
-            throw new U5ResourceBusyException('Another code asset update is already running. Retry the backend when it has finished.');
-        }
-        if (fstat($handle)['size']===0) fwrite($handle,"<?php exit; ?>\n");
-        $held[$key]=array('handle'=>$handle,'depth'=>1);
-    }
-    return function() use(&$held,$key) {
-        if (!isset($held[$key])) return;
-        $held[$key]['depth']--;
-        if ($held[$key]['depth']===0) { flock($held[$key]['handle'],LOCK_UN);fclose($held[$key]['handle']);unset($held[$key]); }
-    };
+    return u5ResourceCodeAssetLock($root);
 }
 
 function u5RenameTemplateName($root=null) {
