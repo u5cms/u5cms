@@ -24,9 +24,14 @@ function u5IndexMutationLock($root) {
 }
 
 function u5IndexNamedLock($root) {
-    $lock=fopen($root.'/fileversions/indexerrunning.txt','c+');
-    if (!$lock) throw new RuntimeException('Cannot open the index lock.');
-    if (!flock($lock,LOCK_EX|LOCK_NB)) { fclose($lock); return null; }
+    require_once __DIR__.'/resource-activity.inc.php';
+    $lock=u5ResourceOpenLock($root.'/fileversions/indexerrunning.txt');
+    if (!$lock) throw new RuntimeException('Cannot open fileversions/indexerrunning.txt for a named index update.');
+    if (!flock($lock,LOCK_EX|LOCK_NB,$wouldBlock)) {
+        fclose($lock);
+        if ($wouldBlock) return null;
+        throw new RuntimeException('Cannot lock fileversions/indexerrunning.txt. Check filesystem locking support and PHP access.');
+    }
     // Kernel ownership, not a file age, controls exclusion. Do not replace the
     // lock file or change the full runner's durable progress/watermark.
     $release=function() use(&$lock) {
