@@ -36,18 +36,63 @@ async function exerciseHandbook({reader, open, origin}) {
             await picture(editor, '06-four-evaluation-records', {selector: 'body', height: 470});
         }
 
-        await editor.goto(origin + '/chart.php?n=workshopevaluation&s=1&f=');
-        await editor.getByRole('heading', {name: /Workshop evaluation.*n=4/}).waitFor();
-        const usefulness = editor.frameLocator('iframe[id^="chrtIfr"]').nth(0);
-        for (const label of ['Strongly disagree', 'Neither agree nor disagree', 'Strongly agree', 'I do not know']) {
-            const cell = usefulness.getByRole('cell', {name: label, exact: true});
-            await cell.waitFor();
-            assert.match(await cell.locator('..').innerText(), /1\s*\(25%\)/);
+        const chartEvents = [];
+        const chartRequest = request => {
+            const url = new URL(request.url());
+            if (!['/chart2.php', '/mean.php'].includes(url.pathname)) return null;
+            return {path: url.pathname, frame: request.frame().name(),
+                    series: (url.searchParams.get('m') || '').slice(0,90)};
+        };
+        editor.on('request', request => {
+            const event = chartRequest(request);
+            if (event) chartEvents.push({...event, kind: 'request'});
+        });
+        editor.on('response', response => {
+            const event = chartRequest(response.request());
+            if (event) chartEvents.push({...event, kind: 'response', status: response.status()});
+        });
+        editor.on('requestfailed', request => {
+            const event = chartRequest(request);
+            if (event) chartEvents.push({...event, kind: 'failure', reason: request.failure()?.errorText});
+        });
+        editor.on('pageerror', error => chartEvents.push({kind: 'script', message: error.message}));
+        let failedVisits = 0;
+        for (let visit = 1; visit <= 16; visit++) {
+            chartEvents.length = 0;
+            try {
+                await editor.goto(origin + '/chart.php?n=workshopevaluation&s=1&f=');
+                await editor.getByRole('heading', {name: /Workshop evaluation.*n=4/}).waitFor();
+                const usefulness = editor.frameLocator('iframe[id^="chrtIfr"]').first();
+                for (const label of ['Strongly disagree', 'Neither agree nor disagree', 'Strongly agree', 'I do not know']) {
+                    const cell = usefulness.getByRole('cell', {name: label, exact: true});
+                    await cell.waitFor();
+                    assert.match(await cell.locator('..').innerText(), /1\s*\(25%\)/);
+                }
+                const summary = usefulness.frameLocator('iframe[name="imean"]').getByRole('table');
+                await summary.waitFor();
+                assert.deepEqual(await summary.locator('b').allTextContents(), ['3', '3.00', '2.00', '3.00']);
+            } catch (error) {
+                failedVisits++;
+                const frames = [];
+                for (const frame of editor.frames()) {
+                    if (frame.name() !== 'imean' && !frame.name().startsWith('chrtIfr')) continue;
+                    try {
+                        frames.push({name: frame.name(), parent: frame.parentFrame()?.name(),
+                            url: frame.url().replace(origin, ''), detail: await frame.evaluate(() => ({
+                                tables: document.querySelectorAll('table').length,
+                                body: (document.body?.innerText || '').slice(0,100),
+                                series: String(window.mcalc || '').slice(0,90),
+                                state: document.readyState,
+                            }))});
+                    } catch (e) { frames.push({name: frame.name(), reason: e.message}); }
+                }
+                console.log('CHART VISIT FAILURE', JSON.stringify({visit, frames, events: chartEvents,
+                    reason: error.message.split('\n')[0]}));
+                if (failedVisits >= 2) throw error;
+            }
         }
-        const summary = usefulness.frameLocator('iframe[name="imean"]').getByRole('table');
-        await summary.waitFor();
-        const summaryValues = await summary.locator('b').allTextContents();
-        assert.deepEqual(summaryValues, ['3', '3.00', '2.00', '3.00']);
+        console.log('CHART VISITS', JSON.stringify({visits: 16, failed: failedVisits}));
+        if (failedVisits) throw new Error('An actual statistics visit failed; see the browser trace above.');
         const categories = editor.frameLocator('iframe[id^="chrtIfr"]').nth(1);
         for (const label of ['Morning', 'Afternoon']) {
             const cell = categories.getByRole('cell', {name: label, exact: true});
