@@ -12,16 +12,16 @@ require_once('t2.php');
 require_once('resource-rename.inc.php');
 require_once('resourceupdate.inc.php');
 $old=$u5RawRenameOld;$new=$u5RawRenameNew;$updateLinks=($_POST['ulinks'] ?? '')==='yes';
+$pending=u5RenameBase(dirname(__DIR__),$old,$new).'.pending.php';
+$codeCheckpoint=dirname(__DIR__).'/fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php';
 $u5RenameError=null;$u5RenamePlan=null;
 try {
     u5RenameName($old,true);
     if (!is_string($new) || strlen($new)<4 || $old===$new) throw new RuntimeException('Choose a different valid resource name.');
     $source=u5CodeMigrationRows('SELECT typ,deleted FROM resources WHERE BINARY name='.u5CodeMigrationValue($old).' AND deleted!=1 LIMIT 1');
-    $pending=u5RenameBase(dirname(__DIR__),$old,$new).'.pending.php';
     if (!$source && is_file($pending)) {
         $saved=u5CodeMigrationReadGuarded($pending);$source=array(array('typ'=>$saved['typ'],'deleted'=>$saved['deleted']));
     }
-    $codeCheckpoint='../fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php';
     $codePending=is_file($codeCheckpoint);
     if (!$source && $codePending) {
         $saved=u5CodeMigrationReadJournal($codeCheckpoint);
@@ -51,8 +51,12 @@ try {
 <?php if ($u5RenameError) { ?>
 <h1>Rename <?php echo htmlXspecialchars($old).' to '.htmlXspecialchars($new); ?> has not completed</h1>
 <p><?php echo htmlXspecialchars($u5RenameError->getMessage()); ?></p>
-<p>If a checkpoint exists, retry this same operation to resume it. Completed steps are recognised. A concurrent edit is never silently overwritten. An interrupted operation does not block ordinary saves.</p>
+<?php if (is_file($pending) || is_file($codeCheckpoint)) { ?>
+<p>A recovery plan is saved for this rename. Retry here to resume it after resolving the reported error.</p>
 <p><a href="renaming.php" target="_blank" rel="noopener">Show active Rename and recovery plans</a></p>
+<?php } else { ?>
+<p>No recovery plan is recorded for this rename. You can retry this request here after resolving the reported error.</p>
+<?php } ?>
 <form method="post" action="rename2.php?name=<?php echo rawurlencode($old); ?>">
 <input type="hidden" name="name" value="<?php echo htmlXspecialchars($new); ?>" />
 <input type="hidden" name="ulinks" value="<?php echo $updateLinks ? 'yes' : 'no'; ?>" />
