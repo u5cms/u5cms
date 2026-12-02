@@ -1,5 +1,6 @@
 name: Abschlussprüfung Public Files 12.10.31
 on:
+  workflow_dispatch:
   push:
     branches: ['audit/public-files-12.10.31-release-checks']
 permissions:
