@@ -86,10 +86,7 @@ try:
         check(status==403,'missing CSRF denied '+mode);check(support('snapshot',mode)==before,'CSRF preserves all rows')
         status,_=request(admin,'/u5admin/rename3.php?name='+old+'&newname='+new+'&ulinks=yes')
         check(status==410,'history-only endpoint retired');check(support('snapshot',mode)==before,'retired endpoint preserves all rows')
-        if mode=='basic':
-            status,body=rename_with_installed_locks(admin,old,new,csrf,before)
-        else:
-            status,body=request(admin,'/u5admin/rename2.php?name='+old,{'name':new,'ulinks':'yes','u5scrtytknfrfrms':csrf})
+        status,body=rename_with_installed_locks(admin,old,new,csrf,before)
         check(status==200 and 'Renamed '+old+' to '+new in body,'actual rename succeeds '+mode)
         state=support('snapshot',mode);row=next(x for x in state['resources'] if x['name']==new)
         check(row['operator']=='R original','one revision marker')

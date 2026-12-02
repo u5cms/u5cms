@@ -4,6 +4,6 @@ Rename now opens existing read-only mutex files on filesystems that support excl
 
 The result window shows whether this operation has a saved plan. A damaged checkpoint has its own diagnostic in the recovery overview. Other valid plans remain available. Each nested lock owner can release its handle once.
 
-Named search updates and media access provisioning can also use an existing read-only mutex. Full indexing still opens its run marker for writing because it records progress for older installations. An unsupported locking operation is reported separately from a competing process.
+Named search updates, full indexing and media access provisioning can also use an existing read-only mutex. Full indexing keeps its durable checkpoint and successful watermark in their separate files; updating the legacy hint inside the mutex is optional. An unsupported locking operation is reported separately from a competing process.
 
-The regression cases cover the backend Rename form, the original and renamed database rows, a competing holder, existing read-only mutexes and a failure before the first checkpoint. See [Rename and recovery](rename.md).
+The regression cases cover the backend Rename form, the original and renamed database rows, a competing holder, existing read-only mutexes and a failure before the first checkpoint. Native tests run PHP without root privileges, preserve mutex inodes, bytes and permissions, verify exclusion between processes, kill a lock owner and complete full indexing. The same tests identify the five affected entry points on the previous release. See [Rename and recovery](rename.md).
