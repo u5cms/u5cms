@@ -60,12 +60,9 @@ function u5PublishNamedFile($root, $upload, $name, $expected) {
     if (is_link($dir) || (!is_dir($dir) && !@mkdir($dir, 0777) && !is_dir($dir))) {
         throw new RuntimeException('Cannot open the public upload folder r/F/.');
     }
-    $lockPath = $root.'/fileversions/keep-filename.lock';
-    $lock = @fopen($lockPath, 'c+') ?: @fopen($lockPath, 'rb');
-    if (!$lock) throw new RuntimeException('Cannot open the public upload lock.');
+    $lock = u5PublicFileLock($root);
     $stage = null;
     try {
-        if (!flock($lock, LOCK_EX)) throw new RuntimeException('Cannot lock the public upload folder.');
         u5PublicDownloadRules($dir);
         $target = $dir.'/'.$name;
         $revision = u5PublicFileRevision($target);
@@ -84,6 +81,41 @@ function u5PublishNamedFile($root, $upload, $name, $expected) {
         $stage = null;
     } finally {
         if ($stage && is_file($stage)) @unlink($stage);
+        fclose($lock);
+    }
+}
+
+function u5PublicFileLock($root) {
+    $lockPath = $root.'/fileversions/keep-filename.lock';
+    $lock = @fopen($lockPath, 'c+') ?: @fopen($lockPath, 'rb');
+    if (!$lock) throw new RuntimeException('Cannot open the public upload lock.');
+    if (!flock($lock, LOCK_EX)) {
+        fclose($lock);
+        throw new RuntimeException('Cannot lock the public upload folder.');
+    }
+    return $lock;
+}
+
+// Existing files may predate the current upload extension policy.
+function u5ExistingPublicFile($root, $entry) {
+    if (!is_string($entry) || $entry === '' || $entry[0] === '.' || !preg_match('//u', $entry)
+        || strpbrk($entry, "/\\\0") !== false || is_link($root.'/r/F')) {
+        throw new RuntimeException('File not found.');
+    }
+    $path = $root.'/r/F/'.$entry;
+    if (u5PublicFileRevision($path) === '') throw new RuntimeException('File not found.');
+    return $path;
+}
+
+function u5DeletePublicFile($root, $entry, $revision) {
+    $lock = u5PublicFileLock($root);
+    try {
+        $path = u5ExistingPublicFile($root, $entry);
+        if ($revision !== u5PublicFileRevision($path)) {
+            throw new RuntimeException('The file has changed. Review it before deleting it.');
+        }
+        if (!unlink($path)) throw new RuntimeException('The file could not be deleted.');
+    } finally {
         fclose($lock);
     }
 }
