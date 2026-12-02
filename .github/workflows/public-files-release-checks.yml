@@ -1,0 +1,510 @@
+name: Abschlussprüfung Public Files 12.10.31
+on:
+  push:
+    branches: ['audit/public-files-12.10.31-release-checks']
+permissions:
+  contents: read
+jobs:
+  stable-acceptance:
+    name: main / acceptance / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5CMS_RENAME_AUDIT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: b7d7199a1beb0c705209ef3849f37eed05602484
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: PHP, search, ownership, Rename and mail contracts
+        run: |
+          set -e
+          for test in background-work-regression indexer-batch-regression index-update-notice search-unicode-decoder-regression search-legacy-memory-regression search-legacy-html-regression search-legacy-database-regression onlymine-domain rename-regression international-email login-host-regression trusted-device-regression trusted-device-database-regression trusted-device-rollout-regression; do
+            php "tests/$test.php"
+          done
+          php tests/search-legacy-database-regression.php u5sys._searchsi.php
+          php tests/keep-filename.php
+          php tests/metadata-language-links-regression.php
+          php tests/documentation-ownership.php
+          node tests/background-runner-regression.cjs
+          python3 tests/indexer-crash-regression.py
+          python3 tests/indexer-database-lock-regression.py
+          python3 tests/indexer-http-regression.py
+          python3 tests/provision-regression.py
+          python3 tests/provision-http.py
+          python3 tests/index-save-regression.py
+          python3 tests/resource-activity-regression.py
+          python3 tests/rename-packet-regression.py
+          python3 tests/backup-write-regression.py
+          python3 tests/backup-restore-default-regression.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 python3 tests/audit-save-during-index.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 U5_AUDIT_INDEX_HOOK='$row_ii = mysql_fetch_assoc($u5Result);' python3 tests/audit-save-during-index.py
+          U5_FORM_FEEDBACK_DIR="$RUNNER_TEMP/form-feedback" python3 tests/form-evidence-regression.py
+          python3 tests/form-version-http-regression.py
+          python3 tests/formdata-admin-policy-regression.py
+          python3 tests/runonce-update-regression.py
+          python3 tests/formdata-csv-regression.py
+          python3 tests/formdata-list-memory-regression.py
+          php tests/formdata-write-lock-regression.php
+          python3 tests/mail-queue-concurrency-regression.py
+          python3 tests/mail-failure-regression.py
+          python3 tests/international-email-smtp.py
+          python3 tests/international-email-native.py
+          mkdir "$RUNNER_TEMP/u5-baseline"
+          git archive v12.9.5 | tar -x -C "$RUNNER_TEMP/u5-baseline"
+          python3 tests/international-email-parity.py "$RUNNER_TEMP/u5-baseline"
+          U5CMS_RENAME_HTTP_ONLY=1 python3 tests/rename-web-regression.py
+      - name: Install the isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          # Ubuntu 24.04 runners already supply the browser OS libraries.
+          # Install the pinned browsers for the login and backend checks.
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Browser login, backend and recovery
+        run: |
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b7d7199a1beb0c705209ef3849f37eed05602484" python3 tests/prefill-readiness.py
+          U5_PREFILL_TEMPLATE_NO_HEAD_CLOSE=1 U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b7d7199a1beb0c705209ef3849f37eed05602484" python3 tests/prefill-readiness.py
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b7d7199a1beb0c705209ef3849f37eed05602484" python3 tests/mf-prefill-readiness.py
+          U5_EXPECT_PRESERVED=1 U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b7d7199a1beb0c705209ef3849f37eed05602484" python3 tests/caption-preserve.py
+          PHP_CLI_SERVER_WORKERS=4 python3 tests/documentation-walkthrough.py
+          PHP_CLI_SERVER_WORKERS=4 U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
+          node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
+          node tests/background-browser.cjs
+          python3 tests/rename-web-regression.py
+
+
+  v13-acceptance:
+    name: V13-more-Img-Formats / acceptance / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5CMS_RENAME_AUDIT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: b76dd71f75a769b9ed6ea2c04adc8cd8e79bd213
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: PHP, search, ownership, Rename and mail contracts
+        run: |
+          set -e
+          for test in background-work-regression indexer-batch-regression index-update-notice search-unicode-decoder-regression search-legacy-memory-regression search-legacy-html-regression search-legacy-database-regression onlymine-domain rename-regression international-email login-host-regression trusted-device-regression trusted-device-database-regression trusted-device-rollout-regression; do
+            php "tests/$test.php"
+          done
+          php tests/search-legacy-database-regression.php u5sys._searchsi.php
+          php tests/keep-filename.php
+          php tests/metadata-language-links-regression.php
+          php tests/documentation-ownership.php
+          node tests/background-runner-regression.cjs
+          python3 tests/indexer-crash-regression.py
+          python3 tests/indexer-database-lock-regression.py
+          python3 tests/indexer-http-regression.py
+          python3 tests/provision-regression.py
+          python3 tests/provision-http.py
+          python3 tests/index-save-regression.py
+          python3 tests/resource-activity-regression.py
+          python3 tests/rename-packet-regression.py
+          python3 tests/backup-write-regression.py
+          python3 tests/backup-restore-default-regression.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 python3 tests/audit-save-during-index.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 U5_AUDIT_INDEX_HOOK='$row_ii = mysql_fetch_assoc($u5Result);' python3 tests/audit-save-during-index.py
+          U5_FORM_FEEDBACK_DIR="$RUNNER_TEMP/form-feedback" python3 tests/form-evidence-regression.py
+          python3 tests/form-version-http-regression.py
+          python3 tests/runonce-update-regression.py
+          python3 tests/formdata-csv-regression.py
+          python3 tests/formdata-list-memory-regression.py
+          python3 tests/mail-queue-concurrency-regression.py
+          python3 tests/mail-failure-regression.py
+          python3 tests/international-email-smtp.py
+          python3 tests/international-email-native.py
+          mkdir "$RUNNER_TEMP/u5-baseline"
+          git archive v12.9.5 | tar -x -C "$RUNNER_TEMP/u5-baseline"
+          python3 tests/international-email-parity.py "$RUNNER_TEMP/u5-baseline"
+          U5CMS_RENAME_HTTP_ONLY=1 python3 tests/rename-web-regression.py
+      - name: Install the isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          # Ubuntu 24.04 runners already supply the browser OS libraries.
+          # Install the pinned browsers for the login and backend checks.
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Browser login, backend and recovery
+        run: |
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b76dd71f75a769b9ed6ea2c04adc8cd8e79bd213" python3 tests/prefill-readiness.py
+          U5_PREFILL_TEMPLATE_NO_HEAD_CLOSE=1 U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b76dd71f75a769b9ed6ea2c04adc8cd8e79bd213" python3 tests/prefill-readiness.py
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="b76dd71f75a769b9ed6ea2c04adc8cd8e79bd213" python3 tests/mf-prefill-readiness.py
+          PHP_CLI_SERVER_WORKERS=4 python3 tests/documentation-walkthrough.py
+          PHP_CLI_SERVER_WORKERS=4 U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
+          node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
+          node tests/background-browser.cjs
+          python3 tests/rename-web-regression.py
+
+  v13-regression:
+    name: V13-more-Img-Formats / regression / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: b76dd71f75a769b9ed6ea2c04adc8cd8e79bd213
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, exif
+          coverage: none
+          tools: composer:v2
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable=0, opcache.enable_cli=0
+      - name: Install isolated test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/u5-python"
+          "$RUNNER_TEMP/u5-python/bin/pip" install -r tests/ci-requirements.txt
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          # Ubuntu 24.04 runners already supply the browser OS libraries.
+          # Install the pinned browser; avoid redundant apt mirror downloads.
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium
+          echo "$RUNNER_TEMP/u5-python/bin" >> "$GITHUB_PATH"
+          echo "NODE_PATH=$RUNNER_TEMP/u5-browser/node_modules" >> "$GITHUB_ENV"
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+          echo "COMPOSER_CACHE_DIR=$RUNNER_TEMP/u5-composer-cache" >> "$GITHUB_ENV"
+      - name: Configure the disposable database for the large-row restore fixture
+        run: |
+          php -r '$db=new mysqli("127.0.0.1",getenv("U5CMS_TEST_USER"),getenv("U5CMS_TEST_PASSWORD"),null,(int)getenv("U5CMS_TEST_PORT")); $db->query("SET GLOBAL max_allowed_packet=134217728"); if ((int)$db->query("SELECT @@GLOBAL.max_allowed_packet")->fetch_row()[0]<134217728) throw new RuntimeException("The 24 MiB restore fixture requires max_allowed_packet=128M.");'
+      - name: Fetch locked upstream sources for the patch oracle
+        if: hashFiles('patches/php9-return-types.json') != ''
+        run: |
+          mkdir "$RUNNER_TEMP/u5-upstream"
+          cp composer.json composer.lock "$RUNNER_TEMP/u5-upstream/"
+          composer install --working-dir="$RUNNER_TEMP/u5-upstream" --no-scripts --ignore-platform-req=php --no-interaction --prefer-dist --no-progress
+      - name: Configuration, conference and original-reference contracts
+        id: contracts
+        run: python3 tests/run-regressions.py --group contracts
+      - name: Inherited indexing behaviour
+        run: |
+          python3 tests/indexer-crash-regression.py
+          python3 tests/indexer-http-regression.py
+      - name: Declared feature, browser and recovery regressions
+        if: ${{ !cancelled() && (steps.contracts.outcome == 'success' || steps.contracts.outcome == 'failure') }}
+        run: python3 tests/run-regressions.py --group features
+
+  v16-acceptance:
+    name: V16-Default-Design / acceptance / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5CMS_RENAME_AUDIT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 114a3e2ce1f2735f30a635d88a4b83e66eda80d2
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: PHP, search, ownership, Rename and mail contracts
+        run: |
+          set -e
+          for test in background-work-regression indexer-batch-regression index-update-notice search-legacy-memory-regression search-core-regression search-service-regression search-suggestions-regression search-index-regression onlymine-domain rename-regression international-email login-host-regression trusted-device-regression trusted-device-database-regression trusted-device-rollout-regression; do
+            php "tests/$test.php"
+          done
+          php tests/keep-filename.php
+          php tests/metadata-language-links-regression.php
+          php tests/documentation-ownership.php
+          node tests/background-runner-regression.cjs
+          python3 tests/indexer-crash-regression.py
+          python3 tests/indexer-database-lock-regression.py
+          python3 tests/indexer-http-regression.py
+          python3 tests/provision-regression.py
+          python3 tests/provision-http.py
+          python3 tests/index-save-regression.py
+          python3 tests/resource-activity-regression.py
+          python3 tests/rename-packet-regression.py
+          python3 tests/backup-write-regression.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 python3 tests/audit-save-during-index.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 U5_AUDIT_INDEX_HOOK='$row_ii = mysql_fetch_assoc($u5Result);' python3 tests/audit-save-during-index.py
+          U5_FORM_FEEDBACK_DIR="$RUNNER_TEMP/form-feedback" python3 tests/form-evidence-regression.py
+          python3 tests/form-version-http-regression.py
+          python3 tests/runonce-update-regression.py
+          python3 tests/formdata-csv-regression.py
+          python3 tests/formdata-list-memory-regression.py
+          python3 tests/mail-queue-concurrency-regression.py
+          python3 tests/mail-failure-regression.py
+          python3 tests/international-email-smtp.py
+          python3 tests/international-email-native.py
+          mkdir "$RUNNER_TEMP/u5-baseline"
+          git archive v12.9.5 | tar -x -C "$RUNNER_TEMP/u5-baseline"
+          python3 tests/international-email-parity.py "$RUNNER_TEMP/u5-baseline"
+          U5CMS_RENAME_HTTP_ONLY=1 python3 tests/rename-web-regression.py
+      - name: Install the isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          # Ubuntu 24.04 runners already supply the browser OS libraries.
+          # Install the pinned browsers for the login and backend checks.
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Browser login, backend and recovery
+        run: |
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="114a3e2ce1f2735f30a635d88a4b83e66eda80d2" python3 tests/prefill-readiness.py
+          U5_PREFILL_TEMPLATE_NO_HEAD_CLOSE=1 U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="114a3e2ce1f2735f30a635d88a4b83e66eda80d2" python3 tests/prefill-readiness.py
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="114a3e2ce1f2735f30a635d88a4b83e66eda80d2" python3 tests/mf-prefill-readiness.py
+          PHP_CLI_SERVER_WORKERS=4 python3 tests/documentation-walkthrough.py
+          PHP_CLI_SERVER_WORKERS=4 U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
+          node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
+          node tests/background-browser.cjs
+          python3 tests/rename-web-regression.py
+
+  v17-acceptance:
+    name: V17-New-Responsive-Layouts / acceptance / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_DB: test
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+      U5CMS_RENAME_AUDIT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 87a2a724b43cda0ccc611a312153803f65cbe03f
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, dom
+          coverage: none
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable_cli=0
+      - name: PHP, search, ownership, Rename and mail contracts
+        run: |
+          set -e
+          for test in background-work-regression indexer-batch-regression index-update-notice search-legacy-memory-regression search-core-regression search-service-regression search-suggestions-regression search-index-regression onlymine-domain rename-regression international-email login-host-regression trusted-device-regression trusted-device-database-regression trusted-device-rollout-regression; do
+            php "tests/$test.php"
+          done
+          php tests/keep-filename.php
+          php tests/metadata-language-links-regression.php
+          php tests/documentation-ownership.php
+          node tests/background-runner-regression.cjs
+          python3 tests/indexer-crash-regression.py
+          python3 tests/indexer-database-lock-regression.py
+          python3 tests/indexer-http-regression.py
+          python3 tests/provision-regression.py
+          python3 tests/provision-http.py
+          python3 tests/index-save-regression.py
+          python3 tests/resource-activity-regression.py
+          python3 tests/rename-packet-regression.py
+          python3 tests/backup-write-regression.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 python3 tests/audit-save-during-index.py
+          U5CMS_INDEX_SOURCE_ROOT="$PWD" U5_AUDIT_EXPECT_HTTP=200 U5_AUDIT_INDEX_HOOK='$row_ii = mysql_fetch_assoc($u5Result);' python3 tests/audit-save-during-index.py
+          U5_FORM_FEEDBACK_DIR="$RUNNER_TEMP/form-feedback" python3 tests/form-evidence-regression.py
+          python3 tests/form-version-http-regression.py
+          python3 tests/runonce-update-regression.py
+          python3 tests/formdata-csv-regression.py
+          python3 tests/formdata-list-memory-regression.py
+          python3 tests/mail-queue-concurrency-regression.py
+          python3 tests/mail-failure-regression.py
+          python3 tests/international-email-smtp.py
+          python3 tests/international-email-native.py
+          mkdir "$RUNNER_TEMP/u5-baseline"
+          git archive v12.9.5 | tar -x -C "$RUNNER_TEMP/u5-baseline"
+          python3 tests/international-email-parity.py "$RUNNER_TEMP/u5-baseline"
+          U5CMS_RENAME_HTTP_ONLY=1 python3 tests/rename-web-regression.py
+      - name: Install the isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          # Ubuntu 24.04 runners already supply the browser OS libraries.
+          # Install the pinned browsers for the login and backend checks.
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium firefox
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Browser login, backend and recovery
+        run: |
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="87a2a724b43cda0ccc611a312153803f65cbe03f" python3 tests/prefill-readiness.py
+          U5_PREFILL_TEMPLATE_NO_HEAD_CLOSE=1 U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="87a2a724b43cda0ccc611a312153803f65cbe03f" python3 tests/prefill-readiness.py
+          U5_AUDIT_APPLICATION="$PWD" U5_AUDIT_REVISION="87a2a724b43cda0ccc611a312153803f65cbe03f" python3 tests/mf-prefill-readiness.py
+          PHP_CLI_SERVER_WORKERS=4 python3 tests/documentation-walkthrough.py
+          PHP_CLI_SERVER_WORKERS=4 U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
+          node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
+          node tests/background-browser.cjs
+          python3 tests/rename-web-regression.py
+
+  v17-regression:
+    name: V17-New-Responsive-Layouts / regression / PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    services:
+      database:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      U5CMS_TEST_PORT: '3306'
+      U5CMS_TEST_USER: root
+      U5CMS_TEST_PASSWORD: ''
+      U5_TEST_PHP: php
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 87a2a724b43cda0ccc611a312153803f65cbe03f
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@fcafdd6392932010c2bd5094439b8e33be2a8a09 # 2.37.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, intl, iconv, ctype, curl, gd, zip, fileinfo, exif
+          coverage: none
+          tools: composer:v2
+          ini-values: memory_limit=512M, date.timezone=Europe/Zurich, sendmail_path=/bin/false, opcache.enable=0, opcache.enable_cli=0
+      - name: Install isolated test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/u5-python"
+          "$RUNNER_TEMP/u5-python/bin/pip" install -r tests/ci-requirements.txt
+          npm install --prefix "$RUNNER_TEMP/u5-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          # Ubuntu 24.04 runners already supply the browser OS libraries.
+          # Install the pinned browser; avoid redundant apt mirror downloads.
+          node "$RUNNER_TEMP/u5-browser/node_modules/playwright/cli.js" install chromium
+          echo "$RUNNER_TEMP/u5-python/bin" >> "$GITHUB_PATH"
+          echo "NODE_PATH=$RUNNER_TEMP/u5-browser/node_modules" >> "$GITHUB_ENV"
+          echo "U5_TEST_PLAYWRIGHT=$RUNNER_TEMP/u5-browser/node_modules/playwright" >> "$GITHUB_ENV"
+          echo "COMPOSER_CACHE_DIR=$RUNNER_TEMP/u5-composer-cache" >> "$GITHUB_ENV"
+      - name: Configure the disposable database for the large-row restore fixture
+        run: |
+          php -r '$db=new mysqli("127.0.0.1",getenv("U5CMS_TEST_USER"),getenv("U5CMS_TEST_PASSWORD"),null,(int)getenv("U5CMS_TEST_PORT")); $db->query("SET GLOBAL max_allowed_packet=134217728"); if ((int)$db->query("SELECT @@GLOBAL.max_allowed_packet")->fetch_row()[0]<134217728) throw new RuntimeException("The 24 MiB restore fixture requires max_allowed_packet=128M.");'
+      - name: Fetch locked upstream sources for the patch oracle
+        if: hashFiles('patches/php9-return-types.json') != ''
+        run: |
+          mkdir "$RUNNER_TEMP/u5-upstream"
+          cp composer.json composer.lock "$RUNNER_TEMP/u5-upstream/"
+          composer install --working-dir="$RUNNER_TEMP/u5-upstream" --no-scripts --ignore-platform-req=php --no-interaction --prefer-dist --no-progress
+      - name: Configuration, conference and original-reference contracts
+        id: contracts
+        run: python3 tests/run-regressions.py --group contracts
+      - name: Inherited indexing behaviour
+        run: |
+          python3 tests/indexer-crash-regression.py
+          python3 tests/indexer-http-regression.py
+      - name: Declared feature, browser and recovery regressions
+        if: ${{ !cancelled() && (steps.contracts.outcome == 'success' || steps.contracts.outcome == 'failure') }}
+        run: python3 tests/run-regressions.py --group features
