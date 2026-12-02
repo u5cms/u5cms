@@ -1,0 +1,28 @@
+name: Build verified u5CMS 12.10.28 distribution
+on:
+  push:
+    branches: ['release/package-12.10.28-64c4fed8']
+    paths: ['.github/scripts/package-yuba-12.10.28.py', '.github/workflows/package-yuba-12.10.28.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  distribution:
+    if: github.repository == 'u5cms/u5cms' && github.ref == 'refs/heads/release/package-12.10.28-64c4fed8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release tree and build the distribution ZIP
+        run: python3 .github/scripts/package-yuba-12.10.28.py "$RUNNER_TEMP/u5CMS_12.10.28_yuba.zip"
+      - name: Retain the verified package for publication
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: u5CMS_12.10.28_yuba
+          path: ${{ runner.temp }}/u5CMS_12.10.28_yuba.zip
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
