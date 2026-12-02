@@ -25,4 +25,23 @@ foreach (array(
     }
     throw new RuntimeException('Invalid name accepted.');
 }
-echo "Named document filename checks passed.\n";
+$root = sys_get_temp_dir().'/u5-public-files-'.bin2hex(random_bytes(8));
+mkdir($root.'/r/F', 0777, true);
+try {
+    file_put_contents($root.'/r/F/File 10.pdf', 'ten');
+    file_put_contents($root.'/r/F/File 2.pdf', 'two');
+    file_put_contents($root.'/r/F/.htaccess', 'internal');
+    mkdir($root.'/r/F/subdirectory');
+    symlink($root.'/r/F/File 2.pdf', $root.'/r/F/link.pdf');
+    $files = u5PublicFiles($root);
+    if (array_keys($files) !== array('File 2.pdf', 'File 10.pdf') || $files['File 2.pdf']['size'] !== 3
+        || $files['File 2.pdf']['modified'] !== filemtime($root.'/r/F/File 2.pdf')
+        || $files['File 2.pdf']['revision'] === '') throw new RuntimeException('Public file inventory is incomplete or includes internal entries.');
+    if (u5PublicFiles($root.'/missing') !== array()) throw new RuntimeException('Missing folder must have an empty inventory.');
+} finally {
+    unlink($root.'/r/F/link.pdf');
+    rmdir($root.'/r/F/subdirectory');
+    foreach (array('File 2.pdf', 'File 10.pdf', '.htaccess') as $file) unlink($root.'/r/F/'.$file);
+    rmdir($root.'/r/F'); rmdir($root.'/r'); rmdir($root);
+}
+echo "Named filename and public file inventory checks passed.\n";

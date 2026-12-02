@@ -1,4 +1,4 @@
-# u5CMS 12.10.29
+# u5CMS 12.10.30
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.30 moves the public file manager to S (Special funcs), directly below form data. [Release notes and instructions](docs/release-12.10.30.md).
 
 Version 12.10.29 adds public named downloads to D objects. [Release notes and instructions](docs/release-12.10.29.md).
 
