@@ -64,7 +64,15 @@ with tempfile.TemporaryDirectory(prefix='u5-index-http-') as temp:
         body = get('/indexer.php?u5indexauto=1')
         assert not state.exists() and b'u5indexcontinue' not in body
         completed = marker.read_text()
-        get('/indexer.php?n=start')
+        running = site/'fileversions/indexerrunning.txt'
+        mode = running.stat().st_mode & 0o7777
+        inode = running.stat().st_ino
+        running.chmod(0o444)
+        try:
+            assert get('/indexer.php?n=start', quiet=True)['state'] == 'done'
+            assert running.stat().st_ino == inode and running.read_text().strip() == '0'
+        finally:
+            running.chmod(mode)
         assert not state.exists() and marker.read_text() == completed
         assert (site/'fileversions/indexerrunning.txt').read_text().strip() == '0'
         marker.write_text('100')
