@@ -278,6 +278,7 @@ final class U5IndexSlice {
     const REST_SECONDS = 10;
     const EDIT_CHECK_SECONDS = 900;
     private $lock;
+    private $writableMarker = false;
     private $directory;
     private $state;
     private $deadline;
@@ -286,12 +287,14 @@ final class U5IndexSlice {
 
     public function __construct($directory, $continuation, $automatic, $formatPending) {
         $this->directory = $directory;
-        $this->lock = fopen($directory.'/indexerrunning.txt', 'c+');
-        if (!$this->lock) throw new RuntimeException('Cannot open the index lock.');
-        if (!flock($this->lock, LOCK_EX | LOCK_NB)) {
-            $this->busy = true;
+        require_once __DIR__.'/resource-activity.inc.php';
+        $this->lock = u5ResourceOpenLock($directory.'/indexerrunning.txt', $this->writableMarker);
+        if (!$this->lock) throw new RuntimeException('Cannot open fileversions/indexerrunning.txt. Check PHP read access and permission to create a missing mutex.');
+        if (!flock($this->lock, LOCK_EX | LOCK_NB, $wouldBlock)) {
             fclose($this->lock);
             $this->lock = null;
+            if (!$wouldBlock) throw new RuntimeException('Cannot lock fileversions/indexerrunning.txt. Check filesystem locking support.');
+            $this->busy = true;
             return;
         }
         register_shutdown_function(array($this, 'release'));
@@ -381,6 +384,9 @@ final class U5IndexSlice {
     }
     private function progressPath() { return $this->directory.'/indexer-progress.php'; }
     private function marker($value) {
+        // Durable progress and successful watermarks have separate files.
+        // Updating this legacy hint is optional for an existing read-only mutex.
+        if (!$this->writableMarker) return;
         if (!rewind($this->lock) || !ftruncate($this->lock, 0)
             || fwrite($this->lock, (string)$value) !== strlen((string)$value) || !fflush($this->lock)) {
             throw new RuntimeException('Cannot update the index activity marker.');

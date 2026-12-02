@@ -20,7 +20,15 @@ with tempfile.TemporaryDirectory(prefix='u5-provision-') as tmp:
             writer.kill()
             writer.wait(timeout=5)
             assert (site/'r/photo/.u5-provision.php').exists()
-            subprocess.run(run+['retry'],check=True)
+            worker_lock=site/'fileversions/.u5-provision/worker.lock'
+            mode=worker_lock.stat().st_mode & 0o7777
+            inode=worker_lock.stat().st_ino
+            worker_lock.chmod(0o444)
+            try:
+                subprocess.run(run+['retry'],check=True)
+                assert worker_lock.stat().st_ino == inode
+            finally:
+                worker_lock.chmod(mode)
             assert not (site/'r/photo/.u5-provision.php').exists()
             assert 'restored:' in (site/'r/photo/.htpasswd').read_text()
             print('Interrupted writer recovered with current resource permissions.')
