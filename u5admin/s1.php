@@ -23,7 +23,7 @@ setcookie('subs', 's1', time() + 3600 * 24 * 365 * 10, '/');
     View form-data as table, charts, CSV to Excel/SPSS etc.
     </p>
 <p>
-    <button onclick="window.open('publicfiles.php','_blank','toolbar=0,location=0,status=1,menubar=0,scrollbars=1,resizable=1,width=800,height=850');">public files</button>
+    <button onclick="parent.open('publicfiles.php','_blank','toolbar=0,location=0,status=1,menubar=0,scrollbars=1,resizable=1,width=800,height=850');">public files</button>
     <br/>
     Upload and manage public files, keeping their filenames.
     </p>
