@@ -59,7 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 u5DeletePublicFile($root, $entry, $_POST['revision'] ?? '');
                 $deleted = $entry;
-                trxlog('delete public file r/F/'.rawurlencode($entry));
             } else {
                 $file = $_FILES['userfile'] ?? array();
                 if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
@@ -69,7 +68,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $expected = isset($_POST['replace']) ? ($_POST['revision'] ?? '') : '';
                 u5PublishNamedFile($root, $file['tmp_name'], $target, $expected);
                 $published = $target;
-                trxlog('publish public file r/F/'.rawurlencode($target));
             }
         } catch (RuntimeException $exception) {
             $error = $exception->getMessage();
@@ -77,6 +75,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $files = u5PublicFiles($root);
+$history = u5PublicFileHistory($files);
+function u5PublicEventLabel($event) {
+    $labels = array('upload' => 'Uploaded', 'replace' => 'Replaced', 'publish' => 'Published');
+    $actor = mb_convert_encoding($event['actor'] ?? '', 'UTF-8', 'Windows-1252');
+    return $labels[$event['action']].' '.gmdate('Y-m-d H:i:s', $event['time']).' UTC'.($actor === '' ? ' (user unknown)' : ' · '.$actor);
+}
 ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Public files – u5CMS</title><?php require 'backendcss.php'; ?>
@@ -93,7 +97,7 @@ input,textarea,dialog{box-sizing:border-box;max-width:100%}
 table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:.42em .3em;border-bottom:1px solid #ccc}
 th{background:#eee}td{vertical-align:middle} td:first-child{width:54%;overflow-wrap:anywhere}
 .meta{display:block;font-size:.8em;margin-top:.1em}
-.actions{gap:.3em .65em}.actions a,.text-button{white-space:nowrap}
+.actions{gap:.15em;align-items:center}.actions a,.actions .text-button{display:inline-flex;min-width:1.65em;min-height:1.65em;align-items:center;justify-content:center;font-size:1.15em;line-height:1;text-decoration:none}.actions a:focus-visible,.actions button:focus-visible{outline:2px solid currentColor}.actions a:hover,.actions button:hover{background:#eee}.actions a,.text-button{white-space:nowrap}
 .text-button{font:inherit;background:none;padding:0;border:0;color:LinkText;text-decoration:underline;cursor:pointer}
 .error{color:#921e12}.success{color:#186423}
 dialog{width:31em;border:1px solid #888;padding:1em;overflow-wrap:anywhere}dialog h2{margin:0 0 .4em}
@@ -124,14 +128,17 @@ dialog menu{display:flex;gap:.7em;padding:0;margin:.8em 0 0}dialog::backdrop{bac
 <?php if ($files) { ?><label>Filter <input id="file-filter" type="search" autocomplete="off"></label><?php } ?></div>
 <?php if ($files) { ?>
 <table id="file-list"><thead><tr><th scope="col">Filename</th><th scope="col">Actions</th></tr></thead><tbody>
-<?php foreach ($files as $entry => $info) { $name = u5FilenameHtml($entry); $encoded = rawurlencode($entry); ?>
+<?php foreach ($files as $entry => $info) { $name = u5FilenameHtml($entry); $encoded = rawurlencode($entry);
+    $record = $history[$entry] ?? array();
+    $current = $record['current'] ?? null; ?>
 <tr data-name="<?=$name?>" data-revision="<?=$info['revision']?>"><td><strong><?=$name?></strong>
-<span class="meta"><?=number_format($info['size'], 0, '.', ',')?> B · <?=gmdate('Y-m-d H:i:s', $info['modified'])?> UTC</span></td>
-<td><div class="actions"><a href="?open=<?=$encoded?>" target="_blank" rel="noopener">Open file</a>
+<span class="meta"><?=number_format($info['size'], 0, '.', ',')?> B · <?php if ($current) { ?><?=u5FilenameHtml(u5PublicEventLabel($current))?><?php } else { ?>Modified <?=gmdate('Y-m-d H:i:s', $info['modified'])?> UTC · uploader unknown<?php } ?></span>
+<?php if ($current && $current['action'] === 'replace') { ?><span class="meta"><?=isset($record['first']) ? u5FilenameHtml(u5PublicEventLabel($record['first'])) : 'Original uploader unknown'?></span><?php } ?></td>
+<td><div class="actions"><a href="?open=<?=$encoded?>" target="_blank" rel="noopener" aria-label="Open file" title="Open file">↗</a>
 <a href="localize.php?publicfile=<?=$encoded?>" data-localize target="_blank" rel="opener" title="localize (where linked in)" aria-label="Localize <?=$name?>">L</a>
-<button type="button" class="text-button" data-links="<?=$name?>">Links</button>
-<a href="<?=u5FilenameHtml($base.$encoded)?>" download>Download</a>
-<button type="button" class="text-button" data-delete>Delete</button></div></td></tr>
+<button type="button" class="text-button" data-links="<?=$name?>" aria-label="Links" title="Copy link or page source">🔗︎</button>
+<a href="<?=u5FilenameHtml($base.$encoded)?>" download aria-label="Download" title="Download">↓</a>
+<button type="button" class="text-button" data-delete aria-label="Delete" title="Delete">×</button></div></td></tr>
 <?php } ?></tbody></table><p id="no-matches" hidden>No matching files.</p>
 <?php } else { ?><p>No public files have been uploaded yet.</p><?php } ?></section>
 <dialog id="links" aria-labelledby="linkheading"><h2 id="linkheading">Public link</h2><strong id="linkname"></strong>
