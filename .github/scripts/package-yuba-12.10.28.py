@@ -2,6 +2,7 @@
 import datetime
 import hashlib
 import io
+import re
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
@@ -54,6 +55,12 @@ def previous_distribution():
                     if hashlib.sha256(body).hexdigest() != expected:
                         raise ValueError('Published install file differs from the verified baseline: ' + name)
                     extras[name] = body
+                readme = archive.read(prefix + 'README.md').splitlines()[0]
+                version = re.fullmatch(rb'# u5CMS ([0-9]+(?:[.][0-9]+)+)', readme)
+                if not version:
+                    raise ValueError('Cannot identify the publicly served distribution version')
+                print('Public distribution at build time:', version.group(1).decode(), len(data),
+                      'bytes, SHA-256', hashlib.sha256(data).hexdigest(), flush=True)
                 return prefix.replace('12.10.27', '12.10.28'), extras
         except (OSError, ValueError, zipfile.BadZipFile) as error:
             print('Distribution source:', type(error).__name__, str(error), flush=True)
