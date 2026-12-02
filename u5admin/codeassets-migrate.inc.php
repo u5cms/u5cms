@@ -849,6 +849,33 @@ function u5CodeAssetsMigrateLocked($root,$patchVersion='12.11.1') {
     if (($plan['audit'] ?? '')!=='12.11.1') u5CodeAssetsMigrateLocked($root,$patchVersion);
 }
 
+function u5CodeRenameRecoveryInfo($root, $path, $plan) {
+    if (array_key_exists('rename', $plan)) {
+        $info = $plan['rename'];
+        if (!is_array($info) || !is_string($info['old'] ?? null) || !is_string($info['new'] ?? null)
+            || !is_bool($info['links'] ?? null)) throw new RuntimeException('Invalid code rename details.');
+    } else {
+        // Older journals recorded the original rows but omitted the link choice.
+        $info = null;
+        u5CodeMigrationEachChange($root, $plan['updates'], function($change) use (&$info, $path) {
+            if ($info !== null || $change['table'] !== 'resources') return;
+            $before = $change['before'];
+            $old = $before['name'] ?? null;
+            $new = $change['after']['name'] ?? null;
+            if (!is_string($old) || !is_string($new) || $old === $new || strtolower((string)($before['typ'] ?? '')) !== 'c') return;
+            if (basename($path) === 'codeasset-rename-'.sha1($old."\0".$new).'.pending.php') {
+                $info = array('old' => $old, 'new' => $new, 'links' => null);
+            }
+        });
+        if ($info === null) throw new RuntimeException('Cannot identify the names in this code rename checkpoint.');
+    }
+    u5CodeAssetFilename($info['old']);
+    u5CodeAssetFilename($info['new']);
+    $expected = $root.'/fileversions/codeasset-rename-'.sha1($info['old']."\0".$info['new']).'.pending.php';
+    if ($path !== $expected) throw new RuntimeException('Code rename details do not match the checkpoint name.');
+    return $info;
+}
+
 function u5CodeAssetsRename($root,$old,$new,$updateLinks=true) {
     $activityRelease=u5ResourceActivityLock($root,array('old'=>$old,'new'=>$new));$release=null;
     try { $release=u5CodeMigrationLock($root);u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks); }
@@ -860,8 +887,14 @@ function u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks=true) {
     u5CodeMigrationHistorySchema();
     if ($old===$new) throw new RuntimeException('The new code name must be different.');
     $pending=$root.'/fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php';
-    if (is_file($pending)) $plan=u5CodeMigrationReadJournal($pending);
-    else {
+    if (is_file($pending)) {
+        $plan=u5CodeMigrationReadJournal($pending);
+        if (array_key_exists('rename',$plan)) {
+            $info=u5CodeRenameRecoveryInfo($root,$pending,$plan);
+            if ($info['old']!==$old || $info['new']!==$new) throw new RuntimeException('The requested names differ from the saved code rename.');
+            $updateLinks=$info['links'];
+        }
+    } else {
         if (u5CodeAssetFilename($new)!==u5CodeAssetFilename($old) && file_exists($root.'/r/'.u5CodeAssetFilename($new))) throw new RuntimeException('The target code file already exists.');
         $resources=u5CodeMigrationRows('SELECT name,typ,deleted FROM resources');$found=false;
         foreach ($resources as $row) {
@@ -897,7 +930,8 @@ function u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks=true) {
         }
         unset($row);
         $changes=u5CodeMigrationFinishChanges($root,$changes);
-        $plan=array('version'=>'12.11.0','updates'=>$changes,'files'=>u5CodeAssetRowsToFiles($afterResources,time()),
+        $plan=array('version'=>'12.11.0','rename'=>array('old'=>$old,'new'=>$new,'links'=>(bool)$updateLinks),
+            'updates'=>$changes,'files'=>u5CodeAssetRowsToFiles($afterResources,time()),
             'templates'=>u5CodeMigrationRenameTemplates($root,$old,$new,$updateLinks));
         u5CodeAssetAtomicWrite($pending,u5CodeMigrationEncodeJournal($plan));
         } catch (Throwable $error) { u5CodeMigrationAbortChanges($root,$changes);throw $error; }

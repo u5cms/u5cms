@@ -438,7 +438,14 @@ try {
     $root=assetFixture($legacy,'rename-lifecycle');oldAssetFiles($root);u5CodeAssetsMigrate($root);
     $faultPhase='template:0';
     expectAssetFailure(function() use($root){u5CodeAssetsRename($root,'base!css','theme!custom!css');},'code rename can resume after template publication interruption');
-    u5CodeAssetsRename($root,'base!css','theme!custom!css');
+    $pending=$root.'/fileversions/codeasset-rename-'.sha1("base!css\0theme!custom!css").'.pending.php';
+    $saved=u5CodeMigrationReadJournal($pending);
+    $expected=array('old'=>'base!css','new'=>'theme!custom!css','links'=>true);
+    sameAsset(u5CodeRenameRecoveryInfo($root,$pending,$saved),$expected,'typed recovery retains names and policy');
+    unset($saved['rename']);
+    $expected['links']=null;
+    sameAsset(u5CodeRenameRecoveryInfo($root,$pending,$saved),$expected,'older typed checkpoints recover names without guessing link policy');
+    u5CodeAssetsRename($root,'base!css','theme!custom!css',false);
     checkAsset(is_file($root.'/r/theme!custom.css'),'rename uses final exclamation mark');
     checkAsset(!is_file($root.'/r/base.css'),'renamed old stylesheet removed');
     checkAsset(strpos(file_get_contents(u5CodeTemplatePath($root)),'r/theme!custom.css')!==false,'rename updates template URL');

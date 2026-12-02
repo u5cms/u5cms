@@ -108,6 +108,15 @@ held behind the backend mutation barrier and can observe a transient state.
 The result window reports completion only after files, references, histories
 and exports have completed; a caught failure displays the exact retry action.
 
+The result window says whether a recovery plan exists for this rename. A failure
+to open a mutex before planning leaves the original name in place and creates no
+entry in the recovery overview. The message identifies the relative filename.
+PHP needs permission to create a missing mutex in `fileversions`. An existing
+regular mutex can be read-only when the filesystem supports an exclusive lock
+on a read-only descriptor. The directory still needs to permit the creation of
+plans and publication of progress. A held mutex reports contention. All clients
+use the same inode throughout a rename.
+
 ## Retry and recovery
 
 1. Keep the original rename window open until its result arrives. Successful
