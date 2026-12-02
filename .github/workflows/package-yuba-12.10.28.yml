@@ -19,10 +19,9 @@ jobs:
       - name: Verify release tree and build the distribution ZIP
         run: python3 .github/scripts/package-yuba-12.10.28.py "$RUNNER_TEMP/u5CMS_12.10.28_yuba.zip"
       - name: Retain the verified package for publication
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: u5CMS_12.10.28_yuba
           path: ${{ runner.temp }}/u5CMS_12.10.28_yuba.zip
-          compression-level: 0
+          archive: false
           retention-days: 14
           if-no-files-found: error
