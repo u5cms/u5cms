@@ -29,7 +29,7 @@ def token(opener,name):
     match=re.search(r'name="u5scrtytknfrfrms"[^>]*value="([^"]+)"',body)
     check(match is not None,'actual CSRF token in form')
     return match.group(1)
-def rename_with_installed_locks(admin, old, new, csrf, before):
+def rename_with_installed_locks(admin, old, new, csrf, before, mode):
     state = site / 'fileversions'
     gate = state / 'resource-rename.lock.php'
     asset = state / 'codeassets-12.11.0.lock.php'
@@ -47,7 +47,7 @@ def rename_with_installed_locks(admin, old, new, csrf, before):
         check(status == 500 and 'Cannot open fileversions/' + asset.name in body, 'a non-file lock path is diagnosed')
         check('No recovery plan is recorded for this rename' in body, 'a failure before planning has a specific result')
         check('Show active Rename and recovery plans' not in body, 'a pre-plan error does not imply a recovery entry')
-        check(support('snapshot', 'basic') == before, 'a pre-plan error preserves rows and history')
+        check(support('snapshot', mode) == before, 'a pre-plan error preserves rows and history')
     finally:
         asset.rmdir()
         original.rename(asset)
@@ -64,7 +64,7 @@ def rename_with_installed_locks(admin, old, new, csrf, before):
             fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
             status, body = request(admin, route, form)
             check(status == 409 and 'Another code asset update' in body, 'a held read-only mutex still excludes rename')
-            check(support('snapshot', 'basic') == before, 'contention leaves rows and history intact')
+            check(support('snapshot', mode) == before, 'contention leaves rows and history intact')
         result = request(admin, route, form)
         check(asset.stat().st_ino == inode and asset.read_bytes() == marker, 'rename keeps the existing mutex inode and bytes')
         return result
@@ -86,7 +86,7 @@ try:
         check(status==403,'missing CSRF denied '+mode);check(support('snapshot',mode)==before,'CSRF preserves all rows')
         status,_=request(admin,'/u5admin/rename3.php?name='+old+'&newname='+new+'&ulinks=yes')
         check(status==410,'history-only endpoint retired');check(support('snapshot',mode)==before,'retired endpoint preserves all rows')
-        status,body=rename_with_installed_locks(admin,old,new,csrf,before)
+        status,body=rename_with_installed_locks(admin,old,new,csrf,before,mode)
         check(status==200 and 'Renamed '+old+' to '+new in body,'actual rename succeeds '+mode)
         state=support('snapshot',mode);row=next(x for x in state['resources'] if x['name']==new)
         check(row['operator']=='R original','one revision marker')
