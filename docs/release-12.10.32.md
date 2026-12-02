@@ -6,4 +6,4 @@ The list shows who published the current version and when, and identifies the or
 
 Upload, replacement and deletion are separate entries in the standard transaction log. Each successful upload or replacement saves one copy per filename and local calendar day in **File versions**. The last publication of that day supplies the retained bytes. Removing a public file leaves its daily versions available in the existing File versions manager.
 
-Each file row has compact controls for Open, Localize (L), Links, Download and Delete. Their full names remain available to assistive technology and on hover.
+The manager opens at the available screen height. Each file row has compact controls for Open, Localize (L), Links, Download and Delete. Their full names remain available to assistive technology and on hover.
