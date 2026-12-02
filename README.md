@@ -35,7 +35,7 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 <details>
 <summary>Release notes and maintenance changes</summary>
 
-Version 12.10.29 adds public named downloads to D objects. [Release notes and instructions](docs/release-12.10.29.md).
+Version 12.10.29 adds a public file manager under S (Special funcs), below form data. [Release notes and instructions](docs/release-12.10.29.md).
 
 Version 12.10.28 corrects Rename on installations with existing read-only mutex files and reports the actual recovery state. [Release notes](docs/release-12.10.28.md).
 

@@ -1,15 +1,19 @@
 # u5CMS 12.10.29
 
-## Publish a document under its own filename
+## Public files in Special funcs
 
-Open a D object's upload window and select **Keep filename** next to the upload limit. Choose a file, optionally edit the name before its extension and select **Publish file**. The spelling and case of the original extension are retained. The installation's backend upload extension list and PHP upload limits apply.
+In PIDVESA, select **S → Special funcs**, then **public files** immediately below **form data**. The file manager works independently of D objects and language versions. No document object is needed.
 
-All D objects on one installation share the public folder `r/F/`. Anyone with the link can retrieve the file, including when the page that links to it requires a login. Publish only material intended for public download. Replacing a published name updates every link to that name. The window asks for confirmation when the name is already in use.
+The window lists all published files in `r/F/`, including their size and last modification time in UTC. Filter the list by filename, select a filename to retrieve its URL and u5CMS page-source link, or use **Download**. An empty folder is shown explicitly.
 
-After publication, use **Copy URL** for a direct link or **Copy code** for a link in u5CMS page source. The list of published files lets you retrieve either value again. For example, the page source for a site installed at the web root can contain:
+Under **Upload – keep filename**, choose a file, optionally edit the name before its extension and select **Publish file**. The spelling and case of the original extension are retained. The installation's backend upload extension list and PHP upload limits apply. A published name can only be replaced after explicit confirmation; if another upload has changed the destination in the meantime, review it again before replacing it.
+
+Anyone with the link can download these files, including when the page that links to them requires a login. Publish only material intended for public download. Replacing a published name updates every link to that name.
+
+Use **Copy URL** for a direct link or **Copy code** for a link in u5CMS page source. For example, a site installed at the web root can use:
 
 ```html
 [h:]<a href="/r/F/User%20guide.pdf">User guide.pdf</a>[:h]
 ```
 
-The normal language-specific D upload and the form-upload cleaner retain their existing behaviour. Named files have an installation-wide lifetime independent of the D object used to open the window. The backend creates the public directory on first publication. Hosts serving static files directly should apply the directory's download headers in that static-file service too.
+The backend creates `r/F/` on first publication. Named files have an installation-wide lifetime independent of objects. Standard D uploads, their language versions, rendering and the form-upload cleaner retain their existing behaviour. A previous `keepfilename.php` bookmark redirects to the public file manager. Public downloads are readable by separate static-file servers; hosts serving static files directly should apply the directory's download headers in that service too.
