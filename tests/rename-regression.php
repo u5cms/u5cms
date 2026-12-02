@@ -6,6 +6,25 @@ require_once dirname(__DIR__).'/u5admin/resource-rename.inc.php';
 $checks=0;
 function renameCheck($condition,$message) {global $checks;$checks++;if (!$condition) throw new RuntimeException('CHECK FAILED: '.$message);}
 function renameSame($actual,$expected,$message) {renameCheck($actual===$expected,$message.' '.substr(var_export($actual,true),0,600));}
+$mutexRoot=sys_get_temp_dir().'/u5-mutex-'.bin2hex(random_bytes(8));
+mkdir($mutexRoot.'/fileversions',0700,true);
+$mutexPath=$mutexRoot.'/fileversions/codeassets-12.11.0.lock.php';
+try {
+    $outer=u5ResourceCodeAssetLock($mutexRoot);
+    $inner=u5ResourceCodeAssetLock($mutexRoot);
+    $other=fopen($mutexPath,'rb');
+    try {
+        $inner();
+        $inner();
+        renameCheck(!flock($other,LOCK_EX|LOCK_NB,$busy) && $busy,'releasing an inner lock twice retains the outer lock');
+        $outer();
+        renameCheck(flock($other,LOCK_EX|LOCK_NB),'the original inode unlocks after the final owner releases it');
+    } finally {fclose($other);$inner();$outer();}
+} finally {
+    if (is_file($mutexPath)) unlink($mutexPath);
+    rmdir($mutexRoot.'/fileversions');
+    rmdir($mutexRoot);
+}
 $options=array('links'=>true,'manual'=>true,'formdata'=>true,'template'=>'htmltemplate!html','languages'=>array('de','en','fr','it','rm'));
 $old='demo';$new='newdemo';
 $cases=array(
