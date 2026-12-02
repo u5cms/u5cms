@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.30](docs/release-12.10.30.md) | Public file manager in Special funcs with retained filenames |
 | [12.10.29](docs/release-12.10.29.md) | Public document downloads with an editor-selected filename |
 | [12.10.28](docs/release-12.10.28.md) | Rename on installations with read-only mutex files and accurate recovery status |
 | [12.10.27](docs/release-12.10.27.md) | Inverse colours for the classic return-to-mobile tab |

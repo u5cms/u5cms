@@ -16,8 +16,7 @@ shortcut.add("Ctrl+S",function() {
 </script>
 <?php require('backendcss.php'); ?></head>
 <body><?php require('uploading.inc.php'); ?>
-<h1 style="margin-bottom:5px">Upload type <span style="color:red"><?php echo $_GET['typ']?></span> as <i><?php echo $_GET['name']?></i><br><span style="font-size:40%;"><?php include('iniget.inc.php')?><?php if ($_GET['typ']==='d') { ?>
-&nbsp; <a href="keepfilename.php?name=<?php echo rawurlencode($_GET['name']); ?>" target="_blank" onclick="window.open(this.href,'','width=720,height=640,resizable=yes,scrollbars=yes');return false">Keep filename</a><?php } ?></span></h1>
+<h1 style="margin-bottom:5px">Upload type <span style="color:red"><?php echo $_GET['typ']?></span> as <i><?php echo $_GET['name']?></i><br><span style="font-size:40%;"><?php include('iniget.inc.php')?></span></h1>
 <?php
 if ($_GET['typ']=='i') echo 'For type <span style="color:red">i</span> only jpg (!) images are allowed.<!--<br><small>Video player pre-start images: same name as video with a preceding letter v</small>-->';
 if ($_GET['typ']=='d') echo 'Type <span style="color:red">d</span> is for documents (standard is pdf). All other file types (e. g. zip) are also allowed.';
