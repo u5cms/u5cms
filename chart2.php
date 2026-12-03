@@ -92,12 +92,17 @@ $head=explode(';',$row_a['headcsv']);
 $x=rawurldecode(base64_decode($_POST['x'.$_GET['y']]));
 $formularname=$_GET['n'];
 
-$variablenname=str_replace('id="','">',$x);
-$variablenname=explode('">',$variablenname);
-$variablenname=str_replace('name="','',$variablenname[0]);
-$variablenname=str_replace('"','',$variablenname);
-
-
+// Read complete attributes so the field name can follow id or other attributes.
+$variablenname = '';
+$offset = 0;
+$attribute = '~\G\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+)))?~';
+while (preg_match($attribute, $x, $match, 0, $offset)) {
+    if (strcasecmp($match[1], 'name') === 0) {
+        $variablenname = html_entity_decode(end($match), ENT_QUOTES | ENT_HTML5, 'Windows-1252');
+        break;
+    }
+    $offset += strlen($match[0]);
+}
 
 $wertearr=explode('value="',$x);
    for ($i=0;$i<tnuoc($wertearr);$i++) {
