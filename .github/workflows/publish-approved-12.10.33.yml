@@ -1,0 +1,81 @@
+name: Publish u5CMS 12.10.33
+
+on:
+  push:
+    branches: [release/publish-12.10.33-155c9aa8]
+    paths:
+      - .github/workflows/publish-approved-12.10.33.yml
+      - .github/scripts/package-12.10.33.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-u5cms-12-10-33
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'u5cms/u5cms' && github.ref == 'refs/heads/release/publish-12.10.33-155c9aa8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TARGET: 155c9aa8dba8243c1a1c30e823cab91b272f5e1a
+      TREE: c5610d4c445d41d574d6165941795d3663a56f35
+      TAG: v12.10.33
+      PACKAGE: u5CMS_12.10.33_yuba.zip
+      DIGEST: 621a2b89fb8691d229ff9ade54d441053cc3baa63c7b87a897d7b84ffea1a048
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check accepted commit and build the distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "$TARGET^{tree}")" = "$TREE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47058120110" --jq '[.head_sha, .conclusion] | join(" ")')" = "$TARGET success"
+          gh release download v12.10.32 --pattern u5CMS_12.10.32_yuba.zip --dir "$RUNNER_TEMP"
+          python3 .github/scripts/package-12.10.33.py . "$TARGET" "$RUNNER_TEMP/u5CMS_12.10.32_yuba.zip" "$RUNNER_TEMP/$PACKAGE"
+          git show "$TARGET:docs/release-12.10.33.md" | tail -n +3 > "$RUNNER_TEMP/notes.md"
+      - name: Publish the tag, notes and verified package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          latest="$(gh api "$api/releases/latest" --jq '.tag_name')"
+          case "$latest" in v12.10.32|v12.10.33) ;; *) exit 1 ;; esac
+
+          # A tag created independently must already resolve to the accepted commit.
+          tag_sha="$(git ls-remote --refs origin "refs/tags/$TAG" | cut -f1)"
+          if [[ -n "$tag_sha" ]]; then test "$tag_sha" = "$TARGET"; fi
+          release_id="$(gh api "$api/releases?per_page=100" --jq '.[] | select(.tag_name == "v12.10.33") | .id')"
+          if [[ -z "$release_id" ]]; then
+            gh release create "$TAG" --target "$TARGET" --draft --title 'u5CMS 12.10.33' --notes-file "$RUNNER_TEMP/notes.md"
+            release_id="$(gh api "$api/releases?per_page=100" --jq '.[] | select(.tag_name == "v12.10.33") | .id')"
+          fi
+          test -n "$release_id"
+          entry="$(gh api "$api/releases/$release_id")"
+          test "$(jq -r '.prerelease' <<< "$entry")" = false
+          if [[ "$(jq -r '.draft' <<< "$entry")" = true ]]; then
+            test "$(jq -r '.target_commitish' <<< "$entry")" = "$TARGET"
+          else
+            test "$tag_sha" = "$TARGET"
+          fi
+          asset_id="$(jq -r --arg file "$PACKAGE" '.assets[] | select(.name == $file) | .id' <<< "$entry")"
+          if [[ -z "$asset_id" ]]; then
+            gh release upload "$TAG" "$RUNNER_TEMP/$PACKAGE"
+          fi
+          gh release download "$TAG" --pattern "$PACKAGE" --dir "$RUNNER_TEMP/readback"
+          echo "$DIGEST  $RUNNER_TEMP/readback/$PACKAGE" | sha256sum --check
+          if [[ "$(jq -r '.draft' <<< "$entry")" = true ]]; then
+            gh release edit "$TAG" --draft=false --latest
+          fi
+          test "$(gh api "$api/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET"
+          test "$(gh api "$api/releases/latest" --jq '.id')" = "$release_id"
