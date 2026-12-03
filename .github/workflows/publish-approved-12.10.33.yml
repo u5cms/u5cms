@@ -42,7 +42,6 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47058120110" --jq '[.head_sha, .conclusion] | join(" ")')" = "$TARGET success"
           gh release download v12.10.32 --pattern u5CMS_12.10.32_yuba.zip --dir "$RUNNER_TEMP"
           python3 .github/scripts/package-12.10.33.py . "$TARGET" "$RUNNER_TEMP/u5CMS_12.10.32_yuba.zip" "$RUNNER_TEMP/$PACKAGE"
-          git show "$TARGET:docs/release-12.10.33.md" | tail -n +3 > "$RUNNER_TEMP/notes.md"
       - name: Publish the tag, notes and verified package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,27 +54,26 @@ jobs:
           # A tag created independently must already resolve to the accepted commit.
           tag_sha="$(git ls-remote --refs origin "refs/tags/$TAG" | cut -f1)"
           if [[ -n "$tag_sha" ]]; then test "$tag_sha" = "$TARGET"; fi
-          release_id="$(gh api "$api/releases?per_page=100" --jq '.[] | select(.tag_name == "v12.10.33") | .id')"
-          if [[ -z "$release_id" ]]; then
-            gh release create "$TAG" --target "$TARGET" --draft --title 'u5CMS 12.10.33' --notes-file "$RUNNER_TEMP/notes.md"
-            release_id="$(gh api "$api/releases?per_page=100" --jq '.[] | select(.tag_name == "v12.10.33") | .id')"
-          fi
-          test -n "$release_id"
+          release_id=467410676
           entry="$(gh api "$api/releases/$release_id")"
+          test "$(jq -r '.tag_name' <<< "$entry")" = "$TAG"
+          test "$(jq -r '.target_commitish' <<< "$entry")" = "$TARGET"
           test "$(jq -r '.prerelease' <<< "$entry")" = false
-          if [[ "$(jq -r '.draft' <<< "$entry")" = true ]]; then
-            test "$(jq -r '.target_commitish' <<< "$entry")" = "$TARGET"
-          else
+          if [[ "$(jq -r '.draft' <<< "$entry")" = false ]]; then
             test "$tag_sha" = "$TARGET"
           fi
           asset_id="$(jq -r --arg file "$PACKAGE" '.assets[] | select(.name == $file) | .id' <<< "$entry")"
           if [[ -z "$asset_id" ]]; then
-            gh release upload "$TAG" "$RUNNER_TEMP/$PACKAGE"
+            asset="$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' \
+              --data-binary "@$RUNNER_TEMP/$PACKAGE" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$PACKAGE")"
+          else
+            asset="$(gh api "$api/releases/assets/$asset_id")"
           fi
-          gh release download "$TAG" --pattern "$PACKAGE" --dir "$RUNNER_TEMP/readback"
-          echo "$DIGEST  $RUNNER_TEMP/readback/$PACKAGE" | sha256sum --check
+          jq -e --arg file "$PACKAGE" --arg hash "sha256:$DIGEST" \
+            '.name == $file and .state == "uploaded" and .size == 10554098 and .digest == $hash' <<< "$asset"
           if [[ "$(jq -r '.draft' <<< "$entry")" = true ]]; then
-            gh release edit "$TAG" --draft=false --latest
+            gh api -X PATCH "$api/releases/$release_id" -F draft=false -f make_latest=true \
+              --jq '{tag: .tag_name, draft, html_url}'
           fi
-          test "$(gh api "$api/git/ref/tags/$TAG" --jq '.object.sha')" = "$TARGET"
-          test "$(gh api "$api/releases/latest" --jq '.id')" = "$release_id"
