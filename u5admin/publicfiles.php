@@ -88,7 +88,6 @@ function u5PublicEventLabel($event) {
 body{max-width:55em;margin:8px;color:#111} h1{margin:0 30px .2em 0} h2{margin:.65em 0 .3em}
 p{margin:.45em 0} section{border-top:1px solid #aaa;margin-top:1em}
 input,textarea,dialog{box-sizing:border-box;max-width:100%}
-#selfclose{left:auto!important;right:0;z-index:1}
 .upload-row,.tools,.actions{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3em .8em}
 .upload-row{margin:.45em 0}.upload-row>label{min-width:4em}
 #stem{width:18em}.ext{white-space:nowrap;max-width:100%;display:inline-flex;align-items:center}
@@ -230,5 +229,14 @@ const closeControl = byId('selfclose');
 closeControl.setAttribute('role','button'); closeControl.setAttribute('aria-label','Close window');
 closeControl.title = 'Close window'; closeControl.tabIndex = 0;
 closeControl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.close(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) window.close(); });
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (event.target === filter && filter.value) {
+        event.preventDefault();
+        filter.value = '';
+        filter.dispatchEvent(new Event('input'));
+    } else if (window === window.top && !event.target.matches('input, textarea, select')) {
+        window.close();
+    }
+});
 </script></body></html>
