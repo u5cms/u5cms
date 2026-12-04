@@ -53,6 +53,8 @@ const {chromium} = require(process.env.U5_TEST_PLAYWRIGHT || 'playwright');
   }
   const context=await browser.newContext({viewport:{width:1280,height:850},screen:{width:1280,height:850}});
   const page=await context.newPage();
+  await page.goto(base+'/?c=codefixture');
+  check(await page.locator('#u5-mobile-tools-enhancement-style').count()===0,'fresh desktop without mobile controls is not styled');
   await page.goto(base+'/?c=codefixture&mobile=on');
   await page.waitForSelector('#contentinner',{state:'attached'});
   await page.goto(base+'/?c=codefixture&mobile=off');
@@ -60,7 +62,7 @@ const {chromium} = require(process.env.U5_TEST_PLAYWRIGHT || 'playwright');
   check(await page.locator('#contentinner').count()===0,'desktop renders without a mobile wrapper');
   await page.goto(base+'/?c=codefixture');
   check(await page.evaluate(()=>window.u5cmsswitchtowebapp===false),'desktop selection persists without a query override');
-  check(await page.locator('#u5-mobile-tools-enhancement-style').count()===0,'desktop is not styled');
+  check(await page.locator('#webapp_monafloat').count()===0,'desktop has no mobile navigation toolbar');
   await context.close();
   console.log('Mobile tools browser: '+checks+' checks passed (real CMS, five languages, keyboard, delayed search, toolbar replacement, desktop switch).');
  } finally {await browser.close();}
