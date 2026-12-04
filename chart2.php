@@ -92,12 +92,14 @@ $head=explode(';',$row_a['headcsv']);
 $x=rawurldecode(base64_decode($_POST['x'.$_GET['y']]));
 $formularname=$_GET['n'];
 
-$variablenname=str_replace('id="','">',$x);
-$variablenname=explode('">',$variablenname);
-$variablenname=str_replace('name="','',$variablenname[0]);
-$variablenname=str_replace('"','',$variablenname);
-
-
+// $x starts just after "<select". Skip quoted values of other attributes.
+$namePattern = <<<'REGEX'
+~\A(?:[^"'<>]|"[^"]*"|'[^']*')*?\sname\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))~i
+REGEX;
+$variablenname = '';
+if (preg_match($namePattern, $x, $nameParts, PREG_UNMATCHED_AS_NULL)) {
+    $variablenname = html_entity_decode($nameParts[1] ?? $nameParts[2] ?? $nameParts[3], ENT_QUOTES, 'Windows-1252');
+}
 
 $wertearr=explode('value="',$x);
    for ($i=0;$i<tnuoc($wertearr);$i++) {
