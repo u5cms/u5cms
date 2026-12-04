@@ -283,6 +283,16 @@ def exercise_text_boundaries(site):
 def differences(expected,actual):
     return {key:{'original':expected.get(key),'target':actual.get(key)} for key in sorted(set(expected)|set(actual)) if expected.get(key)!=actual.get(key)}
 
+def expected_csv_export(original):
+    # Preserve every byte except the historical extra delimiter after the IP.
+    header, *rows = original.split('\r\n')
+    width = len(header.split(';'))
+    for index, row in enumerate(rows):
+        if row.endswith(';') and len(row.split(';')) == width + 1:
+            rows[index] = row[:-1]
+    return '\r\n'.join([header, *rows])
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline',type=pathlib.Path,required=True)
@@ -313,7 +323,10 @@ def main():
         for value in args.target:
             label,path=value.split('=',1);site=Site(pathlib.Path(path),args.baseline,work,label)
             try:
-                actual=exercise(site);diff=differences(expected,actual)
+                actual=exercise(site)
+                target_expected = dict(expected)
+                target_expected['form-export'] = expected_csv_export(expected['form-export'])
+                diff=differences(target_expected,actual)
                 if args.text_boundaries:exercise_text_boundaries(site)
                 record={'label':label,'differences':diff,'observations':actual}
             except Exception as error:
