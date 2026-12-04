@@ -2,6 +2,14 @@
 require_once __DIR__.'/request.inc.php';
 u5ValidateTextRequest($_GET,array('c','n','l','p','u5prvldd'));
 u5ValidateTextRequest($_COOKIE,array('hp'));
+// The classic layout reads this preference as soon as its script loads.
+$u5RequestedMobileView = $_GET['mobile'] ?? '';
+if ($u5RequestedMobileView === 'on' || $u5RequestedMobileView === 'off') {
+    $u5PreferredView = $u5RequestedMobileView === 'on' ? 'mobile' : 'desktop';
+    if (($_COOKIE['u5cmsfrcthsvw'] ?? '') !== $u5PreferredView) {
+        setcookie('u5cmsfrcthsvw', $u5PreferredView);
+    }
+}
 require_once('connect.inc.php');
 require_once('chglang.inc.php');
 require_once('aclan.inc.php');
