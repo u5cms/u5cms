@@ -66,114 +66,31 @@ $row_a = mysql_fetch_array($result_a);
 
 if(($row_a['COLUMN_NAME'] ?? '')=='content_d') {
 
-$legacyLangCols = array('content_d', 'content_e', 'content_f');
-foreach ($legacyLangCols as $langCol) {
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'content_d', 'content_1');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'content_e', 'content_2');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'content_f', 'content_3');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'title_d', 'title_1');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'title_e', 'title_2');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'title_f', 'title_3');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'key_d', 'key_1');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'key_e', 'key_2');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'key_f', 'key_3');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'desc_d', 'desc_1');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'desc_e', 'desc_2');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'desc_f', 'desc_3');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'search_d', 'search_1');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'search_e', 'search_2');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-    $sql_a="UPDATE resources SET $langCol=REPLACE($langCol, 'search_f', 'search_3');";
-    $result_a=u5CodeMigrationLegacyQuery($sql_a);
-}
-
-// Convert stored language references only as part of this legacy schema migration.
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'content_d', 'content_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'content_e', 'content_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'content_f', 'content_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'title_d', 'title_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'title_e', 'title_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'title_f', 'title_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'key_d', 'key_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'key_e', 'key_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'key_f', 'key_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'desc_d', 'desc_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'desc_e', 'desc_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'desc_f', 'desc_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'search_d', 'search_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'search_e', 'search_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET datacsv=REPLACE(datacsv, 'search_f', 'search_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'content_d', 'content_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'content_e', 'content_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'content_f', 'content_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'title_d', 'title_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'title_e', 'title_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'title_f', 'title_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'key_d', 'key_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'key_e', 'key_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'key_f', 'key_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'desc_d', 'desc_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'desc_e', 'desc_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'desc_f', 'desc_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'search_d', 'search_1');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'search_e', 'search_2');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
-$sql_a="UPDATE formdata SET headcsv=REPLACE(headcsv, 'search_f', 'search_3');";
-$result_a=u5CodeMigrationLegacyQuery($sql_a);
+    // Migrate whole column references. The same text can contain user-defined
+    // identifiers, form-field names and UTF-8 words with a common prefix.
+    $targetColumns = array(
+        'resources' => array('content_d', 'content_e', 'content_f'),
+        'formdata' => array('headcsv', 'datacsv')
+    );
+    $identifierChar = '[[:alnum:]_\p{M}]';
+    foreach (array('d' => 1, 'e' => 2, 'f' => 3) as $letter => $slot) {
+        foreach (array('content', 'title', 'key', 'desc', 'search') as $prefix) {
+            $oldName = $prefix.'_'.$letter;
+            $newName = $prefix.'_'.$slot;
+            $pattern = '(?-i)(?<!'.$identifierChar.')'.$oldName.'(?=(?:_mandatory)?(?!'.$identifierChar.'))';
+            $sqlPattern = mysql_real_escape_string($pattern);
+            foreach ($targetColumns as $table => $columns) {
+                $changes = array();
+                foreach ($columns as $column) {
+                    $changes[] = "$column = REGEXP_REPLACE($column, '$sqlPattern', '$newName')";
+                }
+                $sql_a = "UPDATE $table SET ".implode(', ', $changes);
+                if (u5CodeMigrationLegacyQuery($sql_a) === false) {
+                    throw new RuntimeException('Legacy language reference migration failed.');
+                }
+            }
+        }
+    }
 }
 // END: Fix language columns in PHP-code in content
 
