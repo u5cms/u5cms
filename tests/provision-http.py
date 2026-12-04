@@ -53,6 +53,12 @@ if (!$p || !is_file($p)) return false;
 if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;""")
         with server([php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],'-S','127.0.0.1:'+str(port),'-t',str(site),str(router)],site,port):
             def get(path):return fetch(port,path,opener=opener)
+            target = 'index.php?c=sample&l=fr'
+            login_page = get('/index.php?c=_login&' + urllib.parse.urlencode({'u': target}))[1]
+            action = re.search(rb'<form[^>]*class="loginform"[^>]*action="([^"]+)"', login_page)
+            check(action is not None, 'frontend login form is rendered')
+            return_query = urllib.parse.urlsplit(action.group(1).decode('ascii')).query
+            check(urllib.parse.parse_qs(return_query).get('u') == [target], 'frontend login form preserves the language parameter')
             token=re.search(rb'name="u5scrtytknfrfrms"[^>]*value="([^"]+)"',get('/u5admin/rename.php?name=homepage')[1]).group(1).decode()
             def post(path,values):
                 values=dict(values,u5scrtytknfrfrms=token)
