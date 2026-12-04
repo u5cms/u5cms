@@ -65,50 +65,13 @@ $backup_files = array();
 //Erstelle Struktur von Datenbank
 function get_def($table, $link)
 {
-    $def = sprintf("DROP TABLE IF EXISTS `%s`;\n", $table);
-    $def.= sprintf("CREATE TABLE `%s` (\n", $table);
-    $index = [];
-
-    $result = mysql_query("SHOW FIELDS FROM $table", $link);
-    while ($row = mysql_fetch_assoc($result)) {
-        $def.= sprintf("  `%s` %s", $row['Field'], $row['Type']);
-        // if there's a default value
-        if ($row['Default'] !== null) {
-            // do not quote integers
-            if (false !== strpos(strtolower($row['Type']), 'int')) {
-                $def .= sprintf(" DEFAULT %s", $row['Default']);
-            } else {
-                $def .= sprintf(" DEFAULT '%s'", $row['Default']);
-            }
-        }
-        // if there's no default value but NULL is the default; DO NOT use empty() here!
-        if ($row['Default'] === null AND $row['Null'] == 'YES') $def .= ' DEFAULT NULL';
-        // if NULL is not allowed
-        if ($row['Null'] != "YES") $def .= ' NOT NULL';
-        if ($row['Extra'] != "") $def .= sprintf(' %s', strtoupper($row['Extra']));
-        $def.= ",\n";
+    $identifier = '`'.str_replace('`', '``', $table).'`';
+    $result = mysql_query('SHOW CREATE TABLE '.$identifier, $link);
+    $row = $result ? mysql_fetch_row($result) : false;
+    if (!$row || !isset($row[1])) {
+        throw new RuntimeException('Cannot read the table definition for the backup.');
     }
-    $def = preg_replace("/" . addslashes(",\n$") . "/", "", $def);
-    $result = mysql_query("SHOW KEYS FROM $table", $link);
-    while ($row = mysql_fetch_assoc($result)) {
-        $kname = $row['Key_name'];
-        if (($kname != "PRIMARY") && ($row['Non_unique'] == 0)) $kname = "UNIQUE|$kname";
-        if (!isset($index[$kname])) $index[$kname] = array();
-        $index[$kname][] = $row['Column_name'];
-    }
-    foreach ($index as $x => $columns) {
-        $def .= ",\n";
-        if ($x == "PRIMARY") {
-            $def .= sprintf('  PRIMARY KEY (`%s`)', implode("`, `", $columns));
-        } else if (substr($x, 0, 6) == "UNIQUE") {
-            $def .= sprintf('  UNIQUE `%s` (`%s`)', substr($x, 7), implode(", ", $columns));
-        } else {
-            $def .= sprintf('  KEY `%s` (`%s`)', $x, implode('`, `', $columns));
-        }
-    }
-
-    $def .= "\n);\n";
-    return (stripslashes($def));
+    return "DROP TABLE IF EXISTS ".$identifier.";\n".$row[1].";\n";
 }
 
 //Erstelle Einträge von Tabelle
@@ -247,32 +210,13 @@ foreach ($dbs2backup as $dbname) {
         $newfile_data.= "--\n\n";
     }
 
-$myisam='
-SET storage_engine=MYISAM;
-ALTER TABLE accounts ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE formdata ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE inserts ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE intranetmembers ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE intranetmembers_log ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE intranetsalt ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE languages ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE loginattempts ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE loginglobals ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE mailing ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE mailingcron ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE resources ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE resources_log ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE sizes ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE titlefixum ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-ALTER TABLE trxlog ENGINE = MyISAM, DEFAULT CHARSET=utf8;
-';
     // The complete SQL snapshot is buffered. Validate it before touching
     // either previously valid backup; later source saves cannot alter the buffers.
     try {u5ResourceBackupFinish(dirname(__DIR__),$u5BackupGeneration);}
     catch (U5ResourceBusyException $error) {
         http_response_code(409);exit(htmlspecialchars($error->getMessage(),ENT_QUOTES,'Windows-1252'));
     }
-    write_backup($dbname, $newfile.$myisam, $newfile_data, $backup_compress);
+    write_backup($dbname, $newfile, $newfile_data, $backup_compress);
 } //End: while
 
 
