@@ -51,16 +51,17 @@ $result_a=mysql_query($sql_a);
 
 // START: Fix language columns in PHP-code in content
 
-$sql_a="SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'resources' AND COLUMN_NAME = 'content_d'";
-$result_a=mysql_query($sql_a);
-$row_a = mysql_fetch_array($result_a);
-
-if($row_a['COLUMN_NAME']=='content_d') {
-
+$sql_a = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'resources' AND COLUMN_NAME IN ('content_d','content_e','content_f')";
+$result_a = mysql_query($sql_a);
+$legacyLangCols = array();
+while ($row_a = mysql_fetch_assoc($result_a)) {
+    $legacyLangCols[] = $row_a['COLUMN_NAME'];
+}
+if (in_array('content_d', $legacyLangCols, true)) {
     // Migrate whole column references. The same text can contain user-defined
     // identifiers, form-field names and UTF-8 words with a common prefix.
     $targetColumns = array(
-        'resources' => array('content_d', 'content_e', 'content_f'),
+        'resources' => $legacyLangCols,
         'formdata' => array('headcsv', 'datacsv')
     );
     $identifierChar = '[[:alnum:]_\p{M}]';
