@@ -93,12 +93,15 @@ for ($i = 0; $i < tnuoc($f); $i++) {
         $g[0] = str_replace("\r", '', $g[0]);
         $g[0] = str_replace("\n", '', $g[0]);
         $ifrid++;
-echo '</form>
-<form id="chrtFrm'.$ifrid.'" action="chart2.php?n='.$_GET['n'].'&y='.$ifrid.'" method="post" target="chrtIfr'.$ifrid.'" style="display:none;">
-<input type="hidden" name="x'.$ifrid.'" value="'.base64_encode(rawurlencode($g[0])).'">
-</form>
-<iframe class="resize" frameborder="0" height="155" width="100%" id="chrtIfr'.$ifrid.'" name="chrtIfr'.$ifrid.'" onload="if (this.contentWindow.location.href === &quot;about:blank&quot;) this.previousElementSibling.submit()"></iframe>
-';
+        $action = 'chart2.php?' . http_build_query(array('n' => $_GET['n'], 'y' => $ifrid), '', '&amp;');
+        $chartForm = '<form method="post" action="' . $action . '">'
+            . '<input type="hidden" name="x' . $ifrid . '" value="' . base64_encode(rawurlencode($g[0])) . '">'
+            . '</form><script>document.forms[0].submit();</script>';
+        // The mobile layout can recreate the frame. Each instance submits its own form.
+        echo '</form><iframe class="resize" frameborder="0" height="155" width="100%"'
+            . ' id="chrtIfr' . $ifrid . '" name="chrtIfr' . $ifrid . '"'
+            . ' onload="if (this.contentDocument &amp;&amp; this.contentDocument.body) this.style.height = (this.contentDocument.body.scrollHeight + 20) + &quot;px&quot;"'
+            . ' srcdoc="' . htmlspecialchars($chartForm, ENT_QUOTES, 'Windows-1252') . '"></iframe>';
         echo $g[1];
     } else echo $f[$i];
 
@@ -106,18 +109,3 @@ echo '</form>
 ';
 
 }
-?>
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-  const iframes = document.querySelectorAll("iframe.resize");
-  iframes.forEach(iframe => {
-    iframe.addEventListener("load", () => {
-      try {
-        iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 20 + "px";
-      } catch (e) {
-        console.warn("Resize error on", iframe.name, e);
-      }
-    });
-  });
-});
-</script>
