@@ -28,7 +28,7 @@ class FrontendForm(CodeForm):
 PHP = [os.environ.get('U5_TEST_PHP', 'php'), '-d', 'mysqli.default_port=' + os.environ['U5CMS_TEST_PORT'],
        '-d', 'opcache.enable=0', '-d', 'display_errors=0']
 if 'U5_RUNONCE_SCHEMA' not in os.environ:
-    for schema in ['current', 'legacy', 'partial']:
+    for schema in ['current', 'legacy', 'partial', 'mixed']:
         subprocess.run([sys.executable, str(Path(__file__).resolve())],
                        env=dict(os.environ, U5_RUNONCE_SCHEMA=schema), check=True)
     raise SystemExit(0)
@@ -67,15 +67,25 @@ echo json_encode($r===true ? true : $r->fetch_all(MYSQLI_ASSOC));
         return sql("SELECT id,status,HEX(headcsv) h,HEX(datacsv) d,HEX(notes) n,lastmut,authuser FROM formdata WHERE formname='updateprobe' ORDER BY id")
 
     schema = os.environ['U5_RUNONCE_SCHEMA']
-    legacy = schema == 'legacy'
+    legacy = schema in ('legacy', 'mixed')
     if schema == 'partial':
         # An unrelated old column can require an upgrade even on a database
         # whose language columns and current form records are already modern.
         sql('ALTER TABLE mailing DROP COLUMN mailtested')
     if legacy:
         sql("UPDATE formdata SET headcsv='·content_d;' WHERE formname='updateprobe'")
-        for number, letter in [(1, 'd'), (2, 'e'), (3, 'f')]:
+        slots = [(1, 'd'), (2, 'e')] if schema == 'mixed' else [(1, 'd'), (2, 'e'), (3, 'f')]
+        for number, letter in slots:
             sql('ALTER TABLE resources CHANGE content_' + str(number) + ' content_' + letter + ' MEDIUMTEXT')
+    # Independent literal expectations for identifiers that overlap column names.
+    original_text = 'content_delivery title_deutsch mycontent_d résumécontent_d content_d2 CONTENT_D key_e_extra (desc_f) key_e_mandatory'
+    migrated_text = 'content_delivery title_deutsch mycontent_d résumécontent_d content_d2 CONTENT_D key_e_extra (desc_3) key_2_mandatory'
+    expected_text = migrated_text if legacy else original_text
+    for status in (1, 6):
+        sql("INSERT INTO formdata(formname,headcsv,datacsv,status) VALUES('overlap','·content_delivery;·title_d;',"
+            "'·" + original_text + ";'," + str(status) + ")")
+    content_column = 'content_d' if legacy else 'content_1'
+    sql("INSERT INTO resources(name,typ," + content_column + ",lastmut) VALUES('overlap','p','" + original_text + "',1)")
     before = records()
     expected = json.loads(json.dumps(before))
     if legacy:
@@ -151,6 +161,10 @@ return false;
                             'business_records_preserved': records() == expected,
                             'config_preserved': (site / 'config.php').read_bytes() == config_bytes,
                             'favicon_preserved': (site / 'favicon.ico').read_bytes() == favicon_bytes})
+            for row in sql("SELECT headcsv,datacsv FROM formdata WHERE formname='overlap' ORDER BY id"):
+                assert row['headcsv'] == ('·content_delivery;·title_1;' if legacy else '·content_delivery;·title_d;'), row
+                assert row['datacsv'] == '·' + expected_text + ';', row
+            assert sql("SELECT content_1 FROM resources WHERE name='overlap'")[0]['content_1'] == expected_text
             if run == 1:
                 # New business data entered after a successful old-schema
                 # migration must survive the next supplied runonce script.
