@@ -94,11 +94,10 @@ for ($i = 0; $i < count($f); $i++) {
         $g[0] = str_replace("\n", '', $g[0]);
         $ifrid++;
 echo '</form>
-<iframe class="resize" frameborder="0" height="155" width="100%" id="chrtIfr'.$ifrid.'" name="chrtIfr'.$ifrid.'"></iframe>
 <form id="chrtFrm'.$ifrid.'" action="chart2.php?n='.$_GET['n'].'&y='.$ifrid.'" method="post" target="chrtIfr'.$ifrid.'" style="display:none;">
 <input type="hidden" name="x'.$ifrid.'" value="'.base64_encode(rawurlencode($g[0])).'">
 </form>
-<script>document.getElementById("chrtFrm'.$ifrid.'").submit();</script>
+<iframe class="resize" frameborder="0" height="155" width="100%" id="chrtIfr'.$ifrid.'" name="chrtIfr'.$ifrid.'" onload="if (this.contentWindow.location.href === &quot;about:blank&quot;) this.previousElementSibling.submit()"></iframe>
 ';
         echo $g[1];
     } else echo $f[$i];
