@@ -1,4 +1,4 @@
-# u5CMS 12.10.34
+# u5CMS 12.10.35
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.35 preserves longer identifiers during the legacy three-language upgrade. [Release notes](docs/release-12.10.35.md).
 
 Version 12.10.34 preserves database index definitions on restore, counts survey responses for either field attribute order and aligns CSV rows with their headers. [Release notes](docs/release-12.10.34.md).
 
