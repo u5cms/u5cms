@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.35](docs/release-12.10.35.md) | Preserve longer identifiers in legacy language migration |
 | [12.10.34](docs/release-12.10.34.md) | Database restore, survey statistics and CSV exports |
 | [12.10.33](docs/release-12.10.33.md) | Standard close control position and Escape behaviour in Public files |
 | [12.10.32](docs/release-12.10.32.md) | Public file upload history, daily versions and compact actions |
