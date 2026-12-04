@@ -90,6 +90,9 @@ headers = [line for line in lines if line.startswith('Status;')]
 data = [line for line in lines if not line.startswith('Status;')]
 if len(headers) != 1 or len(data) != ROWS:
     raise AssertionError(f'unexpected export shape: {len(headers)} headers, {len(data)} rows')
+width = len(headers[0].split(';'))
+if any(len(line.split(';')) != width for line in data):
+    raise AssertionError('CSV data and header must have the same number of columns')
 cells = [cell for line in lines for cell in line.split(';')]
 unsafe = [cell for cell in cells if re.match(r'^[\x00-\x20]*[=+@-]', cell)]
 if unsafe:
