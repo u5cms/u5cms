@@ -135,6 +135,6 @@ $row_a['notes']=implode(';',$data);
 
 $row_a['datacsv']=str_replace('fileversions/useruploads/','ffff.php?c=',($row_a['datacsv'] ?? ''));
 
-echo $row_a['status'].';'.str_replace("<br />"," | ",str_replace('·','',str_replace("\n","",str_replace("\r","",nl2br(($row_a['notes'] ?? '')))))).';'.u5FormCsvCell(str_replace(';',',.',($row_a['authuser'] ?? ''))).';'.((!empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no') ? $u5EvidenceCells : '').str_replace("<br />"," | ",str_replace('·','',str_replace("\n","",str_replace("\r","",nl2br(($row_a['datacsv'] ?? '')))))).(date('Y.m.d H:i:s',$row_a['time'])).';'.u5FormCsvCell($row_a['ip'] ?? '').';'."\r\n";
+echo $row_a['status'].';'.str_replace("<br />"," | ",str_replace('·','',str_replace("\n","",str_replace("\r","",nl2br(($row_a['notes'] ?? '')))))).';'.u5FormCsvCell(str_replace(';',',.',($row_a['authuser'] ?? ''))).';'.((!empty($formSenderEvidenceRequired) && $formSenderEvidenceRequired !== 'no') ? $u5EvidenceCells : '').str_replace("<br />"," | ",str_replace('·','',str_replace("\n","",str_replace("\r","",nl2br(($row_a['datacsv'] ?? '')))))).(date('Y.m.d H:i:s',$row_a['time'])).';'.u5FormCsvCell($row_a['ip'] ?? '')."\r\n";
 }
 ?>
