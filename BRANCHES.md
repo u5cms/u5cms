@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.34](docs/release-12.10.34.md) | Database restore, survey statistics and CSV exports |
 | [12.10.33](docs/release-12.10.33.md) | Standard close control position and Escape behaviour in Public files |
 | [12.10.32](docs/release-12.10.32.md) | Public file upload history, daily versions and compact actions |
 | [12.10.31](docs/release-12.10.31.md) | Upload-first public file manager with Open file, Localize and Delete |
