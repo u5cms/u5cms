@@ -56,6 +56,10 @@ exit(3);
     probe = "älter;vide – œuvre – Müller – 中文 – O'Brien – \\ path\nsecond line"
     query(database, "INSERT INTO formdata(formname,headcsv,datacsv,time,ip,status,notes,lastmut,authuser,humantime) VALUES('auditrestore','·leer;·mehrsprachig;·pfad;','·;·" + probe.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + ";',1,'2001:db8::1',1,'',2,'audit@example.invalid','old')")
     before_row = query(database, "SELECT HEX(headcsv) h,HEX(datacsv) d,HEX(notes) n,authuser FROM formdata WHERE formname='auditrestore'")[0]
+    # This primary key exceeds the MyISAM limit when using utf8mb4.
+    query(database, "ALTER TABLE resources ENGINE=InnoDB, CONVERT TO CHARACTER SET utf8mb4")
+    show_create = "SHOW CREATE TABLE resources"
+    before_structure = query(database, show_create)[0]["Create Table"]
     before_default = query(database, "SELECT COLUMN_DEFAULT d,IS_NULLABLE n,COLUMN_TYPE t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='" + database + "' AND TABLE_NAME='resources' AND COLUMN_NAME='name'")[0]
     check(before_default["d"] in ("", "''"), "actual resources.name starts with an empty-string default")
 
@@ -89,6 +93,8 @@ exit(3);
         db("restore", restored, structure_path, data_path)
         after_default = query(restored, "SELECT COLUMN_DEFAULT d,IS_NULLABLE n,COLUMN_TYPE t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='" + restored + "' AND TABLE_NAME='resources' AND COLUMN_NAME='name'")[0]
         after_row = query(restored, "SELECT HEX(headcsv) h,HEX(datacsv) d,HEX(notes) n,authuser FROM formdata WHERE formname='auditrestore'")[0]
+        check(query(restored, show_create)[0]["Create Table"] == before_structure,
+              "restored table retains its engine, index definitions and character set")
         check(after_default == before_default, "restored resources.name schema matches")
         check(after_row == before_row, "old multilingual, empty and escaped form values restore byte-for-byte")
         print("Backup restore default checks:", checks, "passed (actual endpoint, SQL import, schema default and multilingual form bytes).")
