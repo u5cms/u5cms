@@ -114,9 +114,14 @@ def main():
         try:
             expected=exercise(original);report['original']=expected;args.output.write_text(json.dumps(report,indent=2));assert_original(expected)
         finally:original.close()
+        target_expected = dict(expected)
+        for profile, _, _ in PROFILES:
+            key = profile + '/csv'
+            original_csv = expected[key]
+            target_expected[key] = dict(original_csv, payload=reference.expected_csv_export(original_csv['payload']))
         for target in args.target:
             label,path=target.split('=',1);site=reference.Site(pathlib.Path(path),args.baseline,work,label)
-            try:actual=exercise(site);record={'label':label,'cases':len(actual),'differences':reference.differences(expected,actual)}
+            try:actual=exercise(site);record={'label':label,'cases':len(actual),'differences':reference.differences(target_expected,actual)}
             except Exception as error:record={'label':label,'error':str(error)}
             finally:site.close()
             report['results'].append(record);args.output.write_text(json.dumps(report,indent=2))
