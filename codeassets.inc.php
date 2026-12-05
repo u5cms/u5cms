@@ -216,8 +216,9 @@ function u5CodeAssetReferences($text,$map=array(),$depth=0,$format='html',$objec
     }
     $slash='(?:/|'.preg_quote('\\/','~').')';
     $token='(?:'.preg_quote('\\/','~').'|[^'.preg_quote("\\ \t\r\n\"'<>)]",'~').'])+';
+    $foreign='(?:https?:)?'.$slash.$slash.'(?!(?:www\.)?yuba\.ch'.$slash.')'.$token.'(*SKIP)(*F)|';
     // Flat public exports may have been copied with the old renderer's media wrapper.
-    $text=u5CodeAssetReplace('~(?<![a-zA-Z0-9_.-])f{1,4}\.php\?f=('.$token.')~i',function($m) {
+    $text=u5CodeAssetReplace('~'.$foreign.'(?<![a-zA-Z0-9_.-])f{1,4}\.php\?f=('.$token.')~i',function($m) {
         $escaped=strpos($m[1],'\\/')!==false;$value=str_replace('\\/','/',$m[1]);
         $parts=preg_split('/&(?:amp;)?/',$value,2);$file=$parts[0];
         if (strpos($file,'r/')!==0) $file=rawurldecode($file);
@@ -248,14 +249,14 @@ function u5CodeAssetReferences($text,$map=array(),$depth=0,$format='html',$objec
     $origin='(?:(?:https?:)?'.$slash.$slash.'(?:www\.)?yuba\.ch'.$slash.'(?:'.$file.$slash.')*)';
     $boundary='(?=[?#&\"\'\s<>()]|$|'.preg_quote('\\','~').'[\"\']|/(?=>))';
     // One constant-size pattern handles both ordinary and JSON-escaped paths. No cascading replacements.
-    $text=u5CodeAssetReplace('~(?<![a-zA-Z0-9_!.-])('.$origin.')?r('.$slash.')('.$file.')'.$boundary.'~i',function($m) use($paths,$cdnPaths) {
+    $text=u5CodeAssetReplace('~'.$foreign.'(?<![a-zA-Z0-9_!.-])('.$origin.')?r('.$slash.')('.$file.')'.$boundary.'~i',function($m) use($paths,$cdnPaths) {
         $old=rawurldecode($m[3]);$cdn=$m[1]!=='';$lookup=$cdn ? $cdnPaths : $paths;
         if (!isset($lookup[$old])) return $m[0];
         $new=$lookup[$old];if (strpos($m[3],'%')!==false) $new=rawurlencode($new);
         return 'r'.$m[2].$new;
     },$text);
     // CSS imports may use sibling paths, including an explicit ./ prefix.
-    $text=u5CodeAssetReplace('~(?<![a-zA-Z0-9_/!.-])((?:\.'.$slash.')?)('.$file.')'.$boundary.'~',function($m) use($paths) {
+    $text=u5CodeAssetReplace('~'.$foreign.'(?<![a-zA-Z0-9_/!.-])((?:\.'.$slash.')?)('.$file.')'.$boundary.'~',function($m) use($paths) {
         $old=rawurldecode($m[2]);
         if (!isset($paths[$old])) return $m[0];
         $new=$paths[$old];if (strpos($m[2],'%')!==false) $new=rawurlencode($new);
