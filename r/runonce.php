@@ -209,25 +209,24 @@ $sql_a="SELECT content_1 FROM resources WHERE deleted!=1 AND name='htmltemplate'
 $result_a=mysql_query($sql_a);
 if ($result_a==false) echo 'SQL_a-Query did not work!<p>'.mysql_error().'<p><font color=red>'.$sql_a.'</font><p>';
 $row_a = mysql_fetch_array($result_a);
-$c=explode('<body',$row_a['content_1']);
-$c=$c[1];
-$head='<!DOCTYPE html>
-{{{meta}}}
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-<link rel="stylesheet" href="r/cssbase.css" type="text/css" />
-<link href="favicon.ico" rel="shortcut icon" />
-<link rel="stylesheet" href="js/jquery.fancybox.min.css" />
-<script src="js/jquery.js"></script>
-<script src="js/jquery.fancybox.min.js"></script>
-<script src="js/u5_scripts.js" type="text/javascript"></script>
-<script src="r/jsmobilespecific.css"></script>
-</head>
-<body';
-$c=$head.$c;
-
-$sql_a="UPDATE resources SET content_1='".mysql_real_escape_string($c)."' WHERE deleted!=1 AND name='htmltemplate' AND content_1 NOT LIKE '%js/jquery.fancybox.min.js%'";
-$result_a=mysql_query($sql_a);
-if ($result_a==false) echo 'SQL_a-Query did not work!<p>'.mysql_error().'<p><font color=red>'.$sql_a.'</font><p>';
+$c=(string)($row_a['content_1'] ?? '');
+if ($c!=='' && stripos($c,'js/jquery.fancybox.min.js')===false) {
+    $dependencies=array(
+        'r/cssbase.css'=>'<link rel="stylesheet" href="r/cssbase.css" type="text/css" />',
+        'js/jquery.fancybox.min.css'=>'<link rel="stylesheet" href="js/jquery.fancybox.min.css" />',
+        'js/jquery.js'=>'<script src="js/jquery.js"></script>',
+        'js/jquery.fancybox.min.js'=>'<script src="js/jquery.fancybox.min.js"></script>',
+        'js/u5_scripts.js'=>'<script src="js/u5_scripts.js" type="text/javascript"></script>',
+        'r/jsmobilespecific.css'=>'<script src="r/jsmobilespecific.css"></script>'
+    );
+    $extra='';
+    foreach ($dependencies as $needle=>$tag) if (strpos($c,$needle)===false) $extra.=$tag."\n";
+    if (stripos($c,'</head')!==false) $c=preg_replace('~</head\s*>~i',$extra.'</head>',$c,1);
+    else $c=preg_replace('~<body\b~i',$extra.'<body',$c,1);
+    $sql_a="UPDATE resources SET content_1='".mysql_real_escape_string($c)."' WHERE deleted!=1 AND name='htmltemplate'";
+    $result_a=mysql_query($sql_a);
+    if ($result_a===false) throw new RuntimeException('Cannot upgrade legacy template dependencies.');
+}
 file_put_contents('../fileversions/'.sha1($c).'.updatedone',file_get_contents('../r/runonce.php'));
 
 $sql_a="UPDATE sizes SET smallimgL_h=50 WHERE smallimgL_h<1";
@@ -351,11 +350,18 @@ $sql_a="UPDATE `resources` SET content_1=REPLACE(content_1,'$search','$replace')
 $result_a=mysql_query($sql_a);
 if ($result_a==false) echo 'SQL_a-Query did not work!<p>'.mysql_error().'<p><font color=red>'.$sql_a.'</font><p>';
 
-$search='r/cssbase.css?';
-$replace='r/cssbase.css" "?';
-$sql_a="UPDATE `resources` SET content_1=REPLACE(content_1,'$search','$replace')";
-$result_a=mysql_query($sql_a);
-if ($result_a==false) echo 'SQL_a-Query did not work!<p>'.mysql_error().'<p><font color=red>'.$sql_a.'</font><p>';
+
+// Only a live template with the exact split href left by an older updater is eligible.
+require_once dirname(__DIR__).'/u5admin/stylesheet-query.inc.php';
+$templates=mysql_query("SELECT name, content_1 FROM resources WHERE deleted!=1 AND typ='c' AND name IN ('htmltemplate','htmltemplate!html') AND content_1 LIKE '%css\" \"?%'");
+if (!$templates) throw new RuntimeException('Cannot read stylesheet references.');
+while ($template=mysql_fetch_assoc($templates)) {
+    $original=$template['content_1'];
+    $repaired=u5RepairStylesheetQueries($original);
+    if ($original===$repaired) continue;
+    $saved=mysql_query("UPDATE resources SET content_1='".mysql_real_escape_string($repaired)."' WHERE deleted!=1 AND typ='c' AND name='".mysql_real_escape_string($template['name'])."' AND BINARY content_1='".mysql_real_escape_string($original)."'");
+    if (!$saved || mysql_affected_rows()<1) throw new RuntimeException('Template changed during stylesheet repair. Retry the update.');
+}
 
 $sql_a="CREATE TABLE IF NOT EXISTS `mailing` (
 `id` int(11) NOT NULL,
@@ -510,9 +516,6 @@ $result_a=mysql_query($sql_a);
 $sql_a="ALTER TABLE `sizes` ADD IF NOT EXISTS `cropedge` INT NULL DEFAULT '0' AFTER `tosquare`;";
 $result_a=mysql_query($sql_a);
 
-$sql_a="UPDATE resources SET content_1 = REGEXP_REPLACE(content_1, '\\\\?[0-9]+', '') WHERE typ = 'c' AND content_1 REGEXP '\\\\?[0-9]+';";
-$result_a=mysql_query($sql_a);
-
 //////////////////////////////////////////////////////////////////////////////
 
 $tables = ["languages", "loginglobals", "mailing"]; // List of tables to update
@@ -590,7 +593,7 @@ $num_a = mysql_num_rows($result_a);
 for ($i_a=0; $i_a<$num_a; $i_a++) {
 $row_a = mysql_fetch_array($result_a);
 
-if (file_put_contents('../r/'.$row_a['name'].'.css',str_replace($beforets,$afterts,$row_a['content_1'].' '))) {
+if (file_put_contents('../r/'.$row_a['name'].'.css',u5StylesheetExport($row_a['content_1'].' ',$t,$beforets,$afterts))) {
 echo '<!--w ../r/ ok -->';
 }
 else echo '<script>alert("PROBLEM: The server can store your data but not write the consequent output file '.$row_a['name'].'.\n\nEFFECTS: The data you typed is stored but you won\'t see any effects in the layout.\n\nSOLUTION: CHMOD the folder named \'r\' RECURSIVELY (incl. all its files, subfolders a.s.o.) e. g. to 777 e. g. with FileZilla.");</script>';
