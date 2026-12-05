@@ -364,7 +364,6 @@ $sql_a="UPDATE `resources` SET content_1=REPLACE(content_1,'$search','$replace')
 $result_a=u5CodeMigrationLegacyQuery($sql_a);
 if ($result_a==false) echo 'SQL_a-Query did not work!<p>'.mysql_error().'<p><font color=red>'.$sql_a.'</font><p>';
 
-// Cache versions are now added only to exported assets, without changing DB markup.
 
 $sql_a="CREATE TABLE IF NOT EXISTS `mailing` (
 `id` int(11) NOT NULL,
@@ -621,6 +620,22 @@ foreach ($migrate_tables as $table_name=>$table_fields) adapt_table_to_5language
 if (u5CodeMigrationNeedsLegacySchema()) throw new RuntimeException('The legacy database schema upgrade is not complete. Keep runonce.php and retry after resolving the database error.');
 }
 u5CodeAssetsMigrate(dirname(__DIR__));
+// Only a live template with the exact split href left by an older updater is eligible.
+require_once dirname(__DIR__).'/u5admin/stylesheet-query.inc.php';
+$templateChanged=false;
+$templates=mysql_query("SELECT name, content_1 FROM resources WHERE deleted!=1 AND typ='c' AND name IN ('htmltemplate','htmltemplate!html') AND content_1 LIKE '%css\" \"?%'");
+if (!$templates) throw new RuntimeException('Cannot read stylesheet references.');
+while ($template=mysql_fetch_assoc($templates)) {
+    $original=$template['content_1'];
+    $repaired=u5RepairStylesheetQueries($original);
+    if ($original===$repaired) continue;
+    $saved=mysql_query("UPDATE resources SET content_1='".mysql_real_escape_string($repaired)."' WHERE deleted!=1 AND typ='c' AND name='".mysql_real_escape_string($template['name'])."' AND BINARY content_1='".mysql_real_escape_string($original)."'");
+    $templateChanged=true;
+    if (!$saved || mysql_affected_rows()<1) throw new RuntimeException('Template changed during stylesheet repair. Retry the update.');
+}
+
+
+if ($templateChanged) u5CodeAssetExport(dirname(__DIR__));
 $u5CodeMigrationComplete=true;
 } catch (Throwable $u5MigrationError) {
     if (!headers_sent()) http_response_code(500);
