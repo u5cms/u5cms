@@ -181,6 +181,7 @@ function runBackendAssetUpdate($root) {
     file_put_contents($root.'/config.php','<?php');
     foreach (array('zr.php','endrunonce.php') as $file) copy(dirname(__DIR__).'/u5admin/'.$file,$root.'/u5admin/'.$file);
     if (!file_exists($root.'/u5admin/codeassets-migrate.inc.php')) symlink(dirname(__DIR__).'/u5admin/codeassets-migrate.inc.php',$root.'/u5admin/codeassets-migrate.inc.php');
+    if (!file_exists($root.'/u5admin/stylesheet-query.inc.php')) symlink(dirname(__DIR__).'/u5admin/stylesheet-query.inc.php',$root.'/u5admin/stylesheet-query.inc.php');
     if (!file_exists($root.'/r/runonce.php')) copy(dirname(__DIR__).'/r/runonce.php',$root.'/r/runonce.php');
     $previous=getcwd();chdir($root.'/u5admin');ob_start();
     try { include $root.'/u5admin/zr.php';return ob_get_contents(); }
