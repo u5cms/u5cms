@@ -86,6 +86,12 @@ echo json_encode($r===true ? true : $r->fetch_all(MYSQLI_ASSOC));
             "'·" + original_text + ";'," + str(status) + ")")
     content_column = 'content_d' if legacy else 'content_1'
     sql("INSERT INTO resources(name,typ," + content_column + ",lastmut) VALUES('overlap','p','" + original_text + "',1)")
+    asset_probe = ('<link rel="stylesheet" href="r/cssbase.css?theme=blue&amp;lang=fr#nav">'
+                   '<link rel="stylesheet" href="https://cdn.example.invalid/r/cssbase.css" "?rev=42">'
+                   '<link rel="stylesheet" href="styles/local.css?202612&amp;mode=wide">')
+    template_names = "('htmltemplate','htmltemplate!html')"
+    sql("UPDATE resources SET " + content_column + "=REPLACE(" + content_column
+        + ", '</head>', '" + asset_probe + "</head>') WHERE name IN " + template_names)
     before = records()
     expected = json.loads(json.dumps(before))
     if legacy:
@@ -161,6 +167,11 @@ return false;
                             'business_records_preserved': records() == expected,
                             'config_preserved': (site / 'config.php').read_bytes() == config_bytes,
                             'favicon_preserved': (site / 'favicon.ico').read_bytes() == favicon_bytes})
+            stored = sql("SELECT content_1 FROM resources WHERE deleted!=1 AND name IN " + template_names)
+            assert len(stored) == 1
+            for part in ('?theme=blue&amp;lang=fr#nav', 'https://cdn.example.invalid/r/cssbase.css?rev=42',
+                         'styles/local.css?202612&amp;mode=wide'):
+                assert part in stored[0]['content_1'], part
             for row in sql("SELECT headcsv,datacsv FROM formdata WHERE formname='overlap' ORDER BY id"):
                 assert row['headcsv'] == ('·content_delivery;·title_1;' if legacy else '·content_delivery;·title_d;'), row
                 assert row['datacsv'] == '·' + expected_text + ';', row
