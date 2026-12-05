@@ -89,6 +89,8 @@ echo json_encode($r===true ? true : $r->fetch_all(MYSQLI_ASSOC));
     asset_probe = ('<link rel="stylesheet" href="r/cssbase.css?theme=blue&amp;lang=fr#nav">'
                    '<link rel="stylesheet" href="https://cdn.example.invalid/r/cssbase.css" "?rev=42">'
                    '<link rel="stylesheet" href="styles/local.css?202612&amp;mode=wide">')
+    # The fixture has already completed the typed asset migration.
+    asset_probe = asset_probe.replace('r/cssbase.css', 'r/base.css')
     template_names = "('htmltemplate','htmltemplate!html')"
     sql("UPDATE resources SET " + content_column + "=REPLACE(" + content_column
         + ", '</head>', '" + asset_probe + "</head>') WHERE name IN " + template_names)
@@ -169,7 +171,7 @@ return false;
                             'favicon_preserved': (site / 'favicon.ico').read_bytes() == favicon_bytes})
             stored = sql("SELECT content_1 FROM resources WHERE deleted!=1 AND name IN " + template_names)
             assert len(stored) == 1
-            for part in ('?theme=blue&amp;lang=fr#nav', 'https://cdn.example.invalid/r/cssbase.css?rev=42',
+            for part in ('?theme=blue&amp;lang=fr#nav', 'https://cdn.example.invalid/r/base.css?rev=42',
                          'styles/local.css?202612&amp;mode=wide'):
                 assert part in stored[0]['content_1'], part
             for row in sql("SELECT headcsv,datacsv FROM formdata WHERE formname='overlap' ORDER BY id"):
