@@ -10,6 +10,8 @@ The strength comes from that whole chain. The software does not issue a certific
 
 **For** service owners, records officers, auditors and technical examiners. **Scope** the standard `saml-archive-v1` mode and `u5-form-1` envelope described in the [reference](reference.md). Deployment-specific archive writers and older local formats need their own documented checks.
 
+For installations with field encryption, follow [Examine a submission after form-data encryption](encrypted-form-data.md) to recover and verify the original from a transferred package.
+
 ## The chain an examiner should be able to follow
 
 ```mermaid

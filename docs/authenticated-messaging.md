@@ -21,6 +21,7 @@
 | Send, read or export a message | [Everyday use](authenticated-messaging/operations.md#send-and-handle-a-message) |
 | Test, update or recover the service | [Operations](authenticated-messaging/operations.md) |
 | Understand the evidence, archive or delivery journal | [Technical reference](authenticated-messaging/reference.md) |
+| Examine encrypted fields and rehearse retrieval from a records system | [Encrypted form data and recovery](authenticated-messaging/encrypted-form-data.md) |
 | Explain the evidence to a court or auditor and reproduce an examination | [Evidence for courts and audits](authenticated-messaging/evidence.md) |
 
 ## What happens to a message

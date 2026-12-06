@@ -98,6 +98,10 @@ Include `grc.php` within each protected form using the installation's existing t
 
 The legacy `$requiregooglerecaptchaonfrontendformsave = 'yes';` setting also requires server verification. Protected installations must supply current Turnstile keys. To deliberately disable verification, disable or remove both protection settings. The [protected-form release notes](https://github.com/u5cms/u5cms/blob/v12.9.5.13/docs/release-12.9.5.13.md#protected-forms) explain the compatibility boundary.
 
+## Optional stored-field encryption
+
+Some installations add a background job and a browser reader for encrypted responses. Staff can search decrypted fields and export a readable CSV in that reader. For coverage, timing and recovery, see [Examine a submission after form-data encryption](authenticated-messaging/encrypted-form-data.md).
+
 ## Optional archived sender evidence
 
 Ordinary forms can leave `$formSenderEvidenceRequired` unset or `'no'`. The separate `saml-archive-v1` mode requires an authenticated SAML archive, signing configuration, schema provisions and compatible append-only forms. Custom writers, payment submissions and per-user version-checked replacement flows need separate compatibility review and can be rejected by that mode.
