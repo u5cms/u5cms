@@ -31,6 +31,15 @@ function u5ProvisionPrepare($root,$name,$changes=null,$copyFrom=null,$createDir=
     if ($changes!==null) {
         $new=u5ProvisionSummary($changes);
         if ($old && $old===$new && !$new['fallback']) return;
+        // On an ordinary page edit, a reference present on both sides keeps
+        // the same access contribution. Keep ambiguous and legacy lookups conservative.
+        if ($old && $new['type']==='p' && $copyFrom===null && !$createDir
+            && !$old['fallback'] && !$new['fallback'] && empty($old['multiple'])
+            && $old['type']===$new['type'] && $old['policy']===$new['policy']
+            && $old['legacy']===$new['legacy'] && (int)($changes['deleted'] ?? 0)!==1) {
+            $summaries[0]['names']=array_diff($old['names'],$new['names']);
+            $new['names']=array_diff($new['names'],$old['names']);
+        }
         $summaries[]=$new;
     }
     if ($copyFrom!==null) {
