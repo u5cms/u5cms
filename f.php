@@ -5,8 +5,8 @@ $_GET['f']=str_replace('r/../r/','r/',$_GET['f']);
 
 $t=isset($_GET['t']) && is_scalar($_GET['t']) ? (int)$_GET['t'] : 0;
 if(!isset($_GET['t'])){
-$t=explode('?t=',$_SERVER['QUERY_STRING']);
-$t=explode('&',$t[1]);
+$t=explode('?t=',$_GET['f'],2);
+$t=explode('&',$t[1] ?? '',2);
 $t=$t[0];
 }
 
