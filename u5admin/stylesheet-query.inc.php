@@ -18,6 +18,7 @@ function u5RepairStylesheetQueries($source) {
 }
 
 function u5StylesheetExport($source,$stamp,$before,$after) {
+    if (stripos($source,'<link')===false) return str_replace($before,$after,$source);
     $parts=u5StylesheetParts($source);
     foreach ($parts as $i=>$part) {
         if ($i%2!==1 || stripos($part,'<link')!==0) {
