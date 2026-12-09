@@ -36,7 +36,9 @@ require __DIR__.'/evidence/configure.php';
     capture.write_text('#!/bin/sh\ncat > "$(mktemp "$U5_EVIDENCE_FIXTURE_DIR/received.XXXXXX")"\n')
     capture.chmod(0o700)
     env = dict(os.environ, U5_EVIDENCE_FIXTURE_DIR=tmp)
+    subprocess.run(["node", str(ROOT / "tests/evidence-offline.mjs"), tmp, "initialise"], check=True)
     subprocess.run([os.environ.get("U5_TEST_PHP", "php"), str(ROOT / "tests/evidence-installation.php")], env=env, check=True)
+    subprocess.run(["node", str(ROOT / "tests/evidence-offline.mjs"), tmp, "recover"], check=True)
     captures = list(private.glob("received.*"))
     archives = {item.name: item for item in (site / "fileversions/box-archives").glob("*.zip")}
     assert len(captures) == len(archives) == 2
