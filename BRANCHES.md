@@ -2,6 +2,8 @@
 
 See also the [12.9.5.15 sender-evidence release notes](docs/release-12.9.5.15.md). The [12.10.0 compatibility correction](https://github.com/u5cms/u5cms/blob/v12.10.0/docs/release-12.10.0.md) also applies to this development line.
 
+This line also includes the [12.10.40 evidence box](docs/authenticated-messaging/einrichten.md).
+
 ## Maintained branches
 
 The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). The numbered lines build on successive published predecessors.

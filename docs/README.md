@@ -1,5 +1,7 @@
 # u5CMS handbook
 
+[Install an evidence box and verify a filed archive](authenticated-messaging/einrichten.md)
+
 ## Summary
 
 If this is your first visit to the backend, start with [Create and publish your first page](first-page.md). It takes you from the page list to a saved page you can share. If you already have a site open, choose the task below that matches what you want to change.

@@ -1,5 +1,7 @@
 # Authenticated messaging: evidence for courts and audits
 
+[Install an evidence box and verify a filed archive](einrichten.md)
+
 [Documentation home](../README.md) · [Authenticated messaging](../authenticated-messaging.md) · [Setup](setup.md) · [Operations](operations.md) · [Reference](reference.md)
 
 ## Summary
