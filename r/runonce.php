@@ -644,6 +644,8 @@ unlink('../getcode.php');
 unlink('../story.php');
 unlink('../cookies.php');
 unlink('../js/jquery-3.3.1.min.js');
+require_once dirname(__DIR__).'/evidence/migrate.php';
+u5EvidenceMigrateSchema();
 include('../u5admin/putcss.inc.php');
 ?>
 <script>

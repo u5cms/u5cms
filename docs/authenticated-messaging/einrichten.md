@@ -1,107 +1,83 @@
-# Eine Evidence-Box einrichten und bis zur Ablage prüfen
+# Set up an evidence box and verify a filed archive
 
-Mit dieser Anleitung richtet ein Betreiber eine neue u5CMS-Box ein und verfolgt eine erfundene Meldung vom persönlichen Login bis zum wieder geöffneten Archivpaket. Für das Formular mit vollständiger E-Mail-Kopie braucht es einen vollständigen u5CMS-Release ab **12.10.22**. Die Beispiele verwenden einen separaten Testmandanten.
+[Handbook](../README.md) · [Standard form and receipt](setup.md#5-create-the-message-form) · [Examine the evidence](evidence.md)
 
-## 1. Komponenten vor der Installation bereitstellen
+## Summary
 
-| Komponente | Bezugsquelle und Inhalt | Woran erkennt man, dass sie bereit ist? |
-| --- | --- | --- |
-| u5CMS | Freigegebener Release mit [Evidence-Modul](../../form-evidence.inc.php), Formularhandlern und [CMS-Schema](../form-evidence-schema.sql). | CMS und Formulare funktionieren im neuen Mandanten. |
-| Identitätsanschluss | Föderationsbetrieb liefert SP-Registrierung, Vertrauensmetadaten, passende SimpleSAMLphp-Version und freigegebenes Authentisierungsniveau. | Ein persönliches Testkonto erhält am vorgesehenen SP genau die vereinbarten Attribute. |
-| SAML-Archivschreiber | Vom Integrationsbetrieb das passende SimpleSAMLphp-Modul mit Installationsschema beschaffen. Im hier beschriebenen Aufbau heisst der Filter `samlarchive:ArchiveResponse`. | Ein frisches Login hinterlegt genau die zugehörige Originalantwort in der Datenbank der neuen Box. |
-| Feldverschlüsselung | Vom Integrationsbetrieb die zusammengehörenden Versionen von Formdata-Plugin, API, Browserleser, CLI-Job und Archiv-Lesehilfen beziehen. | Eine verschlüsselte Testmeldung kann mit dem gesicherten Schlüsselpaket wieder gelesen werden. |
-| Kumulatives Archiv | Privates Betriebspaket mit ZIP-Worker, Versandtext, Archiv-README, Konfigurationsvorlage und kompatiblem Offline-Leser beschaffen. | Der Worker erzeugt ein verschlüsseltes Paket und protokolliert den Versand je Archivempfänger. |
+On a dedicated installation, a personal sign-in and an ordinary u5CMS form produce an authenticated submission. u5CMS 12.10.40 supplies the database migration, SAML archive filter, sender-evidence module, field encryption, cumulative archive worker and offline reader. Each site supplies its identity-provider registration, private configuration, secrets, approved destinations and scheduler. Allow at least one complete test from a fresh sign-in to retrieval from the receiving records system before opening the service.
 
-**Für den Nachbau aus einer bestehenden Installation** die freigegebenen Programmversionen, Installationsschemas und leeren Konfigurationsvorlagen übernehmen. Eine neue Box erhält eigene Mandantenwerte, leere Falltabellen, ein leeres Versandjournal und einen neuen Worker-Zustand. Für die Wiederherstellung einer bestehenden Box hingegen sind deren Originaldaten, historische Schlüssel und Versandzustand erforderlich. Der öffentliche CMS-Release enthält die drei Standorterweiterungen der letzten drei Tabellenzeilen nicht.
+**For** the administrator of a dedicated box and the records officer accepting its output. **Version** 12.10.40 or later. Earlier releases require site integrations for the SAML writer, field encryption and cumulative archive.
 
-## 2. Persönliches Login mit dem SAML-Original verbinden
+## Prepare a new installation or upgrade an existing box
 
-1. Eigenen HTTPS-Host und eigene CMS-Datenbank anlegen. Beim Identitätsanbieter die **Metadaten des neuen SP** registrieren. Entity-ID, Assertion Consumer Service (ACS), Zertifikat, Authsource, Identitätsprüfniveau und E-Mail-Attribut mit dem Föderationsbetrieb abgleichen. In u5CMS die zugehörige SimpleSAMLphp-Konfiguration und Authsource eintragen und den Mock-Login ausschalten. [SAML-Einrichtung](../saml.md)
-2. Falls eine vorgelagerte Zugangsschranke vorgesehen ist, diese gesondert konfigurieren. Sie öffnet den Weg zum persönlichen Login. Die Absenderzuordnung entsteht erst aus dessen validierter SAML-Antwort.
-3. Den Archivfilter in der zur SimpleSAMLphp-Version passenden Modulstruktur installieren und aktivieren. Das **vollständige Schema des Schreibers** in der Zieldatenbank bereitstellen. Der Schreiber speichert neben den vom CMS gelesenen Spalten weitere Metadaten. Das CMS-Migrationsskript aus Schritt 3 unten bedient einen anderen Zweck.
-4. Den Filter in der Verarbeitungskette der betreffenden SP-Authsource ergänzen. Beispiel für einen HTTP-POST-Anschluss mit diesem Modul, innerhalb des bestehenden `authproc`-Arrays. Die Priorität muss in der lokalen Kette frei sein. Der Filter benötigt die ursprüngliche POST-Antwort und den Zustand der validierten Anmeldung.
+1. Install the complete release and open the administration interface to run the normal database update. The shipped [migration](../../evidence/migrate.php) supplies the evidence column, mail journal and SAML archive table. It preserves existing cases. The evidence feature is off until configured.
+2. On an upgrade, retain the database, uploads, original SAML responses, historical signing keys, field key bundle, ZIP password, private worker state and previously retained archives together. Keep the **original site identifier** for existing encrypted rows. Point the new worker at the existing state and output directories to prevent a duplicate baseline. Stop the old scheduled jobs when handing over to the bundled worker. Remove the previous encryption UI include from the native Form data modification if one was installed. The bundled backend now loads the reader itself.
+3. Configure the existing SimpleSAMLphp service provider with the new site's HTTPS entity ID, callback, trusted identity-provider metadata, assurance policy and email attribute. Set the private u5CMS authsource and configuration directory as described in [SAML](../saml.md). Turn mock login off. Access through a preceding gateway still requires a personal SAML sign-in for sender evidence.
+4. Where that SP already archives original HTTP-POST responses in the [compatible schema](setup.md#2-provide-the-protected-saml-archive), keep the existing filter. For a new SP, make the bundled [samlarchive module](../../evidence/samlarchive/src/Auth/Process/ArchiveResponse.php) available as `modules/samlarchive` in SimpleSAMLphp 2.x (for example, a deployment symlink to the release's `evidence/samlarchive`). Enable `samlarchive` in the SP's `module.enable` configuration. Add the following entry at an unused priority inside this SP's `authproc` chain. Point `cmsConfigFile` at the same site configuration as u5CMS. The bundled filter checks its enable switch and authsource on each login. The trusted SP must invoke the filter whilst the validated response and its original POST are available. A CMS request after the redirect cannot recover the original response.
 
    ```php
    50 => [
        'class' => 'samlarchive:ArchiveResponse',
-       'cmsConfigFile' => '/srv/example/box/config_db.php',
+       'cmsConfigFile' => '/srv/example/box/config.php',
    ],
    ```
 
-5. Mit einem frischen persönlichen Login testen. Für die **Response-ID und den Issuer genau dieser Sitzung** sowie die konfigurierte Authsource die folgende lesende Abfrage ausführen. Die Beispielwerte ersetzen. Erwartet werden genau eine Zeile und zweimal der Wert 1. Den XML-Hash später mit der Formularmeldung vergleichen. Der Schreiber muss bei einem Archivierungsfehler die Anmeldung abbrechen.
+5. After activating the box in the next section, sign in with a test identity. For that session's response ID, issuer and authsource, expect exactly one row and both checks to return 1. Record the XML digest for comparison at submission.
 
    ```sql
-   SELECT id,
-          SHA2(saml_response_b64, 256) = saml_response_sha256 AS archiv_hash_ok,
-          FROM_BASE64(saml_response_b64) IS NOT NULL AS xml_dekodierbar,
+   SELECT id, SHA2(saml_response_b64, 256) = saml_response_sha256 AS archive_hash_ok,
+          FROM_BASE64(saml_response_b64) IS NOT NULL AS decodable,
           SHA2(FROM_BASE64(saml_response_b64), 256) AS xml_sha256
    FROM saml_response_archive
-   WHERE BINARY response_id = 'RESPONSE-ID'
-     AND BINARY idp_entity_id = 'ISSUER'
+   WHERE BINARY response_id = 'RESPONSE-ID' AND BINARY idp_entity_id = 'ISSUER'
      AND BINARY authsource = 'AUTHSOURCE';
    ```
 
-Der CMS-Leser erwartet eine lesbare Assertion und prüft die E-Mail aus XML, archivierten Attributen, aktiver Sitzung und CMS-Konto. Die Prüfung der IdP-Signatur erfolgt im SAML-Anschluss. Metadaten, Zertifikate und damalige Validierungsgrundlagen für eine spätere Prüfung aufbewahren. [Archivvertrag](setup.md#2-provide-the-protected-saml-archive)
+## Activate the box in config.php
 
-## 3. Absendernachweis und Formular einschalten
+Use the full `$u5EvidenceBox` example in [config.php.sample](../../config.php.sample), including the final `require`. Place it after the database and mail settings. Supply a fixed origin hostname. Set `private` to a private directory writable by the web and cron service account, and `key_dir` to a separate private directory for that box. Both must be outside the document root. For a new site create the directories with mode 0700 under the service account. Preserve ownership and permissions on an upgrade.
 
-1. In der **CMS-Datenbank** die bestehende Struktur kontrollieren. Aus dem [SQL-Skript](../form-evidence-schema.sql) die fehlenden Strukturen einmalig ergänzen: `formdata.sender_evidence_json` und `form_evidence_mail`. Ein bestehender Datenbestand bleibt erhalten.
-2. Einen eigenen zufälligen HMAC-Schlüssel erzeugen und ihn dem PHP-Webprozess über die geschützte Konfiguration bereitstellen. In der privaten `config.php` nach der Betreiberadresse den [vollständigen Konfigurationsblock](setup.md#4-configure-the-private-site-settings) einsetzen. Er setzt `saml-archive-v1`, prüft den Schlüssel, definiert erlaubte interne Formularadressen, lädt das Modul und ruft `u5EvidenceGuardEntry()` auf. Der Modus gilt für die ganze Installation. Bei Schlüsselwechseln die zur Verifikation früherer Fälle benötigten Schlüssel behalten.
-3. Das [native Formular samt Bestätigungsseite](setup.md#5-create-the-message-form) anlegen. Für die persönliche Erklärung einen Pflichtwert mit dem Erklärungstext vorsehen. Die freigegebenen Formular- und Hinweistexte je Sprache und Einsatzzeitraum versionieren. Für eine vollständige persönliche Kopie `em2cu=copy` und die [Kopierfelder](setup.md#optional-native-form-copy-121022-or-later) setzen. Den gewünschten Empfänger sichtbar bestätigen lassen, wenn die eingegebene Kontaktadresse vom Login abweichen darf.
+Provide a dedicated random HMAC signing secret to both the web and CLI processes (for example, 32 random bytes encoded as hexadecimal). Set `verification_keys` to the historical signing keys when rotating. Put a separately generated strong ZIP password in the private file named by `password_file`. Write the password itself on one line as UTF-8 without a byte order mark, quotes or a variable assignment. The worker strips trailing line endings. On a typical single-account Plesk subscription, the service account owns the file with mode 0600. Both processes must be able to read it. Retain recovery copies under separate custody. Configure the approved form destinations and the archive recipients independently. Inspect the existing mail transport with test recipients before enabling live addresses.
 
-| Versand bei einer Meldung | Aktivierung und Nachweis |
+Create the [native message form and confirmation page](setup.md#5-create-the-message-form). Version the declaration text for each language. For a full personal email copy, use `em2cu=copy` and the documented copy fields. A contact address entered by the sender can differ from the authenticated identity.
+
+| Delivery | Setting and evidence |
 | --- | --- |
-| Betreiber | `in2my=on` an `$mymail`, Journalrolle `admin`. |
-| Formularverantwortliche | `em2me=on` an das freigegebene `ouremail`, Journalrolle `owner`. Mindestens ein interner Weg muss aktiv sein. |
-| Persönliche Kopie | `em2cu=copy` mit Kontaktadresse, Journalrolle `receipt`. `on` liefert nur Referenzen. Die Kontaktadresse bleibt von der nachgewiesenen Identität unterscheidbar. |
-| Archivpaket | Eigene Empfängerliste im ZIP-Worker. Dieser Versand hat seinen eigenen Zustandsnachweis und kann zeitlich später erfolgen. |
+| Operator | `in2my=on` to `$mymail`, journal role `admin`. |
+| Form owner | `em2me=on` to an approved `ouremail`, role `owner`. Enable at least one internal route. |
+| Personal copy | `em2cu=copy` to the confirmed contact address, role `receipt`. |
+| Records archive | `archive_recipients` in private configuration. Each destination has a separate status in the archive worker's private journal. |
 
-## 4. Feldverschlüsselung und Archivversand in Plesk anschliessen
+## Set up field encryption and the scheduled tasks
 
-Die folgenden Namen und Zeitpläne gehören zur beschriebenen Referenzintegration. Absolute Pfade, Datenbank, Host und Benutzer auf den neuen Mandanten abbilden. Die Referenzimplementierung prüft zugelassene Hosts und Verzeichnisnamen und lädt Hilfsdateien über standortgebundene Pfade. Für einen neuen Host braucht es eine dafür konfigurierte Fassung von CLI-Job, API und Archiv-Worker. Vor dem ersten Lauf kontrollieren, welche Datenbank, welches Schlüsselverzeichnis und welchen Ausgabeordner jeder Prozess tatsächlich öffnet.
+Open **Form data** with higher administrative rights. Initialise a new field key bundle once, or restore the original bundle for existing cases. Back up both `keys.json` and `public.pem`. The decryption password alone cannot reconstruct a lost private key. Encryption uses the site's OpenSSL executable, PHP OpenSSL and mysqli. The archive also needs ZipArchive with AES-256 support and permission to take database read locks for a consistent snapshot.
 
-**Feldverschlüsselung**
-
-1. Laufzeitdateien der Erweiterung im vorgesehenen `fd-encryption/` installieren. Im nativen CMS-Einstieg `modify!formdata2!php` den vom Paket gelieferten Aufruf von `../fd-encryption/ui.js` in jeder verwendeten Sprache ergänzen. In der bestehenden privaten `config.php` den Block `$formdataEncryption` der Erweiterung übernehmen. `site`, `database`, `root` und `key_dir` müssen zusammenpassen. Für eine reine Evidence-Box gelten in dieser Fassung `enabled=true`, `forms='*'`, `proof=true` und `min_age_seconds=180`.
-2. Über den geschützten Formdata-Dialog für einen neuen Schlüsselbestand einmal initialisieren oder das für diesen Bestand freigegebene Schlüsselpaket wiederherstellen. Schlüsselverzeichnis ausserhalb des Webroots ablegen, Zugriff auf den Betriebsbenutzer begrenzen, `keys.json` und `public.pem` gesichert aufbewahren. Das Entschlüsselungsgeheimnis allein stellt das zufällig erzeugte Schlüsselpaar nicht wieder her.
-3. Unter **Geplante Aufgaben** als Abonnementsbenutzer eine PHP-Aufgabe für `fd-encryption/cron.php` mit dem **absoluten CMS-Wurzelpfad als Argument** erfassen. Referenzbetrieb: PHP 8.4, jede Minute. Zuerst mit einer erfundenen, mindestens 180 Sekunden alten Meldung und zusätzlichem Argument `--check-only` prüfen. Der Probelauf muss die Testzeile zählen. Anschliessend regulär ausführen. Nachweisen, dass Daten, IP, Konto und vorhandener Originalnachweis verschlüsselt vorliegen und der berechtigte Leser das Original bytegenau zurückgewinnt. Ein erfolgreicher Prozess-Exit allein genügt nicht: ohne initialisiertes Schlüsselpaket kann der Job ohne Bearbeitung enden.
-
-**Kumulatives ZIP**
-
-1. `archive-worker.php`, `mail-text.php`, `README-archive.txt` und `config.private.php` im privaten Betriebsverzeichnis installieren. Der Worker benötigt die zur Feldverschlüsselung passenden Archiv-Hilfsdateien und den Offline-Leser. Den Datenbankzugriff auf die benötigten Tabellen einschliesslich Lesesperren für konsistente Exporte prüfen. PHP-CLI muss das Datenbankmodul und ZipArchive mit AES-256-Unterstützung laden können.
-2. In der privaten Worker-Konfiguration `origin`, `root`, `database`, `private` (Zustand), `out` (Archive), `recipients` und `max_mail_bytes` setzen. `evidence_key` sowie gegebenenfalls `verification_keys` aus der Schlüsselverwaltung der Box beziehen. `password` aus der geschützten Passwortdatei des Betriebspakets laden (im Referenzaufbau `archive-password` neben `config.private.php`). Der Worker muss Zustand und Ausgabe schreiben können. Beim Ausgabeziel unter `fileversions/box-archives` den direkten Webzugriff sperren und mit einer harmlosen Testdatei prüfen.
-3. In Plesk eine **zweite** geplante PHP-Aufgabe für den privaten `archive-worker.php` anlegen. Referenzbetrieb: als Abonnementsbenutzer alle fünf Minuten, ohne CMS-Pfadargument. Mit kontrollierten Testpostfächern einmal manuell starten. Der erste Lauf mit Meldungen erstellt ein kumulatives Ausgangspaket. Weitere neue Meldungen und nachträglich hinzugekommene Mailereignisse können weitere Pakete auslösen. Absender, Empfänger, Grössengrenze und den tatsächlichen Eingang des Anhangs prüfen. Einen zweiten Lauf ohne neue Meldung oder Journaländerung ausführen und kontrollieren, dass kein identischer Versand erneut startet.
-
-Beispiel für die beiden Aufrufe als Betriebsbenutzer. Der erste Aufruf prüft lesend. Der zweite kann ein neues ZIP **versenden**. Vorher Testpostfächer konfigurieren. Die Pfade müssen aus Sicht der geplanten Aufgabe erreichbar sein.
+In **Plesk → Scheduled Tasks**, use the site's PHP CLI under the same subscription account as the site. The following examples use the absolute installation path. Schedule the first command every minute and the second every five minutes.
 
 ```sh
-/opt/plesk/php/8.4/bin/php /srv/example/box/fd-encryption/cron.php /srv/example/box --check-only
-/opt/plesk/php/8.4/bin/php /srv/example/private/archive-v1/archive-worker.php
+php /srv/example/box/evidence/cron.php encrypt
+php /srv/example/box/evidence/cron.php archive
 ```
 
-## 5. Eine Meldung bis ins Dossier und zurück verfolgen
+On a test row at least 180 seconds old, first use `--check-encryption` in place of `encrypt` to perform a read-only comparison. After encryption, use Form data to decrypt and compare the original fields. A successful cron run records a heartbeat. While it is less than five minutes old, page requests leave collection to cron. If there is no heartbeat, or the next run is overdue, the next dynamic CMS request checks for pending archives after the response. The request and cron share the same lock, retained files and per-recipient delivery state. Static file downloads do not run PHP.
 
-| Schritt | Erwartetes Ergebnis für denselben Testfall |
-| --- | --- |
-| Absenden | Nach frischem persönlichen Login einen eindeutigen erfundenen Satz einmal absenden. Im Formdata-HTML Meldungs-ID, Archiv-ID, XML-SHA-256 und Vergleich der Adressen ablesen. Vor der Feldverschlüsselung steht dort `verified`. Danach den vorgesehenen Leser verwenden. |
-| Original prüfen | Den [mitgelieferten Prüfer und das CLI-Beispiel](evidence.md#copy-and-run-check-of-one-envelope) mit dem wiedergewonnenen Original und getrennt verwaltetem HMAC-Schlüssel verwenden. Die verifizierten Felder `head_b64` und `data_b64` dekodieren. Testsatz, Formular, Konto, Archiv-ID und XML-Hash mit Formular und Login aus Schritt 2 vergleichen. |
-| Formularmails zuordnen | Für jede im verifizierten Original erwartete Rolle die Journalereignisse über dieselbe Meldungs-ID und Versuch-ID zuordnen und ihren [Ereignis-HMAC](reference.md#notification-roles) prüfen. Die tatsächlich empfangenen Mails über beide Referenzen abgleichen. Im Kopiermodus zusätzlich Betreff und Text der Originalmail nach dem Referenzvorspann mit der geschützten Kopie vergleichen. |
-| ZIP-Versand verfolgen | SHA-256 über die fertige ZIP-Datei bilden. Mit Versandangabe und Empfängerliste abgleichen. Im Mailtransport je Archivempfänger den Vorgang über Message-/Queue-ID, Adresse und Zeit verfolgen, bei Postfix z. B. bis `status=sent` mit der SMTP-Antwort der Gegenstelle. Den tatsächlichen Eingang gesondert feststellen. |
-| Ablage nachweisen | Empfangenes ZIP und Begleitmail im vorgesehenen GEVER-Dossier bzw. Records-System ablegen. Dossier-/Dokumentreferenz festhalten. Das ZIP **aus diesem Dossier neu herunterladen** und den SHA-256 mit dem beim Versand gesicherten Wert vergleichen. |
-| Fall zurücklesen | Zurückgeholtes ZIP lokal öffnen. Alle im `manifest.sha256.json` verzeichneten Mitglieder auf Länge und SHA-256 prüfen. Die Meldung im Offline-Leser öffnen, gegebenenfalls das Feld-Schlüsselpaket entsperren. Original, verknüpftes SAML-XML, Mailereignisse und allfällige Originalanhänge erneut prüfen. Den Bestand mit dem Ausgangsinventar abgleichen. [Rückleseprobe](encrypted-form-data.md#rehearse-recovery-from-the-receiving-system) |
+By default the encrypted ZIP is retained in `fileversions/box-archives/` beneath the CMS root. The release includes an Apache access rule for this directory. Check that a harmless test file cannot be retrieved directly, including through an nginx static-file route. Where the server does not enforce this rule, set `out` to an existing private directory outside the document root. The server copy and the mail attachment share the name `<origin>_cumulative_<YYYYMMDD-HHMMSS>_<id8>.zip`. The [archive worker](../../evidence/archive-worker.php) combines the configured origin hostname, the UTC creation time and the first eight hexadecimal characters of the trigger's SHA-256 digest. For each archive, compare the retained file name and SHA-256 with `state.json` in the private state directory. The first run with retained submissions produces one cumulative baseline. Run again with unchanged data and check that no second copy is sent.
 
-Meldungs-ID und Datenbank-Zeilennummer haben verschiedene Aufgaben. Für die Formularmails gilt die 32-stellige hexadezimale Meldungs-ID aus dem Original. Diese Abfrage zeigt die Versuche ohne Nachrichtentext. Den Platzhalter durch die Test-ID ersetzen.
+## Trace a submission to the receiving system and back
 
-```sql
-SELECT role_name, attempt_id, event_state, created_utc
-FROM form_evidence_mail
-WHERE evidence_id = '0123456789abcdef0123456789abcdef'
-ORDER BY role_name, attempt_id, created_utc, event_state = 'started' DESC;
-```
+1. From a fresh test login submit a unique invented sentence. Match the submission ID, archive ID and XML SHA-256 with the archived login. Before field encryption the evidence view should report `verified`. Afterwards use the authorised reader.
+2. Verify the original with the [byte-level examination procedure](evidence.md#copy-and-run-check-of-one-envelope). Decode the verified `head_b64` and `data_b64`. Compare the sentence, form and account.
+3. For each expected form-mail role, correlate the submission and attempt IDs. Verify the [event HMAC](reference.md#notification-roles) and compare the received messages with those references. For a full personal copy, compare the subject and the body after the transport reference prefix.
 
-### Paket und Manifest nachrechnen
+   ```sql
+   SELECT role_name, attempt_id, event_state, created_utc FROM form_evidence_mail
+   WHERE evidence_id = '0123456789abcdef0123456789abcdef'
+   ORDER BY role_name, attempt_id, created_utc, event_state = 'started' DESC;
+   ```
 
-Den Hash der **gesamten** zurückgeholten ZIP-Datei beispielsweise mit `sha256sum fall.zip` ermitteln. Nach dem Vergleich mit dem Versandwert das AES-ZIP in ein leeres, zugriffsgeschütztes Verzeichnis entpacken. Das folgende Beispiel aus dessen Wurzel ausführen. Es prüft die Dateiliste, die Längen und die SHA-256-Werte des Referenzformats. Die Manifestdatei selbst ist über den zuvor verglichenen ZIP-Hash erfasst.
+4. Hash the actual ZIP. For each archive recipient correlate the mail transport's queue or message ID, address, timestamp and remote SMTP response. Record the receiving mailbox's copy separately. Compare its attachment digest with the retained ZIP digest.
+5. File the received ZIP and covering message in the designated records system (GEVER). Record its dossier and document references. **Download the ZIP again from that dossier** and compare its SHA-256 with the original transfer digest.
+6. Extract the retrieved AES archive into an empty protected directory. Open the submission's offline reader, unlock the field key if required, and compare original fields, linked SAML XML, mail events and attachments with the expected inventory. Verify the package members from its root:
 
 ```sh
 python3 - <<'CHECK'
@@ -113,23 +89,23 @@ manifest = Path("manifest.sha256.json")
 entries = json.loads(manifest.read_text(encoding="utf-8"))
 actual = {p.as_posix() for p in Path(".").rglob("*") if p.is_file()}
 if actual != set(entries) | {manifest.name}:
-    raise SystemExit("Dateiliste weicht vom Manifest ab")
+    raise SystemExit("File inventory differs from the manifest")
 for name, expected in entries.items():
     path = Path(name)
     if path.stat().st_size != expected["bytes"]:
-        raise SystemExit(f"Falsche Länge: {name}")
+        raise SystemExit(f"Incorrect length: {name}")
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     if digest.hexdigest() != expected["sha256"]:
-        raise SystemExit(f"Falscher SHA-256: {name}")
-print(f"{len(entries)} Dateien geprüft")
+        raise SystemExit(f"Incorrect SHA-256: {name}")
+print(f"{len(entries)} files verified")
 CHECK
 ```
 
-### Wenn ein Nachweis fehlt
+## Investigate a missing archive
 
-Fehlt nach dem Login die Archivzeile, zuerst Authsource, Bindung, Filter, Zieldatenbank und Filterprotokoll prüfen. Ist die Meldung gespeichert, aber eine Mail unbestätigt, unter derselben Meldungs-ID im Journal und im Mailtransport weitersuchen. Bei einem fehlenden ZIP die separate Archivaufgabe, ihr PHP, die Lesbarkeit des ZIP-Geheimnisses, das Ausgaberecht und den privaten Worker-Zustand prüfen. Bei `started`, `unconfirmed` oder `blocked-size` pro Empfänger klären, was bereits versandt wurde. Ein Nachversand verwendet das vorhandene Paket und seine Prüfsumme. Das Zurücksetzen des gesamten Zustands kann ältere Sendungen erneut auslösen.
+An empty archive directory means there is no retained ZIP at that location. Check the scheduled command, PHP binary, password-file readability, private state directory, output permissions and the worker's actual error. After a submission, compare the independently maintained form-mail journal and archive journal. A successful form email does not establish archive creation or delivery. For `started`, `unconfirmed` or `blocked-size`, reconcile each recipient before resending the **same retained file**. Resetting the entire state can replay earlier deliveries.
 
-Im geschützten Abnahmeprotokoll je Box Release und Erweiterungsversionen, Testreferenzen, Ergebnis je Mailweg, Paket-Hash, Dossierreferenz und Ergebnis der Rückleseprobe festhalten. Mit einem abgelaufenen Login, einer vom CMS-Konto abweichenden Identität im Testarchiv und einem falschen Entschlüsselungswert auf Testdaten auch die jeweiligen Fehlerfälle aus den [Betriebsprüfungen](operations.md#check-before-going-live) nachvollziehen. Bei historischen Zeilen ohne ursprünglichen Absendernachweis bleibt dieser Umstand auch nach erfolgreicher Archivierung sichtbar.
+Record the release, test references, transport outcome for each destination, package digest, dossier reference and recovery result. Also exercise an expired session, an inconsistent archived identity and an incorrect decryption password on test data. A legacy row without an original sender envelope remains identifiable as such. See [operational checks](operations.md#check-before-going-live).

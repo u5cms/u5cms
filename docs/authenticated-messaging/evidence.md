@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Authenticated messaging](../authenticated-messaging.md) · [Setup](setup.md) · [Operations](operations.md) · [Reference](reference.md)
 
-[Eine Evidence-Box einrichten und bis zur Ablage prüfen (Deutsch)](einrichten.md)
+[Set up an evidence box and verify a filed archive](einrichten.md)
 
 ## Summary
 
