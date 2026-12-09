@@ -1,4 +1,5 @@
 """Exercise the HTML form offered by the code editor in a disposable CMS."""
+import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
@@ -68,7 +69,7 @@ def check_code_editor(site, request, sql):
     previous_config = config.read_bytes()
     try:
         config.write_bytes(previous_config + b"\n$checksaveversionconflictinbackend='all';\n")
-        for text in ('/* CSS saved through the real form */', ''):
+        for text in ('body { background: url(icon.svg) }', ''):
             current = open_form()
             stored_revision = sql('SELECT lastmut FROM resources' + where)[0]['lastmut']
             assert int(current.fields['coco']) == int(stored_revision)
@@ -81,7 +82,7 @@ def check_code_editor(site, request, sql):
             assert version == row
             output = (site / 'r' / 'editorsample.css').read_bytes()
             if text:
-                assert text.encode() in output
+                assert re.fullmatch(rb'\xef\xbb\xbfbody \{ background: url\(icon\.svg\?u5v=[0-9]{10}\) \}', output)
             else:
                 assert not output.removeprefix(b'\xef\xbb\xbf').strip()
         status, body = submit(old_form, '/* stale edit */')
