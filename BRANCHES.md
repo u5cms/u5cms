@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.39](docs/release-12.10.39.md) | Keep unchanged public images available during page edits |
 | [12.10.38](docs/release-12.10.38.md) | Show the last edit time and operator on PIDVESA resource names |
 | [12.10.37](docs/release-12.10.37.md) | Skip HTML link parsing for code without link tags |
 | [12.10.36](docs/release-12.10.36.md) | Preserve stylesheet query parameters during upgrades |
