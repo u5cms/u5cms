@@ -636,6 +636,8 @@ while ($template=mysql_fetch_assoc($templates)) {
 
 
 if ($templateChanged) u5CodeAssetExport(dirname(__DIR__));
+require_once dirname(__DIR__).'/evidence/migrate.php';
+u5EvidenceMigrateSchema();
 $u5CodeMigrationComplete=true;
 } catch (Throwable $u5MigrationError) {
     if (!headers_sent()) http_response_code(500);
