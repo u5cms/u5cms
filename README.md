@@ -1,5 +1,7 @@
 # u5CMS 16.0.0 · Standard design
 
+[Bundled evidence box and archive verification](docs/authenticated-messaging/einrichten.md)
+
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
 ## Documentation and tutorials
