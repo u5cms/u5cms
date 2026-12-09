@@ -21,9 +21,7 @@ try {
   $pub=fdp_unb64($bundle['pub']??'');if(($bundle['kid']??'')!==substr(hash('sha256',$pub),0,16)||($priv['aad']??'')!=='agov-fdkeys-1|'.$bundle['kid'])throw new RuntimeException('Invalid key identity');
   $pem="-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode($pub),64,"\n")."-----END PUBLIC KEY-----\n";$pkey=openssl_pkey_get_public($pem);
   if(!$pkey||openssl_pkey_get_details($pkey)['bits']!==3072)throw new RuntimeException('Invalid public key');
-  if(!is_dir($c['key_dir']))mkdir($c['key_dir'],0700,true);
-  $f=fopen($c['key_dir'].'/public.pem','xb');if(!$f)throw new RuntimeException('Cannot create public key');fwrite($f,$pem);fclose($f);chmod($c['key_dir'].'/public.pem',0600);
-  $tmp=$c['key_dir'].'/keys.json.new';$f=fopen($tmp,'xb');if(!$f)throw new RuntimeException('Cannot create key bundle');fwrite($f,fdp_json($bundle));fclose($f);chmod($tmp,0600);if(!rename($tmp,$c['key_dir'].'/keys.json'))throw new RuntimeException('Cannot commit key bundle');
+  fdp_initialise_keys($c['key_dir'], $bundle, $pem);
   echo fdp_json(['initialized'=>true,'kid'=>$bundle['kid']]);exit;
  }
  if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET')throw new RuntimeException('Read only');
