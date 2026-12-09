@@ -11,10 +11,41 @@ function fdp_options():array {
     }
     return $c;
 }
+// Commit the recoverable bundle before publishing its derived public key.
+function fdp_initialise_keys(string $directory, array $bundle, string $pem): void {
+    $lock = fopen($directory.'/initialise.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Cannot lock the private key directory');
+    try {
+        if (file_exists($directory.'/keys.json') || file_exists($directory.'/public.pem')) {
+            throw new RuntimeException('The field key already exists');
+        }
+        fdp_publish_key_file($directory, 'keys.json', fdp_json($bundle));
+        fdp_publish_key_file($directory, 'public.pem', $pem);
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+function fdp_publish_key_file(string $directory, string $name, string $data): void {
+    $tmp = tempnam($directory, '.field-key-');
+    if ($tmp === false) throw new RuntimeException('Cannot create private key file');
+    try {
+        if (file_put_contents($tmp, $data) !== strlen($data) || !chmod($tmp, 0600)
+            || !rename($tmp, $directory.'/'.$name)) {
+            throw new RuntimeException('Cannot commit private key file');
+        }
+    } finally {
+        if (is_file($tmp)) unlink($tmp);
+    }
+}
 function fdp_keys(array $c):array {
     $file=$c['key_dir'].'/keys.json';if(!is_file($file))throw new RuntimeException('Encryption key not initialized');
     $keys=json_decode(file_get_contents($file),true,16,JSON_THROW_ON_ERROR);
     if(($keys['format']??'')!=='agov-fdkeys-1')throw new RuntimeException('Key format unavailable');
+    $publicFile = $c['key_dir'].'/public.pem';
+    $pem = "-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode(fdp_unb64($keys['pub'])), 64, "\n")."-----END PUBLIC KEY-----\n";
+    if (!is_file($publicFile)) fdp_publish_key_file($c['key_dir'], 'public.pem', $pem);
+    if (file_get_contents($publicFile) !== $pem) throw new RuntimeException('The public key differs from the retained bundle');
     return $keys;
 }
 function fdp_database(array $c):mysqli {
