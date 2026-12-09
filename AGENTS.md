@@ -53,3 +53,5 @@ identifiers, private contacts, internal work orders, correspondence, ticket
 instructions and internal acceptance or deployment decisions out of public
 texts. Record private project coordination outside this repository. Apply this
 rule to checkpoints and validation reports as well as handbook pages.
+
+Write public repository descriptions, handbook prose, release notes, issue and pull request titles and descriptions, and maintainer comments in British English. Preserve literal interface labels, identifiers, file paths and language-specific test data. See the [documentation guide](docs/documentation-guide.md).

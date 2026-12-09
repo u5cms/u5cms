@@ -4,7 +4,7 @@
 
 ## Summary
 
-Prepare the SAML response archive first. Then add the two CMS database structures, configure the secret HMAC key and recipients, and publish a standard message form. Test the complete route with fresh authentication before enabling public submissions. All examples use reserved addresses; replace them with your own values.
+For the complete box on 12.10.40 or later, follow the [bundled installation and verification procedure](einrichten.md). For a sender-evidence-only installation, prepare the SAML archive, check the CMS schema, configure the secret HMAC key and recipients, and publish a standard message form. Test the complete route with fresh authentication before enabling public submissions. All examples use reserved addresses; replace them with your own values.
 
 **For** installation administrators and form authors. **Version** u5CMS 12.10.0 and later for the workflow described here.
 
@@ -27,7 +27,7 @@ Retain the deployment's existing SAML settings. In particular, `$u5samlsspconfig
 
 ## 2. Provide the protected SAML archive
 
-**This is a prerequisite supplied by the identity integration. u5CMS does not install an archive writer or create this table.** Give the following contract to the person maintaining the SAML integration.
+The trusted identity integration writes each validated original response. From 12.10.40 the release supplies the filter and database migration. Earlier releases need an externally supplied writer and archive table. Give the following contract to the person maintaining the service provider.
 
 The integration must archive the original response associated with a successfully authenticated service-provider session. Authentication and signature validation belong to that trusted integration. Capture the original response before it is discarded; do not manufacture a replacement response from session attributes.
 
@@ -56,11 +56,11 @@ SHOW COLUMNS FROM formdata LIKE 'sender_evidence_json';
 SHOW TABLES LIKE 'form_evidence_mail';
 ```
 
-Use the applicable statements in [`form-evidence-schema.sql`](../form-evidence-schema.sql):
+In 12.10.40 the ordinary update runs this migration. On earlier releases only, use the applicable statements in [`form-evidence-schema.sql`](../form-evidence-schema.sql):
 
 1. If the evidence column is absent, add the nullable `MEDIUMTEXT` column shown there. Preserve a compatible existing column and its contents.
 2. If the mail journal is absent, create it using the supplied `CREATE TABLE` statement. If present, compare its definition with the supplied schema.
-3. Preserve the existing storage engine of `formdata`. There is no automatic migration, and existing records are not assigned retrospective evidence.
+3. Preserve the existing storage engine of `formdata`. Existing records retain their original evidence status.
 
 Do not run the whole file repeatedly: its `ALTER TABLE` and `CREATE TABLE` statements are deliberately explicit, one-time changes.
 

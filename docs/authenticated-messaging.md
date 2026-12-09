@@ -1,12 +1,14 @@
 # Authenticated messaging with sender evidence
 
+[Install an evidence box and verify a filed archive](authenticated-messaging/einrichten.md)
+
 [Documentation home](README.md)
 
 ## Summary
 
 - Receive a message through a standard u5CMS form and retain an integrity-protected snapshot of its original contents and authenticated sender.
-- Use **u5CMS 12.10.0 or later**, a working SimpleSAMLphp login and a protected archive of the authenticated SAML responses. The archive requires a deployment-specific integration.
-- An administrator prepares the database, sets `saml-archive-v1` in the private `config.php`, supplies a secret HMAC key and approves internal recipients.
+- Use **u5CMS 12.10.0 or later**, a working SimpleSAMLphp login and a protected archive of the authenticated SAML responses. From 12.10.40 the release supplies the archive filter for the trusted service provider.
+- On 12.10.40 the normal database update supplies the schema. An administrator enables the bundled box or sets `saml-archive-v1` in the private `config.php`, supplies a secret HMAC key and approves internal recipients.
 - Staff read messages in the existing form-data views. A contact address entered in the form can differ from the authenticated account; the comparison is recorded explicitly.
 - Complete the [setup](authenticated-messaging/setup.md) and [acceptance checks](authenticated-messaging/operations.md#check-before-going-live) before opening the service. Email transport acceptance does not confirm receipt in an inbox.
 
