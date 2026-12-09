@@ -217,6 +217,19 @@ $u5samlinfrontend = 'yes';
 $u5samlinfrontendyesenforcedifloginformsgetudoesnotcontain='thatstring';
 */
 
+// Optional bundled evidence box (12.10.40+). Configure a dedicated installation.
+ // See docs/authenticated-messaging/einrichten.md for the complete setup and cron commands.
+ // $u5EvidenceBox = [
+ //     'enabled' => true, 'origin' => 'box.example.org',
+ //     'private' => '/srv/private/example-box/state',
+ //     'key_dir' => '/srv/private/example-box/field-keys',
+ //     'password_file' => '/srv/private/example-box/zip-password',
+ //     'signing_key' => getenv('U5_FORM_EVIDENCE_KEY'),
+ //     'form_recipients' => [$mymail, 'messages@example.org'],
+ //     'archive_recipients' => ['records@example.org'],
+ // ];
+ // require __DIR__.'/evidence/configure.php';
+
 // Optional authenticated form evidence. Leave unset or 'no' for normal sites.
 // $formSenderEvidenceRequired = 'saml-archive-v1';
 // Set formSenderEvidenceSigningKey in the private site configuration.

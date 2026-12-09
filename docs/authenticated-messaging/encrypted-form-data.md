@@ -4,7 +4,7 @@
 
 ## Summary
 
-Use this procedure when a site encrypts stored form fields after submission and exports cases to a records system. The sender-evidence envelope comes from u5CMS. Field encryption, the cumulative archive writer and its offline reader are site integrations. Installing u5CMS alone does not install them. Check the format and readers supplied by the installation before relying on an export.
+Use this procedure when a site encrypts stored form fields after submission and exports cases to a records system. The sender-evidence envelope comes from u5CMS. From 12.10.40 the optional [bundled evidence box](einrichten.md) supplies field encryption, the cumulative archive writer and its offline reader. Earlier releases use site integrations. Check the format and readers supplied by the installation before relying on an export.
 
 **For** authorised case handlers, installation administrators and records officers. To examine a case, obtain the retained package from the receiving records system, its independently recorded digest, the matching offline reader and authorised access to the historical decryption and HMAC verification facilities.
 
