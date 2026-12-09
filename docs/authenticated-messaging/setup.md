@@ -2,6 +2,8 @@
 
 [Documentation home](../README.md) · [Authenticated messaging](../authenticated-messaging.md) · [Operations](operations.md) · [Reference](reference.md)
 
+[Eine Evidence-Box einrichten und bis zur Ablage prüfen (Deutsch)](einrichten.md)
+
 ## Summary
 
 Prepare the SAML response archive first. Then add the two CMS database structures, configure the secret HMAC key and recipients, and publish a standard message form. Test the complete route with fresh authentication before enabling public submissions. All examples use reserved addresses; replace them with your own values.

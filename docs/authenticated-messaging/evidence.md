@@ -2,6 +2,8 @@
 
 [Documentation home](../README.md) · [Authenticated messaging](../authenticated-messaging.md) · [Setup](setup.md) · [Operations](operations.md) · [Reference](reference.md)
 
+[Eine Evidence-Box einrichten und bis zur Ablage prüfen (Deutsch)](einrichten.md)
+
 ## Summary
 
 An authenticated submission can provide useful evidence because a later examiner can inspect **the original message, the authenticated login associated with it, and the history of its preservation**. u5CMS binds the stored message snapshot to a specific archived SAML response and protects that combination with HMAC-SHA-256. This makes an unexplained change detectable when a valid original, the required keys and the surrounding records remain available.
