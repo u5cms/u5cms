@@ -1,6 +1,7 @@
 """Exercise normal editor and upload paths, followed by direct Apache authorisation."""
 from pathlib import Path
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 import base64, http.cookiejar, json, os, re, shutil, socket, subprocess, tempfile, time
 import urllib.error, urllib.parse, urllib.request
 from fixture_environment import ensure_fixture_environment
@@ -51,7 +52,25 @@ with tempfile.TemporaryDirectory(prefix='u5-http-acl-') as tmp:
         router.write_text("""<?php $p=realpath($_SERVER['DOCUMENT_ROOT'].parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH));
 if (!$p || !is_file($p)) return false;
 if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;""")
-        with server([php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],'-S','127.0.0.1:'+str(port),'-t',str(site),str(router)],site,port):
+        def php_server(listen_port):
+            cmd=[php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],
+                 '-S','127.0.0.1:'+str(listen_port),'-t',str(site),str(router)]
+            return server(cmd,site,listen_port)
+        editor=site/'provision-changes.inc.php'
+        hook="foreach ($targets as $target) u5ProvisionGuard($root,(string)$target,$createDir && ($target===$name || $target==='v'.$name));"
+        code=editor.read_text()
+        assert code.count(hook)==1
+        editor.write_text(code.replace(hook,hook+"""
+        $pause=$root.'/fixture-pause';
+        if (is_file($pause)) {
+            touch($pause.'.ready');
+            $deadline=microtime(true)+12;
+            while (is_file($pause) && microtime(true)<$deadline) {usleep(10000);clearstatcache();}
+            if (is_file($pause)) throw new RuntimeException('Fixture pause timed out.');
+        }"""))
+        pause=site/'fixture-pause'
+        ready=site/'fixture-pause.ready'
+        with php_server(port):
             def get(path):return fetch(port,path,opener=opener)
             target = 'index.php?c=sample&l=fr'
             login_page = get('/index.php?c=_login&' + urllib.parse.urlencode({'u': target}))[1]
@@ -108,19 +127,60 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
             status,body,_=fetch(port,'/saml/autointranetenroll.php?'+query)
             check(status==200 and b'parent.loginsave()' in body,'returning member proceeds despite legacy running marker')
             # Leave the file private for the actual web server below.
-        apache=os.environ.get('U5_TEST_APACHE')
+        apache=os.environ.get('U5_TEST_APACHE') or shutil.which('apache2')
+        if os.environ.get('GITHUB_ACTIONS') and not apache:
+            raise RuntimeError('Apache is required for the direct media access regression')
         if apache:
             apache_port=freeport()
             mods=Path(os.environ.get('U5_TEST_APACHE_MODULES','/usr/lib/apache2/modules'))
+            file_port=freeport()
             conf=tmp/'apache.conf'
             modules={'mpm_prefork':'mpm_prefork','authz_core':'authz_core','authz_host':'authz_host','access_compat':'access_compat','authn_core':'authn_core','auth_basic':'auth_basic','authn_file':'authn_file','authz_user':'authz_user'}
+            modules.update(proxy='proxy', proxy_http='proxy_http')
             conf.write_text('\n'.join([f'ServerRoot "{tmp}"',f'PidFile "{tmp}/http.pid"',f'ErrorLog "{tmp}/apache.log"','ServerName localhost',f'Listen 127.0.0.1:{apache_port}',f'DocumentRoot "{site}"']+
-                [f'LoadModule {key}_module "{mods}/mod_{value}.so"' for key,value in modules.items()]+[f'<Directory "{site}">','AllowOverride All','Require all granted','</Directory>']))
-            with server([apache,'-X','-f',str(conf)],site,apache_port):
+                [f'LoadModule {key}_module "{mods}/mod_{value}.so"' for key,value in modules.items()]+[f'<Directory "{site}">','AllowOverride All','Require all granted','</Directory>',
+                f'ProxyPass /f.php http://127.0.0.1:{file_port}/f.php']))
+            with php_server(port), php_server(file_port), server([apache,'-X','-f',str(conf)],site,apache_port):
                 status,body,_=fetch(apache_port,'/r/aclfile/aclfile_de.pdf')
                 check(status==401 and b'%PDF' not in body,'Apache enforces private file on direct URL')
                 reader='Basic '+base64.b64encode(b'reader:example').decode()
                 status,body,_=fetch(apache_port,'/r/aclfile/aclfile_de.pdf',{'Authorization':reader})
                 check(status==200 and body.startswith(b'%PDF'),'Apache serves the file to an authorised reader')
+                # The anonymous HTTP requests run while the real editor holds its ticket,
+                # before the database write. Only the disposable fixture is instrumented.
+                for name in ('aclimage','aclsecond'):
+                    post('/u5admin/new2.php?typ=i',{'name':name})
+                directory=site/'r/aclimage'
+                directory.mkdir(exist_ok=True)
+                (directory/'aclimage_de.png').write_bytes(png)
+                save('','[aclimage]')
+                direct='/r/aclimage/aclimage_de.png'
+                via_file='/f.php?f='+direct[1:]+'?t=1669877279'
+
+                def assert_image(label,expected):
+                    for path,code in zip((via_file,direct),expected):
+                        status,body,_=fetch(apache_port,path)
+                        check(status==code and (body==png if code==200 else png not in body),
+                              f'{label} {path}: {status} (expected {code})')
+
+                assert_image('published public image',(200,200))
+                for acl,label,during,after in [
+                    ('','adding a second image',(200,200),(200,200)),
+                    ('?reader:example;','restricting the last public page',(503,403),(401,401)),
+                ]:
+                    pause.touch()
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        saving=pool.submit(save,acl,'[aclimage] [aclsecond]')
+                        try:
+                            deadline=time.monotonic()+10
+                            while not ready.exists() and not saving.done() and time.monotonic()<deadline:
+                                time.sleep(.02)
+                            check(ready.exists(),label+' reached the access preparation boundary')
+                            assert_image(label+' during save',during)
+                        finally:
+                            pause.unlink()
+                        saving.result()
+                    ready.unlink()
+                    assert_image(label+' after save',after)
     finally:
         subprocess.run(setup+['cleanup',db],check=True)
