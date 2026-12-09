@@ -150,9 +150,9 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
                               f'{label} {path}: {status} (expected {code})')
 
                 assert_image('published public image',(200,200))
-                editor=site/'u5admin/resource-save.inc.php'
-                hook="u5ProvisionPrepare(dirname(__DIR__),$before['name'],$changes);"
-                code=editor.read_text()
+                editor=site/'u5admin/savepage.php'
+                hook="u5ProvisionPrepare(dirname(__DIR__),$_POST['name'],array_merge($_POST,array('typ'=>'p')));"
+                code=editor.read_text(encoding='latin1')
                 assert code.count(hook)==1
                 editor.write_text(code.replace(hook,hook+"""
         $pause=dirname(__DIR__).'/fixture-pause';
@@ -161,7 +161,7 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
             $deadline=microtime(true)+12;
             while (is_file($pause) && microtime(true)<$deadline) {usleep(10000);clearstatcache();}
             if (is_file($pause)) throw new RuntimeException('Fixture pause timed out.');
-        }"""))
+        }"""),encoding='latin1')
                 pause=site/'fixture-pause'
                 ready=site/'fixture-pause.ready'
                 for acl,label,during,after in [
