@@ -56,6 +56,20 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
             cmd=[php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],
                  '-S','127.0.0.1:'+str(listen_port),'-t',str(site),str(router)]
             return server(cmd,site,listen_port)
+        editor=site/'provision-changes.inc.php'
+        hook="foreach ($targets as $target) u5ProvisionGuard($root,(string)$target,$createDir && ($target===$name || $target==='v'.$name));"
+        code=editor.read_text()
+        assert code.count(hook)==1
+        editor.write_text(code.replace(hook,hook+"""
+        $pause=$root.'/fixture-pause';
+        if (is_file($pause)) {
+            touch($pause.'.ready');
+            $deadline=microtime(true)+12;
+            while (is_file($pause) && microtime(true)<$deadline) {usleep(10000);clearstatcache();}
+            if (is_file($pause)) throw new RuntimeException('Fixture pause timed out.');
+        }"""))
+        pause=site/'fixture-pause'
+        ready=site/'fixture-pause.ready'
         with php_server(port):
             def get(path):return fetch(port,path,opener=opener)
             target = 'index.php?c=sample&l=fr'
@@ -150,20 +164,6 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
                               f'{label} {path}: {status} (expected {code})')
 
                 assert_image('published public image',(200,200))
-                editor=site/'u5admin/savepage.php'
-                hook="u5ProvisionPrepare(dirname(__DIR__),$_POST['name'],array_merge($_POST,array('typ'=>'p')));"
-                code=editor.read_text(encoding='latin1')
-                assert code.count(hook)==1
-                editor.write_text(code.replace(hook,hook+"""
-        $pause=dirname(__DIR__).'/fixture-pause';
-        if (is_file($pause)) {
-            touch($pause.'.ready');
-            $deadline=microtime(true)+12;
-            while (is_file($pause) && microtime(true)<$deadline) {usleep(10000);clearstatcache();}
-            if (is_file($pause)) throw new RuntimeException('Fixture pause timed out.');
-        }"""),encoding='latin1')
-                pause=site/'fixture-pause'
-                ready=site/'fixture-pause.ready'
                 for acl,label,during,after in [
                     ('','adding a second image',(200,200),(200,200)),
                     ('?reader:example;','restricting the last public page',(503,403),(401,401)),
