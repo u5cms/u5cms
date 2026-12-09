@@ -348,5 +348,8 @@ setTimeout(\"greennew()\",777);
 </script>";
 }
 ?>  
+<?php if (!empty($u5EvidenceBox['enabled'])) { ?>
+<script type="module" src="../evidence/ui.js"></script>
+<?php } ?>
 </body>
 </html>
