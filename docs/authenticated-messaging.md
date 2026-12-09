@@ -16,6 +16,7 @@
 
 | I want to… | Read |
 | --- | --- |
+| Build a complete site and trace a test case to the records system (Deutsch) | [Einrichtung und Abnahme](authenticated-messaging/einrichten.md) |
 | Install and configure the feature | [Setup](authenticated-messaging/setup.md) |
 | Create a message form | [Form example](authenticated-messaging/setup.md#5-create-the-message-form) |
 | Send, read or export a message | [Everyday use](authenticated-messaging/operations.md#send-and-handle-a-message) |
