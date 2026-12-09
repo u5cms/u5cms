@@ -22,6 +22,10 @@ if (!file_exists($f)) die('file not found');
 if (!isset($_GET['h'])) $_GET['h'] = '';
 if (!isset($_GET['w'])) $_GET['w'] = '';
 
+// Keep the requested bounding box before the legacy long-edge selection.
+$u5ThumbRequestedHeight = max(0, (int)$_GET['h']);
+$u5ThumbRequestedWidth = max(0, (int)$_GET['w']);
+
 if ($_GET['h'] > 0 && $_GET['w'] > 0) {
     list($width, $height) = getimagesize($f);
     if ($width > $height) $_GET['h'] = '';
@@ -32,7 +36,27 @@ if ($_GET['h'] > 0 && $_GET['w'] > 0) {
 $privateFile=file_exists(dirname($f).'/.htpasswd');
 if ($privateFile) require('ft.idn.inc.php');
 require_once('filecache.inc.php');
-u5FileCacheHeaders($f,$privateFile);
+// A changed renderer must invalidate a previously cached derivative.
+u5FileCacheHeaders($f,$privateFile,filemtime(__FILE__));
+
+// Full-size bounds are a maximum, not a reason to enlarge and recompress a JPEG.
+// Keep explicit single-dimension upscaling, crop and square requests unchanged.
+if (($_GET['ed'] ?? 0) == 0 && ($_GET['sq'] ?? 0) != 1 && preg_match('/\.jpe?g$/i', $f)) {
+    $u5ThumbSize = @getimagesize($f);
+    if ($u5ThumbSize && $u5ThumbSize[2] === IMAGETYPE_JPEG) {
+        $u5ThumbFitsBounds = $u5ThumbRequestedWidth > 0 && $u5ThumbRequestedHeight > 0
+            && $u5ThumbSize[0] <= $u5ThumbRequestedWidth && $u5ThumbSize[1] <= $u5ThumbRequestedHeight;
+        $u5ThumbSameWidth = $u5ThumbRequestedHeight === 0 && $u5ThumbRequestedWidth === $u5ThumbSize[0];
+        $u5ThumbSameHeight = $u5ThumbRequestedWidth === 0 && $u5ThumbRequestedHeight === $u5ThumbSize[1];
+        if ($u5ThumbFitsBounds || $u5ThumbSameWidth || $u5ThumbSameHeight) {
+            header('Content-Type: image/jpeg');
+            header('Content-Disposition:inline;filename=' . basename($f));
+            header('Content-Length: ' . filesize($f));
+            readfile($f);
+            exit;
+        }
+    }
+}
 
 if ($_GET['h'] > 0) {
 
