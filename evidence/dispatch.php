@@ -31,11 +31,19 @@ function u5EvidenceArchiveOptions(array $settings): array
 
 function u5EvidenceRunArchive(array $settings, bool $request): array
 {
+    $heartbeat = $settings['box']['private'].'/archive-cron.ok';
+    if ($request && is_file($heartbeat) && filemtime($heartbeat) + 300 > time()) {
+        return ['status'=>'scheduled'];
+    }
     require_once __DIR__.'/archive-worker.php';
     $cfg = u5EvidenceArchiveOptions($settings);
     $connection = boxArchiveConnect($cfg);
     try {
-        return (new BoxArchive($cfg, $connection, boxArchiveDeliver($cfg)))->run($request);
+        $result = (new BoxArchive($cfg, $connection, boxArchiveDeliver($cfg)))->run($request);
+        if (!$request && $result['status'] === 'ok' && !touch($heartbeat)) {
+            throw new RuntimeException('Cannot record the successful archive cron run.');
+        }
+        return $result;
     } finally {
         $connection->close();
     }

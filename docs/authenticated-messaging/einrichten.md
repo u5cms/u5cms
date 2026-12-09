@@ -59,7 +59,7 @@ php /srv/example/box/evidence/cron.php encrypt
 php /srv/example/box/evidence/cron.php archive
 ```
 
-On a test row at least 180 seconds old, first use `--check-encryption` in place of `encrypt` to perform a read-only comparison. After encryption, use Form data to decrypt and compare the original fields. When cron is unavailable, a subsequent dynamic CMS request can run the archive worker after the response. The request and cron share the same lock, retained files and per-recipient delivery state. Static file downloads do not run PHP.
+On a test row at least 180 seconds old, first use `--check-encryption` in place of `encrypt` to perform a read-only comparison. After encryption, use Form data to decrypt and compare the original fields. A successful cron run records a heartbeat. While it is less than five minutes old, page requests leave collection to cron. If there is no heartbeat, or the next run is overdue, the next dynamic CMS request checks for pending archives after the response. The request and cron share the same lock, retained files and per-recipient delivery state. Static file downloads do not run PHP.
 
 By default the encrypted ZIP is retained in `fileversions/box-archives/` beneath the CMS root. The release includes an Apache access rule for this directory. Check that a harmless test file cannot be retrieved directly, including through an nginx static-file route. Where the server does not enforce this rule, set `out` to an existing private directory outside the document root. For each archive, compare the retained file name and SHA-256 with `state.json` in the private state directory. The first run with retained submissions produces one cumulative baseline. Run again with unchanged data and check that no second copy is sent.
 
