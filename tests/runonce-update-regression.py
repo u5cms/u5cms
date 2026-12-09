@@ -174,6 +174,10 @@ return false;
             for part in ('?theme=blue&amp;lang=fr#nav', 'https://cdn.example.invalid/r/base.css?rev=42',
                          'styles/local.css?202612&amp;mode=wide'):
                 assert part in stored[0]['content_1'], part
+            exported = (site / 'r' / 'htmltemplate.html').read_bytes()
+            assert re.search(rb'href="r/base\.css\?theme=blue&amp;lang=fr&u5v=[0-9]{10}#nav"', exported)
+            assert re.search(rb'href="styles/local\.css\?202612&amp;mode=wide&u5v=[0-9]{10}"', exported)
+            assert b'href="https://cdn.example.invalid/r/base.css?rev=42"' in exported
             for row in sql("SELECT headcsv,datacsv FROM formdata WHERE formname='overlap' ORDER BY id"):
                 assert row['headcsv'] == ('·content_delivery;·title_1;' if legacy else '·content_delivery;·title_d;'), row
                 assert row['datacsv'] == '·' + expected_text + ';', row
