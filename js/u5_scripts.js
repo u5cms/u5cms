@@ -152,8 +152,32 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
         return svg;
     }
 
+    // Legacy mobile objects supply both the cookie assignment and the navigation.
+    // Replace only the standard navigation tail to retain each site's cookie scope.
+    function fixViewSwitch(control, forcedParameter) {
+        var handler = control.getAttribute('onclick') || '';
+        var tail = "location.href=location.href.replace(/" + forcedParameter + "/,'')";
+        if (handler.indexOf('u5cmsfrcthsvw=') < 0 || !handler.endsWith(tail)) return;
+        control.setAttribute('onclick', handler.slice(0, -tail.length) +
+            "window.u5NavigateClassicView('" + forcedParameter + "')");
+    }
+
+    window.u5NavigateClassicView = function (forcedParameter) {
+        var address = new URL(window.location.href);
+        var fields = address.search.slice(1).split('&');
+        if (fields.indexOf(forcedParameter) === -1) {
+            window.location.reload();
+            return;
+        }
+        // Preserve the encoding and order of unrelated fields as well as the fragment.
+        address.search = fields.filter(function (field) { return field !== forcedParameter; }).join('&');
+        window.location.assign(address.href);
+    };
+
     function decorate(control, kind, label) {
         if (!control) return;
+        if (kind === 'desktop') fixViewSwitch(control, 'mobile=on');
+        if (kind === 'mobile') fixViewSwitch(control, 'mobile=off');
         control.classList.add(kind === 'mobile' ? 'u5-mobile-return' : 'u5-mobile-tool');
         control.setAttribute('aria-label', label);
         control.setAttribute('title', label);
