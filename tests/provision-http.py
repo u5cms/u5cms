@@ -126,6 +126,37 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
             (site/'fileversions/htarunning.txt').write_text(str(int(time.time())))
             status,body,_=fetch(port,'/saml/autointranetenroll.php?'+query)
             check(status==200 and b'parent.loginsave()' in body,'returning member proceeds despite legacy running marker')
+            # A real writer owns its ticket throughout these independent HTTP reads.
+            post('/u5admin/new2.php?typ=p',{'name':'!aclother'})
+            writer_code="""chdir($argv[1]);$_SERVER['HTTP_HOST']='localhost';$_SERVER['REQUEST_URI']='/';
+require_once 'config.php';require_once 'mysql.php';require_once 'myfunctions.inc.php';require_once 'provision-changes.inc.php';
+if ($host!=='127.0.0.1' || !preg_match('/^u5rename_web_[a-f0-9]+$/D',$db)) exit(2);
+mysql_connect($host,$username,$password);mysql_select_db($db);
+u5ProvisionIdentityChange(getcwd(),false);
+$row=mysql_fetch_assoc(u5ProvisionQuery('SELECT salt FROM intranetsalt LIMIT 1'));
+echo floor(crc32(u5flatidnlower('member@example.invalid').$row['salt'])).PHP_EOL;flush();
+if (trim((string)fgets(STDIN))==='revoke') {
+    u5ProvisionQuery("UPDATE intranetmembers SET members=''");
+    echo 'revoked'.PHP_EOL;flush();fgets(STDIN);
+}"""
+            controlled=[php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],
+                        '-r',writer_code,str(site)]
+            with subprocess.Popen(controlled,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as writer:
+                try:
+                    password=writer.stdout.readline().strip()
+                    check(password.isdecimal(),'intranet writer owns the pending ticket')
+                    credentials='Basic '+base64.b64encode(('member@example.invalid:'+password).encode()).decode()
+                    paths=('/index.php?c=!aclmember','/index.php?c=!aclother','/u5sys._searchsi.php?q=example')
+                    for path in paths:
+                        check(fetch(port,path,{'Authorization':credentials})[0]==200,'retained access during edit '+path)
+                    writer.stdin.write('revoke\n');writer.stdin.flush()
+                    check(writer.stdout.readline().strip()=='revoked','membership removed while ticket remains open')
+                    for path in paths:
+                        check(fetch(port,path,{'Authorization':credentials})[0]==401,'withdrawn access during edit '+path)
+                        check(get(path)[0]==200,'editor continues during revocation '+path)
+                finally:
+                    writer.stdin.close()
+                    writer.wait(timeout=20)
             # Leave the file private for the actual web server below.
         apache=os.environ.get('U5_TEST_APACHE') or shutil.which('apache2')
         if os.environ.get('GITHUB_ACTIONS') and not apache:
