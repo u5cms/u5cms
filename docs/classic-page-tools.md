@@ -11,10 +11,11 @@ navigation text clear. Accessible names are available in German, French, Italian
 and English, including the older one-letter language identifiers.
 
 The enhancement is part of `js/u5_scripts.js`, so replacing the application
-files also updates existing custom mobile objects. Their existing controls,
-click actions, search destinations, cookies and layout decisions are retained.
-The enhancement changes only the control contents and their presentation. It
-retains form nodes, entered values and event handlers. Delayed construction and
+files also updates existing custom mobile objects. The two standard view switches keep the existing cookie assignment and reload
+the document when the address stays the same. If an explicit opposing view
+parameter is present, the switch removes that parameter and navigates to the
+same section. Other query fields retain their original encoding and order.
+Decorating the controls preserves form nodes, entered values and custom actions. Delayed construction and
 replacement of the toolbar are supported without repeatedly rewriting page
 content. Earlier migrated three-control addenda defer to the core enhancement.
 
