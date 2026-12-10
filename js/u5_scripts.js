@@ -163,16 +163,34 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
             "window.u5NavigateClassicView('" + forcedParameter + "')");
     }
 
+    var sectionKey = 'u5ClassicViewSection';
+
+    // A reload can restore the toolbar's old scroll offset after the layout changes.
+    window.addEventListener('pageshow', function () {
+        try {
+            var destination = sessionStorage.getItem(sectionKey);
+            if (!destination) return;
+            sessionStorage.removeItem(sectionKey);
+            if (destination !== location.href || !location.hash) return;
+            var name = decodeURIComponent(location.hash.slice(1));
+            var section = document.getElementById(name) || document.getElementsByName(name)[0];
+            if (section) requestAnimationFrame(function () { section.scrollIntoView(); });
+        } catch (ignored) {
+            // Native navigation still works when storage is unavailable.
+        }
+    });
+
     window.u5NavigateClassicView = function (forcedParameter) {
         var address = new URL(window.location.href);
         var fields = address.search.slice(1).split('&');
-        if (fields.indexOf(forcedParameter) === -1) {
-            window.location.reload();
-            return;
+        if (fields.indexOf(forcedParameter) !== -1) {
+            address.search = fields.filter(function (field) { return field !== forcedParameter; }).join('&');
         }
-        // Preserve the encoding and order of unrelated fields as well as the fragment.
-        address.search = fields.filter(function (field) { return field !== forcedParameter; }).join('&');
-        window.location.assign(address.href);
+        if (address.hash) {
+            try { sessionStorage.setItem(sectionKey, address.href); } catch (ignored) {}
+        }
+        if (address.href === window.location.href) window.location.reload();
+        else window.location.assign(address.href);
     };
 
     function decorate(control, kind, label) {
