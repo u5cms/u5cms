@@ -36,6 +36,16 @@ function u5ProvisionDirectoryRules($dir,$basic) {
     return 'AuthName "'.$realm."\"\nAuthType Basic\nAuthUserFile \"".str_replace('\\','/',$dir)."/.htpasswd\"\nRequire valid-user\n";
 }
 
+function u5ProvisionMemberEntries($members,$salt,$accounts) {
+    $entries=array();
+    foreach (explode(',',(string)$members) as $member) {
+        if (trim(str_replace('&#0;@&#0;','',$member))!=='' && !array_key_exists($member,$accounts)) {
+            $entries[]='?'.$member.':'.floor(crc32(u5flatidnlower($member).$salt)).';';
+        }
+    }
+    return $entries;
+}
+
 function u5ProvisionIntranet($root,$accounts) {
     $row=mysql_fetch_assoc(u5ProvisionQuery('SELECT salt FROM intranetsalt LIMIT 1'));
     if (!$row) throw new RuntimeException('Intranet salt missing.');
@@ -50,11 +60,7 @@ function u5ProvisionIntranet($root,$accounts) {
     if (!is_file($state)) u5ProvisionPut($state,u5ProvisionEncode(array(bin2hex(random_bytes(20)),bin2hex(random_bytes(24)))),0600);
     list($user,$password)=u5ProvisionRead($state);
     $list='?'.$user.':'.$password.";\r\n";
-    foreach (explode(',',(string)($members['members'] ?? '')) as $member) {
-        if (trim(str_replace('&#0;@&#0;','',$member))!=='' && !array_key_exists($member,$accounts)) {
-            $list.='?'.$member.':'.floor(crc32(u5flatidnlower($member).$row['salt'])).";\r\n";
-        }
-    }
+    foreach (u5ProvisionMemberEntries($members['members'] ?? '',$row['salt'],$accounts) as $entry) $list.=$entry."\r\n";
     $value=u5ProvisionQuote($list);
     u5ProvisionUpdate($root,"logins=".$value,"name LIKE '!%' AND typ IN ('p','c','s') AND deleted!=1 AND NOT (BINARY logins <=> BINARY ".$value.")");
 }
