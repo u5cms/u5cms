@@ -128,8 +128,8 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
             check(status==200 and b'parent.loginsave()' in body,'returning member proceeds despite legacy running marker')
             # A real writer owns its ticket throughout these independent HTTP reads.
             post('/u5admin/new2.php?typ=p',{'name':'!aclother'})
-            writer_code="""chdir($argv[1]);require 'config.php';require 'mysql.php';
-require 'myfunctions.inc.php';require 'provision-changes.inc.php';
+            writer_code="""chdir($argv[1]);$_SERVER['HTTP_HOST']='localhost';$_SERVER['REQUEST_URI']='/';
+require_once 'config.php';require_once 'mysql.php';require_once 'myfunctions.inc.php';require_once 'provision-changes.inc.php';
 if ($host!=='127.0.0.1' || !preg_match('/^u5rename_web_[a-f0-9]+$/D',$db)) exit(2);
 mysql_connect($host,$username,$password);mysql_select_db($db);
 u5ProvisionIdentityChange(getcwd(),false);
