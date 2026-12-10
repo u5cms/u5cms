@@ -17,7 +17,7 @@ const names = {
 // contract. Only the surrounding CMS/database are outside this browser test.
 function fixture(url, cookie) {
  const lang = url.searchParams.get('l') || 'en';
- const desktop = !url.searchParams.has('mobile') && /u5cmsfrcthsvw=desktop/.test(cookie);
+ const desktop = url.searchParams.get('mobile') === 'off' || (!url.searchParams.has('mobile') && /u5cmsfrcthsvw=desktop/.test(cookie));
  const mode = url.searchParams.get('mode');
  const guards = mode === 'design2026' ? '<script src="/design2026/guard.js"></script>' : mode === 'classic-guard' ? '<script>window.__design2026LowstageGuardRan=true;</script>' : mode === 'nevermobile' ? '<div id="nevermobile"></div>' : '';
  const phoneEdge = url.searchParams.get('edge') === 'right' ? 'right' : 'left';
@@ -56,7 +56,8 @@ async function run() {
      const context = await browser.newContext({viewport:{width,height:850}});
      const page = await context.newPage();
      const errors=[];page.on('pageerror',e=>errors.push(e.message));
-     const start = origin + '/?c=example&l=' + lang + '&usetheotherlayout&mobile=on';
+     const article = origin + '/?c=example&l=' + lang + '&usetheotherlayout&x=mobile=on&q=a%20b';
+     const start = article + (width === 375 ? '' : '&mobile=on') + '#example';
      await page.goto(start);
      await page.waitForSelector('[data-u5-mobile-icon="search"]');
      const controls = page.locator('#webapp_monafloat .u5-mobile-tool');
@@ -96,7 +97,7 @@ async function run() {
      await Promise.all([page.waitForNavigation(),page.locator('#webapp_monafloat #webapp_monadesktop').click()]);
      await page.waitForSelector('[data-u5-mobile-icon="mobile"]');
      check((await context.cookies()).some(c=>c.name==='u5cmsfrcthsvw' && c.value==='desktop'),'Desktop switch keeps the original cookie contract');
-     check(page.url().includes('usetheotherlayout') && !page.url().includes('mobile=on'),'Desktop switch retains alternate layout');
+     assert.equal(page.url(), article + '#example', 'Desktop switch preserves the query and fragment'); checks++;
      const phone=page.locator('.u5-mobile-return');
      assert.equal(await phone.getAttribute('aria-label'),labels[3]);checks++;
      await page.mouse.move(width-1,0);
@@ -107,7 +108,8 @@ async function run() {
      if(process.env.U5_TOOLS_SCREENSHOTS && width===375 && lang==='en')await page.screenshot({path:path.join(process.env.U5_TOOLS_SCREENSHOTS,engine+'-desktop-return.png')});
      await phone.focus();await Promise.all([page.waitForNavigation(),page.keyboard.press('Enter')]);
      check((await context.cookies()).some(c=>c.name==='u5cmsfrcthsvw' && c.value==='mobile'),'Mobile return works with Enter');
-     check(page.url().includes('usetheotherlayout'),'Mobile return retains alternate layout');
+     await page.waitForSelector('[data-u5-mobile-icon="desktop"]');
+     assert.equal(page.url(), article + '#example', 'Mobile return reloads the document at the same fragment'); checks++;
      if(width===340){
       await page.waitForSelector('a[data-u5-mobile-icon="search"]');
       await Promise.all([page.waitForNavigation(),page.locator('a[data-u5-mobile-icon="search"]').click()]);
@@ -125,7 +127,7 @@ async function run() {
      check(await page.locator('#u5-mobile-tools-enhancement-style').count()===0,mode+' is not styled');
      check(await page.locator('[data-u5-mobile-icon]').count()===0,mode+' controls are not changed');
     }
-    await page.goto(origin+'/?edge=right');
+    await page.goto(origin+'/?edge=right&note=mobile=off&mobile=off#another');
     await context.addCookies([{name:'u5cmsfrcthsvw',value:'desktop',url:origin}]);
     await page.reload();await page.waitForSelector('.u5-mobile-return-right');
     const rightPhone=page.locator('.u5-mobile-return-right');
@@ -136,6 +138,8 @@ async function run() {
     await rightPhone.hover();
     assert.deepEqual(await palette(rightPhone), ['rgb(56, 56, 56)', 'rgb(255, 255, 255)'], 'The phone remains white on hover'); checks++;
     await Promise.all([page.waitForNavigation(),rightPhone.click()]);
+    await page.waitForSelector('[data-u5-mobile-icon="desktop"]');
+    assert.equal(page.url(), origin+'/?edge=right&note=mobile=off#another'); checks++;
     check((await context.cookies()).some(c=>c.name==='u5cmsfrcthsvw' && c.value==='mobile'),'Right-side return keeps its original action');
     for(const [alias,lang] of [['d','de'],['f','fr'],['i','it'],['e','en']]){
      await page.goto(origin+'/?l='+alias+'&mobile=on');await page.waitForSelector('[data-u5-mobile-icon="search"]');
