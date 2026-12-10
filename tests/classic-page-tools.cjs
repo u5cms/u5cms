@@ -22,7 +22,7 @@ function fixture(url, cookie) {
  const guards = mode === 'design2026' ? '<script src="/design2026/guard.js"></script>' : mode === 'classic-guard' ? '<script>window.__design2026LowstageGuardRan=true;</script>' : mode === 'nevermobile' ? '<div id="nevermobile"></div>' : '';
  const phoneEdge = url.searchParams.get('edge') === 'right' ? 'right' : 'left';
  const phone = `<div id="webapp_monadesktop" style="position:fixed;top:100px;${phoneEdge}:-30px;z-index:9999999;cursor:pointer;font-size:100px" onclick="document.cookie='u5cmsfrcthsvw=mobile;path=/';location.href=location.href.replace(/mobile=off/,'')">&#128241;</div>`;
- return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><script src="/js/u5_scripts.js"></script>${guards}<style>body{margin:0;font:16px sans-serif;color:#333}#webapp_mona{margin:0;box-sizing:border-box;min-height:165px}#content{max-width:500px;margin:auto}#webapp_monafloat{position:absolute;left:-10px;width:50px}#webapp_mona ul{padding-left:25px}#webapp_mona li{padding:8px}input{max-width:90%}</style></head><body${mode === 'responsive' ? ' data-u5-layout="responsive"' : mode === 'responsive-class' ? ' class="u5-responsive"' : ''}><main id="content"><h1>Classic page tools</h1><a id="webapp_monalinka" href="javascript:void(0)" onclick="document.getElementById('webapp_mona').style.display='block'">Navigation</a><nav id="webapp_mona"><ul><li><a href="#example">Example page</a></li><li><a href="#another">Another page</a></li></ul></nav><form id="kept"><label>Draft <input name="draft" value="Unsaved example"></label></form><a id="webapp_monalinkabtm" href="javascript:void(0)" onclick="document.getElementById('webapp_mona').style.display='block'">Navigation below</a></main><footer id="footer">${desktop ? phone : ''}</footer><script>
+ return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><script src="/js/u5_scripts.js"></script>${guards}<style>body{margin:0;font:16px sans-serif;color:#333}#webapp_mona{margin:0;box-sizing:border-box;min-height:165px}#content{max-width:500px;margin:auto}#webapp_monafloat{position:absolute;left:-10px;width:50px}#webapp_mona ul{padding-left:25px}#webapp_mona li{padding:8px}input{max-width:90%}</style></head><body${mode === 'responsive' ? ' data-u5-layout="responsive"' : mode === 'responsive-class' ? ' class="u5-responsive"' : ''}><main id="content"><h1>Classic page tools</h1><a id="webapp_monalinka" href="javascript:void(0)" onclick="document.getElementById('webapp_mona').style.display='block'">Navigation</a><nav id="webapp_mona"><ul><li><a href="#example">Example page</a></li><li><a href="#another">Another page</a></li></ul></nav><form id="kept"><label>Draft <input name="draft" value="Unsaved example"></label></form><a id="webapp_monalinkabtm" href="javascript:void(0)" onclick="document.getElementById('webapp_mona').style.display='block'">Navigation below</a></main>${mode === 'section' ? '<div style="height:200vh"></div><h2 id="section">Bookmarked section</h2><div style="height:200vh"></div>' : ''}<footer id="footer">${desktop ? phone : ''}</footer><script>
 window.originalDraft=document.forms.kept.draft;window.closeCount=0;
 if(${JSON.stringify(mode !== 'normal' && !desktop)})setTimeout(function(){
  document.getElementById('webapp_mona').insertAdjacentHTML('afterbegin', '<div id="webapp_monafloat"><div id="webapp_monaclose" style="background:#e63320;color:white;width:22px;font-size:150%;margin-bottom:10px" onclick="window.closeCount++;document.getElementById(\\'webapp_mona\\').style.display=\\'none\\'">&times;</div><div id="webapp_monadesktop" style="width:36px;font-size:36px" onclick="document.cookie=\\'u5cmsfrcthsvw=desktop;path=/\\';location.href=location.href.replace(/mobile=on/,\\'\\')">&#128187;</div></div>');
@@ -127,6 +127,16 @@ async function run() {
      check(await page.locator('#u5-mobile-tools-enhancement-style').count()===0,mode+' is not styled');
      check(await page.locator('[data-u5-mobile-icon]').count()===0,mode+' controls are not changed');
     }
+    const sectionUrl = origin+'/?mode=section#section';
+    await page.goto(sectionUrl);
+    const sectionAtTop = () => page.waitForFunction(() => Math.abs(document.getElementById('section').getBoundingClientRect().top) <= 1);
+    await page.locator('[data-u5-mobile-icon="desktop"]').click();
+    await page.waitForSelector('[data-u5-mobile-icon="mobile"]');
+    await sectionAtTop();
+    await page.locator('[data-u5-mobile-icon="mobile"]').click();
+    await page.waitForSelector('[data-u5-mobile-icon="desktop"]');
+    await sectionAtTop();
+    assert.equal(page.url(), sectionUrl); checks++;
     await page.goto(origin+'/?edge=right&note=mobile=off&mobile=off#another');
     await context.addCookies([{name:'u5cmsfrcthsvw',value:'desktop',url:origin}]);
     await page.reload();await page.waitForSelector('.u5-mobile-return-right');
