@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.43](docs/release-12.10.43.md) | Restore the bookmarked section after switching classic views |
 | [12.10.42](docs/release-12.10.42.md) | Switch classic views at bookmarked sections |
 | [12.10.41](docs/release-12.10.41.md) | Keep authorised intranet readers working during access updates |
 | [12.10.40](docs/release-12.10.40.md) | Bundle optional evidence storage, encryption and cumulative archive delivery |
