@@ -1,4 +1,4 @@
-# u5CMS 12.10.40
+# u5CMS 12.10.41
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.41 keeps intranet pages, forms and search available to existing readers during access updates. [Release notes](docs/release-12.10.41.md).
 
 Version 12.10.40 includes the optional [evidence box](docs/authenticated-messaging/einrichten.md) and its database migration. [Release notes](docs/release-12.10.40.md).
 
