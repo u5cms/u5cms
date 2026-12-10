@@ -141,6 +141,35 @@ function u5ProvisionPagePending($root,$name,$retry=true) {
     return false;
 }
 
+// During a pending change, intersect the published page credentials with live
+// membership. Readers do not run a site-wide repair or wait for an editor.
+function u5ProvisionPendingLogins($root,$name,$search=false) {
+    if (substr($name,0,1)!=='!' || !u5ProvisionPagePending($root,$name,false)) return null;
+    $where=$search
+        ? "typ='p' AND deleted!=1 AND name LIKE '!%' AND logins!='' LIMIT 1"
+        : "name=".u5ProvisionQuote($name)." AND deleted!=1 LIMIT 2";
+    $pages=u5ProvisionQuery('SELECT typ,logins FROM resources WHERE '.$where);
+    $page=mysql_fetch_assoc($pages);
+    if (!$page || mysql_num_rows($pages)!==1 || !in_array($page['typ'],array('p','c','s'),true)) {
+        // Missing, ambiguous or media rows must complete their own publication.
+        if (u5ProvisionPagePending($root,$name)) u5ProvisionUnavailable();
+        return null;
+    }
+    $state=mysql_fetch_assoc(u5ProvisionQuery('SELECT members,salt FROM intranetmembers CROSS JOIN intranetsalt LIMIT 1'));
+    if (!$state || (int)$state['salt']<1000) {
+        if (u5ProvisionPagePending($root,$name)) u5ProvisionUnavailable();
+        return null;
+    }
+    $published=array_fill_keys(array_map('trim',explode("\n",(string)$page['logins'])),true);
+    $effective=array();
+    foreach (u5ProvisionMemberEntries($state['members'],$state['salt'],u5ProvisionAdmins()) as $entry) {
+        if (isset($published[$entry])) $effective[]=$entry;
+    }
+    // An empty string means the page is protected and has no member grants.
+    // Existing account, domain and configured external login checks still apply.
+    return implode("\r\n",$effective);
+}
+
 function u5ProvisionFinish($root) {
     foreach ($GLOBALS['u5ProvisionOwners'] ?? array() as $owner) fclose($owner);
     $GLOBALS['u5ProvisionOwners']=array();
