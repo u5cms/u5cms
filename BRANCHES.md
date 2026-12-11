@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.44](docs/release-12.10.44.md) | Restore submission after asynchronous Turnstile loading |
 | [12.10.43](docs/release-12.10.43.md) | Restore the bookmarked section after switching classic views |
 | [12.10.42](docs/release-12.10.42.md) | Switch classic views at bookmarked sections |
 | [12.10.41](docs/release-12.10.41.md) | Keep authorised intranet readers working during access updates |

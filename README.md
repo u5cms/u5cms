@@ -1,4 +1,4 @@
-# u5CMS 12.10.43
+# u5CMS 12.10.44
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.44 restores the submit button after successful Turnstile verification. [Release notes](docs/release-12.10.44.md).
 
 Version 12.10.43 keeps the bookmarked section in view after switching between classic desktop and mobile layouts. [Release notes](docs/release-12.10.43.md).
 
