@@ -41,20 +41,18 @@
         if (widgetId !== null) window.turnstile.reset(widgetId);
     });
     function setup() {
+        if (widgetId !== null || !widget.isConnected || !window.turnstile || typeof window.turnstile.render !== 'function') return;
         clear();
         var layer = form.querySelector('[id="Layer1"]');
         if (!layer && widgets.size === 1) layer = document.getElementById('Layer1');
         if (layer) layer.style.top = '650px';
-        if (!window.turnstile) return;
-        window.turnstile.ready(function () {
-            widgetId = window.turnstile.render(widget, {
-                sitekey: widget.getAttribute('data-sitekey'),
-                callback: function (token) { verified = !!token; updateButtons(); },
-                'expired-callback': clear,
-                'error-callback': clear,
-                'timeout-callback': clear,
-                'refresh-expired': 'auto'
-            });
+        widgetId = window.turnstile.render(widget, {
+            sitekey: widget.getAttribute('data-sitekey'),
+            callback: function (token) { verified = !!token; updateButtons(); },
+            'expired-callback': clear,
+            'error-callback': clear,
+            'timeout-callback': clear,
+            'refresh-expired': 'auto'
         });
     }
     // The rest of the form (including its submit buttons) can follow this include.
@@ -65,7 +63,7 @@
         window.clearInterval(timer);
         widgets.delete(key);
     }, 1111);
-    if (window.turnstile) { setup(); return; }
+    if (window.turnstile && typeof window.turnstile.render === 'function') { setup(); return; }
     var url = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     var script = document.querySelector('script[src="' + url + '"],script[src^="' + url + '?"]');
     var loadScript = !script;
