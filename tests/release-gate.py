@@ -1,0 +1,117 @@
+"""No network or writes to GitHub. Exercise the real publication boundary."""
+from copy import deepcopy
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import release_gate as gate
+
+
+class Publication(unittest.TestCase):
+    def setUp(self):
+        self.heads = {b: hashlib.sha1(b.encode()).hexdigest() for b in gate.BRANCHES}
+        self.record = dict(tag='v99.1.1', baseline='v99.1.0', heads=self.heads.copy(),
+                           package=hashlib.sha256(b'fixture').hexdigest(),
+                           evidence={c: hashlib.sha256(c.encode()).hexdigest() for c in gate.CASES})
+        self.failure = None
+        self.calls = []
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.tmp.name)
+        Path('u5admin').mkdir()
+        Path('docs').mkdir()
+        Path('docs/release-99.1.1.md').write_text('Fixture')
+        Path('index.php').write_text('u5CMS version 99.1.1')
+        Path('u5admin/pidvesanavi.inc.php').write_text('logout u5CMS 99.1.1')
+        for context in (patch.dict(os.environ, GITHUB_REPOSITORY=gate.REPO,
+                                   GITHUB_REF='refs/heads/main', GITHUB_SHA=self.heads['main'],
+                                   GITHUB_EVENT_NAME='workflow_dispatch'),
+                        patch.object(gate, 'api', self.api),
+                        patch.object(gate, 'gh', lambda *a: self.calls.append(a) or 'Simulated only')):
+            context.start()
+            self.addCleanup(context.stop)
+
+    def api(self, path):
+        if path == 'releases/latest':
+            return {'tag_name': 'v99.1.0'}
+        if path.startswith('git/ref/heads/'):
+            return {'object': {'sha': self.heads[path.split('/')[-1]]}}
+        if path.startswith('git/matching-refs/tags/'):
+            return []
+        if '/jobs?' in path:
+            branch = path.split('/')[2]
+            steps = [{'name': n, 'conclusion': 'success'} for n in (
+                'PHP, search, ownership, Rename and mail contracts', 'Browser login, backend and recovery')]
+            jobs = [dict(name='acceptance (' + php + ')', conclusion='success', steps=steps,
+                         head_sha=self.heads[branch]) for php in ('8.3', '8.4')]
+            if branch == self.failure:
+                jobs[1]['conclusion'] = 'failure'
+            if self.failure == 'missing':
+                jobs.pop()
+            if self.failure == 'skipped':
+                steps[1]['conclusion'] = 'skipped'
+            return dict(total_count=len(jobs), jobs=jobs)
+        if path.startswith('actions/runs?'):
+            return dict(workflow_runs=[dict(name='u5CMS regression contracts', conclusion='success')])
+        branch = path.split('branch=')[1].split('&')[0]
+        return dict(workflow_runs=[dict(id=branch, head_branch=branch, head_sha=self.heads[branch],
+            path='.github/workflows/stable-release.yml', event='push', status='completed',
+            conclusion='success', html_url='https://example.invalid/run')])
+
+    def blocked(self, record):
+        with self.assertRaises(ValueError):
+            gate.release(record, publish=True)
+        self.assertFalse(self.calls)
+
+    def test_failures(self):
+        for self.failure in (*gate.BRANCHES, 'missing', 'skipped'):
+            with self.subTest(failure=self.failure):
+                self.blocked(self.record)
+
+    def test_stale_head(self):
+        self.record['heads'][gate.BRANCHES[-1]] = 'a' * 40
+        self.blocked(self.record)
+
+    def test_missing_evidence(self):
+        for case in gate.CASES:
+            record = deepcopy(self.record)
+            del record['evidence'][case]
+            self.blocked(record)
+
+    def test_old_version(self):
+        self.record['tag'] = self.record['baseline']
+        self.blocked(self.record)
+
+    def test_incomplete_rollout_or_wrong_download(self):
+        inventory = dict(targets=['one', 'two'], verified={}, versions={'de':'99.1.1','en':'99.1.1'})
+        with patch.object(gate, 'baseline', return_value=self.record['tag']), \
+             patch.object(gate, 'api', side_effect=[{'draft':False}, {'object':{'sha':self.heads['main']}}] * 3), \
+             patch.object(gate, 'heads', return_value=self.heads), \
+             patch.object(gate, 'verify_package', side_effect=[self.record['package'], 'bad',
+                                                              self.record['package'], self.record['package']]):
+            with self.assertRaises(ValueError):
+                gate.complete(self.record, inventory, ['de', 'en'])
+            for host in inventory['targets']:
+                inventory['verified'][host] = dict(commit=self.heads['main'], backup=True,
+                    files=True, local_changes=True, customer=True, editor=True)
+            with self.assertRaises(ValueError):
+                gate.complete(self.record, inventory, ['de', 'en'])
+            gate.complete(self.record, inventory, ['de', 'en'])
+
+    def test_no_implicit_publication(self):
+        gate.release(self.record)
+        self.assertEqual(self.calls, [])
+        gate.release(self.record, publish=True)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0][:3], ('release', 'create', self.record['tag']))
+        self.assertIn(self.heads['main'], self.calls[0])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,60 @@
+name: Verified stable release
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      record:
+        description: 'Commit and evidence digests from scripts/release_gate.py prepare'
+        required: true
+        type: string
+      publish:
+        description: 'Publish the verified stable release'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 tests/release-gate.py
+
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release_gate.py verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RECORD: ${{ inputs.record }}
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: u5cms-stable-publication
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 scripts/release_gate.py publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RECORD: ${{ inputs.record }}
