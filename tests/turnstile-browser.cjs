@@ -30,6 +30,16 @@ module.exports = async function verifyTurnstile(browser) {
         assert.equal(await single.isVisible(), true);
         await page.evaluate(() => callbacks[0]['timeout-callback']());
         assert.equal(await single.isVisible(), false);
+        // A cached rejection can omit the widget number on a single form.
+        await page.evaluate(() => { callbacks[0].callback('local-retry'); window.u5turnstileReset(); });
+        assert.deepEqual(await page.evaluate(() => resets), ['widget-1']);
+        const singleSubmit = () => page.locator('form').evaluate(form =>
+            form.dispatchEvent(new Event('submit', {cancelable:true})));
+        assert.equal(await single.isVisible(), false);
+        assert.equal(await singleSubmit(), false);
+        await page.evaluate(() => callbacks[0].callback('local-recovered'));
+        assert.equal(await single.isVisible(), true);
+        assert.equal(await singleSubmit(), true);
         await page.goto('about:blank');
         downloads = 0;
         const forms = ['A','B'].map(name => '<form id="'+name+'">'+widget+'<button>Save</button></form>').join('');
@@ -58,6 +68,14 @@ module.exports = async function verifyTurnstile(browser) {
         assert.deepEqual(await buttons(), ['visible','hidden']);
         await page.evaluate(() => window.u5turnstileReset());
         assert.deepEqual(await buttons(), ['visible','hidden']);
+        // After the PHP rejection only a fresh verification may enable B again.
+        assert.deepEqual(await submits(), [true,false]);
+        await page.evaluate(() => callbacks[1].callback('local-B3'));
+        assert.deepEqual(await buttons(), ['visible','visible']);
+        assert.deepEqual(await submits(), [true,true]);
+        await page.evaluate(() => callbacks[1]['expired-callback']());
+        assert.deepEqual(await submits(), [true,false]);
+        assert.deepEqual(await page.evaluate(() => resets), ['widget-2']);
         // A form added after the provider has loaded must render immediately.
         await page.evaluate(markup => {
             const form = document.createElement('form');
@@ -71,6 +89,6 @@ module.exports = async function verifyTurnstile(browser) {
         assert.deepEqual(await buttons(), ['visible','hidden','visible']);
         await page.evaluate(() => callbacks[2]['error-callback']());
         assert.deepEqual(await buttons(), ['visible','hidden','hidden']);
-        console.log('Turnstile: independent forms, expiry, submit and iframe reset passed.');
+        console.log('Turnstile: independent forms, expiry, submit and recovery after rejection passed.');
     } finally { await page.close(); }
 };
