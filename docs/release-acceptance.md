@@ -68,6 +68,17 @@ results twice, once per stage. Only the publishing job has repository write
 permission. It creates the version tag at the checked commit and uses the
 corresponding release notes. The tag rule checks results on the commit. It does not validate the release notes or bind the version string to that commit.
 
+## Matching the dry run
+
+1. Dispatch **Verified stable release** on main with the prepared record and
+   publication disabled. Leave `preflight_run_id` empty.
+2. Wait for success and copy the numeric run ID from the job summary.
+3. For an authorised publication, dispatch again with the same record,
+   that ID in `preflight_run_id` and publication enabled. Both approval
+   and publication check the successful dry run on the exact commit.
+   A changed package, pilot proof or other record field needs a fresh dry run.
+   If a partial rerun lacks the required jobs, run the full preflight again.
+
 ## Distribution verification
 
 Roll out in batches with protected backups and rollback available. Stop expansion

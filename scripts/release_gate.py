@@ -63,6 +63,26 @@ def api(path):
     return json.loads(gh('api', f'repos/{REPO}/{path}'))
 
 
+def check_contracts(branch, sha, run):
+    require(run['head_branch'] == branch and run['head_sha'] == sha and run['event'] == 'push'
+            and run['status'] == 'completed' and run['conclusion'] == 'success',
+            'Branch contracts did not pass for ' + branch)
+    page = api(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
+    jobs = page['jobs']
+    required = {'regression (8.3)', 'regression (8.4)', 'regression (8.5)'}
+    require(page['total_count'] == len(jobs) and required <= {j['name'] for j in jobs},
+            'Incomplete regression matrix for ' + branch)
+    for job in jobs:
+        require(job['head_sha'] == sha and job['conclusion'] == 'success',
+                'Unsuccessful regression job for ' + branch)
+        if job['name'] in required:
+            steps = {s['name'] for s in job['steps'] if s['conclusion'] == 'success'}
+            require({'Configuration, conference and original-reference contracts',
+                     'Inherited indexing behaviour',
+                     'Declared feature, browser and recovery regressions'} <= steps,
+                    'Incomplete regression steps for ' + branch)
+
+
 def heads():
     return {b: api('git/ref/heads/' + b)['object']['sha'] for b in BRANCHES}
 
@@ -95,7 +115,8 @@ def verify(record):
         if branch != 'main':
             extra = api(f'actions/runs?event=push&branch={branch}&head_sha={sha}&per_page=100')
             contract = [r for r in extra['workflow_runs'] if r['name'] == 'u5CMS regression contracts']
-            require(contract and contract[0]['conclusion'] == 'success', 'Missing branch contracts for ' + branch)
+            require(contract, 'Missing branch contracts for ' + branch)
+            check_contracts(branch, sha, contract[0])
         print(branch, sha, run['html_url'])
     check_record(record, heads(), baseline())
 
@@ -165,8 +186,36 @@ def prepare(tag, folder, package):
     return record
 
 
+def record_digest(record):
+    canonical = json.dumps(record, sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def require_preflight(record):
+    run_id = os.environ.get('PREFLIGHT_RUN_ID', '')
+    require(re.fullmatch('[1-9][0-9]*', run_id) and run_id != os.environ.get('GITHUB_RUN_ID'),
+            'Supply the ID of a separate successful dry run')
+    run = api('actions/runs/' + run_id)
+    sha = record['heads']['main']
+    require(run['path'] == '.github/workflows/verified-release.yml'
+            and run['event'] == 'workflow_dispatch' and run['head_branch'] == 'main'
+            and run['head_sha'] == sha and run['status'] == 'completed'
+            and run['conclusion'] == 'success', 'Preflight did not succeed on this candidate')
+    page = api(f'actions/runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')
+    successful = {j['name'] for j in page['jobs']
+                  if j['head_sha'] == sha and j['conclusion'] == 'success'}
+    require(page['total_count'] == len(page['jobs']) and
+            {'controls', 'Release preflight', 'Preflight record ' + record_digest(record)} <= successful,
+            'A complete dry run with the same record is required')
+
+
 def release(record, publish=False):
     verify(record)
+    if publish or os.environ.get('REQUEST_PUBLICATION') == 'true':
+        require_preflight(record)
+    elif os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            print('digest=' + record_digest(record), file=output)
     if publish:
         require(os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch', 'Manual release only')
         tag = record['tag']
@@ -194,3 +243,4 @@ if __name__ == '__main__':
         complete(json.loads(args.record.read_bytes()), json.loads(args.inventory.read_bytes()), args.downloads)
     else:
         release(json.loads(os.environ['RELEASE_RECORD']), args.mode == 'publish')
+
