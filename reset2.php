@@ -1,6 +1,9 @@
 <?php
 require_once('connect.inc.php');
 if (u5OidcEnabled()) die('Credentials for this website are managed by its OIDC identity provider.');
+if (isset($u5samlsalt) && $u5samlsalt != '') {
+    die('Credentials for this website are managed by its SAML identity provider.');
+}
 if(function_exists('PWRESETexec'))PWRESETexec();
 ?>
 <!DOCTYPE html>
@@ -13,18 +16,56 @@ if(function_exists('PWRESETexec'))PWRESETexec();
 <body>
 <h1>Reset my u5CMS backend user password</h1>
 <?php 
-if ($_GET['c']!='') {
+// Keep recovery attempts separate from the request-mail cooldown.
+// A bounded set of private files serialises concurrent use of the same link.
+$resetToken = $_GET['c'] ?? '';
+if ($resetToken !== '' || isset($_GET['i'])) {
+    $resetId = $_GET['i'] ?? '';
+    if (!is_string($resetId) || !preg_match('/^[1-9][0-9]{0,9}$/D', $resetId)
+        || (int)$resetId > 2147483647 || !is_string($resetToken)
+        || $resetToken === '' || strlen($resetToken) > 255 || trim($resetToken) !== $resetToken
+        || preg_match('/[[:cntrl:]]/', $resetToken)) {
+        exit('Reset URL invalid or expired.');
+    }
+
+    $resetKey = hash('sha256', $resetId . ':' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $resetPath = __DIR__ . '/fileversions/.reset-' . substr(hash('sha256', $resetId), 0, 3);
+    $resetLock = fopen($resetPath, 'c+b');
+    if (!$resetLock || !flock($resetLock, LOCK_EX | LOCK_NB)) {
+        exit('Please try again in a moment.');
+    }
+    $resetNow = time();
+    $resetRecords = json_decode(stream_get_contents($resetLock, 16384), true);
+    if (!is_array($resetRecords)) $resetRecords = [];
+    foreach ($resetRecords as $key => $record) {
+        if (($record[0] ?? 0) <= $resetNow) unset($resetRecords[$key]);
+    }
+    if (($resetRecords[$resetKey][1] ?? 0) >= 10) {
+        exit('Too many attempts. Please try again in five minutes.');
+    }
 $sql_a="SELECT * FROM accounts WHERE hash='".mysql_real_escape_string($_GET['c'])."' AND id='".mysql_real_escape_string($_GET['i'])."'";
 $result_a=mysql_query($sql_a);
 
 if ($result_a==false) {
-echo 'SQL_a-Query failed!...!<p>';
+exit('Password reset is temporarily unavailable.');
 }
 
 $num_a = mysql_num_rows($result_a);
 $row_a = mysql_fetch_array($result_a);
-if ($num_a==0) {
-trxlog('expired '.$e.' ('.$_GET['i'].')');
+if ($num_a==0 || !hash_equals((string)$row_a['hash'], $resetToken)) {
+    if (!isset($resetRecords[$resetKey])) {
+        if (count($resetRecords) >= 128) array_shift($resetRecords);
+        $resetRecords[$resetKey] = [$resetNow + 300, 0];
+    }
+    ++$resetRecords[$resetKey][1];
+    $resetData = json_encode($resetRecords);
+    rewind($resetLock);
+    if (fwrite($resetLock, $resetData) !== strlen($resetData)
+        || !ftruncate($resetLock, strlen($resetData)) || !fflush($resetLock)) {
+        error_log('u5CMS could not persist the recovery attempt counter.');
+    }
+    fclose($resetLock);
+    trxlog('expired (' . $resetId . ')');
 echo('Reset URL invalid or expired.');      
 exit;
 }
@@ -74,6 +115,9 @@ echo 'SQL_a-Query failed!...!<p>';
 
 }
 else {
+if (!isset($_POST['e']) || !is_string($_POST['e']) || trim($_POST['e']) === '') {
+    exit('Please request a reset using the password reset form.');
+}
 
 if(!isset($waitsecondsbetweenpasswordresets))$waitsecondsbetweenpasswordresets=(60*10);
 if(time()-file_get_contents('fileversions/lastreset.txt')<$waitsecondsbetweenpasswordresets){
