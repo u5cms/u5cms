@@ -10,7 +10,8 @@ import tempfile
 import time
 from urllib.parse import urlencode
 
-root = Path(__file__).resolve().parents[1]
+tests = Path(__file__).resolve().parent
+root = Path(os.environ.get('U5_MEDIA_SOURCE', tests.parent))
 php = os.environ.get('U5_TEST_PHP', 'php')
 
 
@@ -101,7 +102,7 @@ readfile(__DIR__ . $path);
                 raise TimeoutError('Fixture server did not start')
             if router:
                 (site / 'mode').write_text('no')
-                subprocess.run(['node', root / 'tests/first-tile-cache.cjs',
+                subprocess.run(['node', tests / 'first-tile-cache.cjs',
                                 f'http://127.0.0.1:{port}', site], check=True, timeout=90)
             else:
                 count = exercise(site, port)

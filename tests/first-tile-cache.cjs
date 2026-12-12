@@ -10,7 +10,10 @@ const languages = ['rm', 'de', 'fr', 'it', 'en'];
 async function run() {
     const browser = await launchBrowser();
     try {
-        const helper = fs.readFileSync(path.join(__dirname, '../r/jsmobilespecific.tpl'), 'latin1');
+        const root = process.env.U5_MEDIA_SOURCE || path.resolve(__dirname, '..');
+        const classic = path.join(root, 'r/jsmobilespecific.tpl');
+        const helper = fs.existsSync(classic) ? fs.readFileSync(classic, 'latin1') :
+            fs.readFileSync(path.join(root, 'r/mobile.js'), 'utf8');
         fs.writeFileSync(path.join(site, 'view.js'), helper);
         fs.writeFileSync(path.join(site, 'tile.html'),
             '<!doctype html><script src="/view.js"></script><img id="first" alt="Tile">');

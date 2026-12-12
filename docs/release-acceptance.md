@@ -80,6 +80,17 @@ This check observes the rule at the time of the request. It does not lock
 repository settings, verify bypass permissions or prevent use of the release
 editor for an existing tag. Check the published tag and release separately.
 
+### Public media across maintained branches
+
+The read-only media job runs the same HTTP and first-tile tests from main
+against each of the six recorded revisions during both dispatches. It checks
+image redirects and downloads, then cache refresh in Chromium and Firefox.
+A branch can pass its own older suite while missing a newer regression test.
+A changed revision, failed test or missing media job blocks approval.
+Pull requests exercise the job on the proposed tree only. These synthetic
+checks contribute to R03, R04 and R13. Retain the separate comparison and
+pilot evidence for the actual sites.
+
 ## Matching the dry run
 
 1. Dispatch **Verified stable release** on main with the prepared record and
