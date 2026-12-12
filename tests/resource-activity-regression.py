@@ -85,6 +85,37 @@ return false;
         code,form=request('/u5admin/rename.php?name=activitypage')
         check(code==200,'authenticated editor reachable')
         token=re.search(r'name="u5scrtytknfrfrms"[^>]*value="([^"]+)"',form).group(1)
+        # Concurrent public reads during an ordinary editor save, before any contention tests.
+        folder = site / 'r' / '!sampletile'
+        folder.mkdir()
+        image = folder / '!sampletile_rm.svg'
+        data = b'<svg xmlns="http://www.w3.org/2000/svg" width="72" height="24"/>'
+        image.write_bytes(data)
+        direct = '/' + image.relative_to(site).as_posix()
+        stamped = direct + '?t=1700000123'
+        mediated = '/f.php?' + urllib.parse.urlencode({'f': stamped[1:]})
+
+        def read_image(path, editor=False):
+            client = urllib.request.build_opener()
+            if editor:
+                client.addheaders = opener.addheaders.copy()
+            with client.open(base + path, timeout=10) as response:
+                return response.status, response.geturl(), response.read()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            edit = pool.submit(save, 'NORMAL_MEDIA_SAVE')
+            public = pool.submit(read_image, direct)
+            linked = pool.submit(read_image, mediated)
+            preview = pool.submit(read_image, mediated, True)
+            code, body, _ = edit.result()
+            check(code == 200 and 'saved activitypage' in body, 'ordinary editor save with media reads')
+            check(row()['content_1'] == 'NORMAL_MEDIA_SAVE', 'ordinary save persisted')
+            check(public.result() == (200, base + direct, data), 'public image during save')
+            for role, result in [('public', linked), ('editor', preview)]:
+                status, location, content = result.result()
+                check(status == 200 and content == data, role + ' media bytes during save')
+                check(location == base + stamped, role + ' media redirect during save: ' + location)
+        print('PASS normal editor save with direct and redirected public media')
         with (state/'codeassets-12.11.0.lock.php').open('a+') as old, (state/'indexerrunning.txt').open('a+') as index:
             fcntl.flock(old,fcntl.LOCK_EX|fcntl.LOCK_NB);fcntl.flock(index,fcntl.LOCK_EX|fcntl.LOCK_NB)
             code,body,elapsed=save('SAVE_DURING_INDEX_AND_BACKUP')
