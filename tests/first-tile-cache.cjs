@@ -38,8 +38,17 @@ async function run() {
                         const lang = new URLSearchParams(location.search).get('l');
                         const resource = 'r/' + prefix + 'tiles/' + prefix + 'tiles_' + lang + '.svg';
                         const image = document.images[0];
-                        image.src = '/f.php?' + new URLSearchParams({f: resource + '?t=' + t.stamp});
+                        // During replacement a browser can still decode the previous image.
+                        // Wait for the new request to load before checking its decoded dimensions.
+                        const url = new URL('/f.php', location.origin);
+                        url.searchParams.set('f', resource + '?t=' + t.stamp);
+                        await new Promise((resolve, reject) => {
+                            image.onload = resolve;
+                            image.onerror = () => reject(new Error('Image failed to load: ' + url.href));
+                            image.src = url.href;
+                        });
                         await image.decode();
+                        if (image.currentSrc !== url.href) throw new Error('Unexpected tile: ' + image.currentSrc);
                         return [image.naturalWidth, image.naturalHeight];
                     }, {stage, stamp});
                     if (actual[0] !== pixels || actual[1] !== 24) {
