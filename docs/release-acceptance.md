@@ -1,0 +1,77 @@
+# Stable release acceptance
+
+Use **Verified stable release** on the current main commit. Opening a pull request
+or merging a change never publishes a release. Run the workflow first with
+publication disabled. A new version requires a separate dispatch with publication
+enabled. Do not publish through the release editor or by pushing a tag.
+
+## Evidence for the candidate
+
+Run the previous stable release and the candidate in isolation with the same
+fixtures. Record the expected and observed outcomes for both. A corrected defect
+should fail on the earlier version and pass on the candidate. Investigate any
+other difference. Use synthetic identities, local mail sinks and test providers.
+Preserve test results, including failures and the reasons for reruns.
+
+| Case | Required observation |
+| --- | --- |
+| R01 | A challenge enables submission only after verification. Test expiry, validation failure and recovery. |
+| R02 | Single, multiple and dynamically added forms keep independent submission state. |
+| R03 | Public media and downloads return correct bytes via direct and mediated routes. Private objects stay private during access changes. |
+| R04 | The first tile switches to the correct mobile image after loading. Check prefixed media names, all five languages, timestamps and refresh. |
+| R05 | Switching to desktop and back preserves the fragment, scroll target, language and parameters. |
+| R06 | Back navigation restores content without showing the wrong layout. Check automatic, mobile and desktop modes. |
+| R07 | Exercise both support and contact journeys in isolation, including mail confirmation. Collect separate receipts. |
+| R08 | Repeated input, interruption and retry produce one clear result. |
+| R09 | Normal saves and reads remain available. Test rename, permissions, index updates, contention and interrupted writers on disposable data. |
+| R10 | Check federated and local recovery, input handling, limits, concurrency, login returns and unmodified transaction history. |
+| R11 | Check authenticated intake, sender evidence, required fields, challenge variants, attachments and archive recovery. |
+| R12 | Compare the previous release with the candidate, including a focused test for every change. Record runtimes, database and browser versions. |
+| R13 | Verify all maintained branches against the same correction or record why an existing implementation already meets its contract. |
+| R14 | Verify a reversible pilot of the exact package, including restore readiness, local customisations, public pages and editor tasks. |
+
+Add a reproducible regression fixture and its expected outcome for each new defect.
+Retain case identifiers. Run the full suite again after any change. Stop on
+unknown results. Never exercise recovery or send tickets to real recipients
+during these tests.
+
+## Preparing the record
+
+Use Python 3.10 or later and the authenticated GitHub CLI from a full checkout.
+Keep one private JSON file per case, named R01.json through R14.json. Each file
+contains the case identifier in `case`, `result` equal to `pass`, the exact
+`tag` and `baseline` including their leading v, `heads` mapping main and the
+five maintained branch names to full commit IDs, the distribution ZIP SHA-256
+in `package`, and a non-empty `proof` reference to the retained test output.
+Use the same six heads and package for every case. The local command checks the
+ZIP against the Git tree, including any approved distribution extras.
+
+```sh
+python3 scripts/release_gate.py prepare "$TAG" "$PRIVATE_CASES" "$ZIP" > "$PRIVATE_RECORD"
+```
+
+Supply only the resulting JSON record as the workflow input. It contains digests,
+versions and commit IDs. Retain the source evidence privately. A digest identifies
+a record. The release operator is responsible for checking the underlying proof.
+The workflow reads current branch heads, the latest release and GitHub Actions
+results twice, once per stage. Only the publishing job has repository write
+permission. It creates the version tag at the checked commit and uses the
+corresponding release notes. A separate manual tag or release created outside
+this workflow is outside its enforcement boundary.
+
+## Distribution verification
+
+Roll out in batches with protected backups and rollback available. Stop expansion
+on errors. Compare the original inventory with completed installations and
+download both published packages afresh. Keep the inventory private. Its
+`targets` array lists the original unique installation identifiers. Each entry
+in `verified` is keyed by one of those identifiers and contains the accepted
+`commit` plus boolean flags `backup`, `files`, `local_changes`, `customer` and
+`editor`. The `versions` object contains `de` and `en` version strings without v.
+
+```sh
+python3 scripts/release_gate.py complete "$PRIVATE_RECORD" "$INVENTORY" "$ZIP_DE" "$ZIP_EN"
+```
+
+Do not close the release until this check passes. If a reference has moved,
+reconcile the change and test the affected version before proceeding.
