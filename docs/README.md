@@ -83,6 +83,8 @@ To learn by building, follow these exercises in order:
 | Register a browser for an account or manage its allowance | [Trusted Device for account holders](trusted-device/usage.md) · [Setup and troubleshooting](trusted-browsers.md) |
 | Find out why a page is missing from search | [Search and indexing](search-indexing.md) |
 | Configure mail delivery and investigate failures | [Email delivery](email.md) |
+| Investigate a recovery delay or look up an original transaction ID | [Password recovery and transaction history](permissions.md#password-recovery-and-transaction-history) |
+| Check a stable release before publication | [Release acceptance and required tag checks](release-acceptance.md) |
 | Update or restore a site | [Updates, backups and recovery](updates-backups.md) |
 | Spot capacity problems across several sites | [Server monitoring](server-monitoring.md) |
 
