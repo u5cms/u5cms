@@ -7,6 +7,10 @@ on:
         description: 'Commit and evidence digests from scripts/release_gate.py prepare'
         required: true
         type: string
+      preflight_run_id:
+        description: 'Successful dry run ID for this record (required for publication)'
+        required: false
+        type: string
       publish:
         description: 'Publish the verified stable release'
         required: true
@@ -32,6 +36,8 @@ jobs:
     name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && 'u5CMS release approval' || 'Release preflight' }}
     if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: controls
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,10 +48,24 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - run: python3 scripts/release_gate.py verify
+      - id: check
+        run: python3 scripts/release_gate.py verify
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_RECORD: ${{ inputs.record }}
+          PREFLIGHT_RUN_ID: ${{ inputs.preflight_run_id }}
+          REQUEST_PUBLICATION: ${{ inputs.publish }}
+
+  receipt:
+    name: Preflight record ${{ needs.verify.outputs.digest }}
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.publish
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Record the successful dry run ID
+        run: echo "Preflight run ID $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
@@ -64,3 +84,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_RECORD: ${{ inputs.record }}
+          PREFLIGHT_RUN_ID: ${{ inputs.preflight_run_id }}
+          REQUEST_PUBLICATION: ${{ inputs.publish }}

@@ -165,8 +165,36 @@ def prepare(tag, folder, package):
     return record
 
 
+def record_digest(record):
+    canonical = json.dumps(record, sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def require_preflight(record):
+    run_id = os.environ.get('PREFLIGHT_RUN_ID', '')
+    require(re.fullmatch('[1-9][0-9]*', run_id) and run_id != os.environ.get('GITHUB_RUN_ID'),
+            'Supply the ID of a separate successful dry run')
+    run = api('actions/runs/' + run_id)
+    sha = record['heads']['main']
+    require(run['path'] == '.github/workflows/verified-release.yml'
+            and run['event'] == 'workflow_dispatch' and run['head_branch'] == 'main'
+            and run['head_sha'] == sha and run['status'] == 'completed'
+            and run['conclusion'] == 'success', 'Preflight did not succeed on this candidate')
+    page = api(f'actions/runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')
+    successful = {j['name'] for j in page['jobs']
+                  if j['head_sha'] == sha and j['conclusion'] == 'success'}
+    require(page['total_count'] == len(page['jobs']) and
+            {'controls', 'Release preflight', 'Preflight record ' + record_digest(record)} <= successful,
+            'A complete dry run with the same record is required')
+
+
 def release(record, publish=False):
     verify(record)
+    if publish or os.environ.get('REQUEST_PUBLICATION') == 'true':
+        require_preflight(record)
+    elif os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            print('digest=' + record_digest(record), file=output)
     if publish:
         require(os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch', 'Manual release only')
         tag = record['tag']
