@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix='u5-http-acl-') as tmp:
 if (!$p || !is_file($p)) return false;
 if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;""")
         def php_server(listen_port):
-            cmd=[php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],
+            cmd=[php,'-d','output_buffering=0','-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],
                  '-S','127.0.0.1:'+str(listen_port),'-t',str(site),str(router)]
             return server(cmd,site,listen_port)
         editor=site/'provision-changes.inc.php'
