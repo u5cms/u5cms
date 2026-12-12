@@ -63,14 +63,15 @@ function u5ProvisionUpload($root,$name) {
 
 function u5ProvisionIdentityChange($root,$accountsChanged,$grantOnly=false) {
     $media=u5ProvisionMedia();
-    $result=u5ProvisionQuery("SELECT name FROM resources WHERE deleted!=1 AND name LIKE '!%'");
+    $result=u5ProvisionQuery("SELECT name FROM resources WHERE deleted!=1 AND typ IN ('p','c','s') AND name LIKE '!%'");
     $sources=array();
     while ($row=mysql_fetch_assoc($result)) $sources[]=$row['name'];
     $intranet=u5ProvisionFetchSources($sources);
     $targets=u5ProvisionCandidates($intranet,$media);
     foreach ($media as $name=>$type) {
         $dir=u5ProvisionMediaDir($root,(string)$name);
-        if (substr((string)$name,0,1)==='!' || ($accountsChanged && is_file($dir.'/.htpasswd'))) $targets[]=(string)$name;
+        // Media inherit access through actual references. Their names do not grant membership.
+        if ($accountsChanged && is_file($dir.'/.htpasswd')) $targets[]=(string)$name;
     }
     // Deleting a resource may leave its files and their published credentials on disk.
     if ($accountsChanged) foreach (glob($root.'/r/*/.htpasswd') ?: array() as $passwordFile) {

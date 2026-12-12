@@ -101,11 +101,28 @@ $plain=rowData('pb','p','merely a typo','?bob:bbb;');
 u5ProvisionPrepare($root,'pb',$plain);
 verify(!u5ProvisionPending($root),'text-only edit schedules no provisioner');
 putRow($plain);
-putRow(rowData('!members','p','[photo]'));
+// A prefix alone must not interrupt a public image during identity changes.
+foreach (array('!icon','!privateicon','listicon','closedicon') as $icon) {
+    putRow(rowData($icon,'f'));
+    mkdir($root.'/r/'.$icon);
+}
+putRow(rowData('iconpage','p','r/!icon/!icon_en.svg'));
+putRow(rowData('!members','p','[photo] [!privateicon]'));
+$optionsPath=$root.'/r/listicon/.htaccess';
+file_put_contents($optionsPath,"Options -Indexes\n");
+file_put_contents($root.'/r/closedicon/.htaccess',"Options -Indexes\nDeny from all\n");
+u5ProvisionPrepare($root,'listicon');
+u5ProvisionPrepare($root,'closedicon');
+finishWork();
+verify(file_get_contents($optionsPath)==="Options -Indexes\n" && !is_file(pwFile('listicon')),'unreferenced directory retains its index option');
+verify(is_file(pwFile('closedicon')),'additional restrictions remain protected');
 u5ProvisionIdentityChange($root,false);
+verify(!is_file(pwFile('!icon')) && !is_file($root.'/r/!icon/.htaccess'),'public prefixed image remains available during membership changes');
+verify(is_file(pwFile('!privateicon')),'intranet reference guards prefixed image immediately');
 u5ProvisionQuery("UPDATE intranetmembers SET members='reader@example.org,'");
 finishWork();
 verify(hasUser('photo','reader@example.org'),'member grant published');
+verify(hasUser('!privateicon','reader@example.org') && !is_file(pwFile('!icon')),'public and intranet images remain distinct after publication');
 u5ProvisionIdentityChange($root,false);
 verify(strpos(u5ProvisionPendingLogins($root,'!members'),'?reader@example.org:')!==false,'existing reader retains page access during a live identity job');
 verify(strpos(u5ProvisionPendingLogins($root,'!',true),'?reader@example.org:')!==false,'existing reader retains authenticated search');
@@ -115,6 +132,7 @@ verify(u5ProvisionPendingLogins($root,'!',true)==='','revoked reader removed fro
 verify(u5ProvisionPendingLogins($root,'pb')===null,'ordinary pages use their own access rules');
 finishWork();
 verify(!hasUser('photo','reader@example.org'),'member revocation published');
+verify(!hasUser('!privateicon','reader@example.org') && is_file(pwFile('!privateicon')),'private prefixed image loses revoked membership');
 u5ProvisionIdentityChange($root,true);
 u5ProvisionQuery("UPDATE accounts SET pw='fixture-changed' WHERE email='auditadmin'");
 finishWork();
