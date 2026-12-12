@@ -155,6 +155,8 @@ class Publication(unittest.TestCase):
         self.blocked(self.record)
 
     def test_incomplete_rollout_or_wrong_download(self):
+        for file in ('de', 'en'):
+            Path(file).write_bytes(b'fixture')
         inventory = dict(targets=['one', 'two'], verified={}, versions={'de':'99.1.1','en':'99.1.1'})
         with patch.object(gate, 'baseline', return_value=self.record['tag']), \
              patch.object(gate, 'api', side_effect=[{'draft':False}, {'object':{'sha':self.heads['main']}}] * 3), \
@@ -169,6 +171,31 @@ class Publication(unittest.TestCase):
             with self.assertRaises(ValueError):
                 gate.complete(self.record, inventory, ['de', 'en'])
             gate.complete(self.record, inventory, ['de', 'en'])
+
+    def test_distribution_inputs(self):
+        row = dict(commit=self.heads['main'], backup=True, files=True, local_changes=True,
+                   customer=True, editor=True)
+        versions = dict(de='99.1.1', en='99.1.1')
+        inventory = dict(targets=['one'], verified={'one': row}, versions=versions)
+        de, en, alias = Path('de.zip'), Path('en.zip'), Path('alias.zip')
+        for file in (de, en):
+            file.write_bytes(b'fixture')
+        alias.hardlink_to(de)
+        responses = {'releases/tags/v99.1.1': {'draft': False},
+                     'git/ref/tags/v99.1.1': {'object': {'sha': self.heads['main']}}}
+        with (patch.object(gate, 'baseline', return_value=self.record['tag']),
+              patch.object(gate, 'api', side_effect=responses.__getitem__),
+              patch.object(gate, 'heads', return_value=self.heads),
+              patch.object(gate, 'verify_package', return_value=self.record['package'])):
+            for second in (de, alias):
+                with self.subTest(second=second), self.assertRaises(ValueError):
+                    gate.complete(self.record, inventory, [de, second])
+            for targets, verified in [([' '], {' ': row}), ('a', {'a': row}),
+                                      ({'one': True}, {'one': row})]:
+                bad = dict(targets=targets, verified=verified, versions=versions)
+                with self.subTest(targets=targets), self.assertRaises(ValueError):
+                    gate.complete(self.record, bad, [de, en])
+            gate.complete(self.record, inventory, [de, en])
 
     def test_preflight_required_for_approval_and_publication(self):
         with patch.dict(os.environ, REQUEST_PUBLICATION='true'):
