@@ -3,11 +3,11 @@ require_once('connect.inc.php');
 require_once('alloc.inc.php');
 require_once __DIR__ . '/search-legacy-suggestions.inc.php';
 require_once('PIDVESAexcludes.inc.php');
-require_once('indexupdate.inc.php');
 
 if ($resulttitlemaxlength<1) $resulttitlemaxlength=60;
 
 require_once('loginsi.inc.php');
+require_once('indexupdate.inc.php');
 
    $doesfindpasswordprotectedcontent = "yes";
    $doesshowpreviewofsuchcontent     = "yes";
