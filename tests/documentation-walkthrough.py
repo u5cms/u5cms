@@ -87,6 +87,10 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
     router.write_text("<?php $_SERVER['HTTPS']='on'; return false;\n")
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',str(directory/'key.pem'),'-out',str(directory/'cert.pem'),'-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     class Proxy(http.server.BaseHTTPRequestHandler):
+        # Keep browser connections open across frames and chart assets. Each
+        # response has an explicit length, even when PHP closes its own socket.
+        protocol_version = "HTTP/1.1"
+        timeout = 30
         def log_message(self,*args): pass
         def handle_request(self):
             connection=http.client.HTTPConnection('127.0.0.1',backend_port,timeout=20)
@@ -132,7 +136,14 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
             try:
                 request.request('GET', '/images/blackpx.gif')
                 response = request.getresponse()
-                assert response.status == 200 and response.read() == (site/'images/blackpx.gif').read_bytes()
+                expected = (site/'images/blackpx.gif').read_bytes()
+                assert response.status == 200 and response.read() == expected
+                # A subsequent request must reuse the same TLS connection.
+                first_socket = request.sock
+                request.request('GET', '/images/blackpx.gif')
+                response = request.getresponse()
+                assert response.status == 200 and response.read() == expected
+                assert first_socket is not None and request.sock is first_socket, 'Handbook proxy closed the connection'
             finally:
                 request.close()
             with client.wrap_socket(pending, server_hostname='127.0.0.1'):
