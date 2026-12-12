@@ -95,8 +95,14 @@ editor for an existing tag. Check the published tag and release separately.
 
 Roll out in batches with protected backups and rollback available. Stop expansion
 on errors. Compare the original inventory with completed installations and
-download both published packages afresh. Keep the inventory private. Its
-`targets` array lists the original unique installation identifiers. Each entry
+download both published packages afresh. Follow each language link separately
+and save each response to a different file, even if the links have the same
+destination. The check rejects two paths to the same file. Matching bytes are
+expected. Retain the retrieval times and source URLs privately because local
+file checks cannot establish when or where the downloads were obtained.
+
+Keep the inventory private. Its `targets` array lists the original unique
+installation identifiers as non-blank strings. Each entry
 in `verified` is keyed by one of those identifiers and contains the accepted
 `commit` plus boolean flags `backup`, `files`, `local_changes`, `customer` and
 `editor`. The `versions` object contains `de` and `en` version strings without v.

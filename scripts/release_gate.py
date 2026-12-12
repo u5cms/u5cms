@@ -157,13 +157,17 @@ def complete(record, inventory, downloads):
     require(heads() == record['heads'], 'Reconcile subsequent branch updates before sign-off')
     expected = inventory['targets']
     results = inventory['verified']
-    require(expected and len(expected) == len(set(expected)) and set(expected) == set(results),
+    require(isinstance(expected, list) and expected and isinstance(results, dict)
+            and all(isinstance(target, str) and target.strip() for target in expected)
+            and len(expected) == len(set(expected)) and set(expected) == set(results),
             'Deployment coverage is incomplete')
     for target in expected:
         row = results[target]
         require(row['commit'] == record['heads']['main'] and
                 all(row[k] is True for k in ('backup', 'files', 'local_changes', 'customer', 'editor')),
                 'Missing deployment check')
+    require(len(downloads) == 2 and not Path(downloads[0]).samefile(downloads[1]),
+            'Supply separate files for the two public downloads')
     for language, archive in zip(('de', 'en'), downloads, strict=True):
         require(inventory['versions'][language] == tag[1:], 'Incorrect published version')
         require(verify_package(archive, tag, record['heads']['main']) == record['package'],
