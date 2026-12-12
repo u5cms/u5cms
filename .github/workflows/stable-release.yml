@@ -93,6 +93,7 @@ jobs:
           python3 tests/mail-queue-concurrency-regression.py
           python3 tests/mail-failure-regression.py
           python3 tests/international-email-smtp.py
+          python3 tests/form-mail-loopback.py
           python3 tests/international-email-native.py
           mkdir "$RUNNER_TEMP/u5-baseline"
           git archive v12.9.5 | tar -x -C "$RUNNER_TEMP/u5-baseline"
