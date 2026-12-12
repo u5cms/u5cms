@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.46](docs/release-12.10.46.md) | Guard local recovery and send the intranet search login challenge before output. |
 | [12.10.45](docs/release-12.10.45.md) | Preserve public media access during unrelated membership changes |
 | [12.10.44](docs/release-12.10.44.md) | Restore submission after asynchronous Turnstile loading |
 | [12.10.43](docs/release-12.10.43.md) | Restore the bookmarked section after switching classic views |
