@@ -209,8 +209,27 @@ def require_preflight(record):
             'A complete dry run with the same record is required')
 
 
+def require_tag_protection():
+    # Pin the reviewed rule and scope. Do not interpret arbitrary GitHub glob patterns.
+    policy = api('rulesets/29357617')
+    refs = policy.get('conditions', {}).get('ref_name', {})
+    require(policy.get('target') == 'tag' and policy.get('enforcement') == 'active'
+            and 'refs/tags/v[0-9]*' in refs.get('include', []) and refs.get('exclude') == [],
+            'Version tag protection is inactive or its scope has changed')
+    required = {'acceptance (8.3)', 'acceptance (8.4)', 'u5CMS release approval'}
+    for rule in policy.get('rules', []):
+        if rule['type'] != 'required_status_checks':
+            continue
+        params = rule['parameters']
+        if params.get('do_not_enforce_on_create') is False:
+            required.difference_update(check['context'] for check in params['required_status_checks']
+                                       if check.get('integration_id') == 15368)
+    require(not required, 'Version tag protection lacks required GitHub Actions checks on creation')
+
+
 def release(record, publish=False):
     verify(record)
+    require_tag_protection()
     if publish or os.environ.get('REQUEST_PUBLICATION') == 'true':
         require_preflight(record)
     elif os.environ.get('GITHUB_OUTPUT'):
