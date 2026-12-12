@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.parse import urlencode
@@ -71,10 +72,21 @@ $usesessioninsteadofbasicauth = file_get_contents(__DIR__ . '/mode');
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
+    router = []
+    if '--browser' in sys.argv:
+        # Give only synthetic public SVGs a long lifetime to expose stale redirects.
+        (site / 'router.php').write_text("""<?php
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (!preg_match('~^/r/!?tiles/!?tiles_(de|fr|it|rm|en)[.]svg$~D', $path)) return false;
+header('Content-Type: image/svg+xml');
+header('Cache-Control: public, max-age=3600');
+readfile(__DIR__ . $path);
+""")
+        router = ['router.php']
     with (site / 'server.log').open('w') as log:
         server = subprocess.Popen(
             [php, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_reporting=32767',
-             '-S', f'127.0.0.1:{port}'], cwd=site, env=dict(os.environ, U5_SOURCE=str(root)),
+             '-S', f'127.0.0.1:{port}', *router], cwd=site, env=dict(os.environ, U5_SOURCE=str(root)),
             stdout=log, stderr=log)
         try:
             for _ in range(100):
@@ -87,11 +99,17 @@ $usesessioninsteadofbasicauth = file_get_contents(__DIR__ . '/mode');
                     time.sleep(.05)
             else:
                 raise TimeoutError('Fixture server did not start')
-            count = exercise(site, port)
+            if router:
+                (site / 'mode').write_text('no')
+                subprocess.run(['node', root / 'tests/first-tile-cache.cjs',
+                                f'http://127.0.0.1:{port}', site], check=True, timeout=90)
+            else:
+                count = exercise(site, port)
         finally:
             server.terminate()
             server.wait(timeout=5)
     errors = [line for line in (site / 'server.log').read_text().splitlines()
               if any(label in line for label in ('PHP Warning:', 'PHP Fatal error:', 'PHP Deprecated:'))]
     assert not errors, errors[:3]
-    print(f'PASS {count} public image redirects and two binary downloads')
+    if not router:
+        print(f'PASS {count} public image redirects and two binary downloads')

@@ -117,6 +117,8 @@ jobs:
           node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
           node tests/background-browser.cjs
           python3 tests/classic-page-tools-rollout.py
+          python3 tests/public-file-http.py --browser
+          U5_TEST_ENGINE=firefox python3 tests/public-file-http.py --browser
           node tests/classic-page-tools.cjs
           python3 tests/rename-web-regression.py
 
