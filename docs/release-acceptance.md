@@ -68,6 +68,18 @@ results twice, once per stage. Only the publishing job has repository write
 permission. It creates the version tag at the checked commit and uses the
 corresponding release notes. The tag rule checks results on the commit. It does not validate the release notes or bind the version string to that commit.
 
+### Version tag protection
+
+The dry run, approval and publishing job each read the [version tag rule](https://github.com/u5cms/u5cms/rules/29357617).
+It must be active, cover `refs/tags/v[0-9]*` without exclusions and require
+`acceptance (8.3)`, `acceptance (8.4)` and `u5CMS release approval` from
+GitHub Actions on creation. If the rule cannot be read, stop. Review a
+replacement rule or a change in scope before updating the check.
+
+This check observes the rule at the time of the request. It does not lock
+repository settings, verify bypass permissions or prevent use of the release
+editor for an existing tag. Check the published tag and release separately.
+
 ## Matching the dry run
 
 1. Dispatch **Verified stable release** on main with the prepared record and

@@ -18,6 +18,12 @@ class Publication(unittest.TestCase):
         self.record = dict(tag='v99.1.1', baseline='v99.1.0', heads=self.heads.copy(),
                            package=hashlib.sha256(b'fixture').hexdigest(),
                            evidence={c: hashlib.sha256(c.encode()).hexdigest() for c in gate.CASES})
+        self.tag_checks = dict(do_not_enforce_on_create=False, required_status_checks=[
+            dict(context=name, integration_id=15368)
+            for name in ('acceptance (8.3)', 'acceptance (8.4)', 'u5CMS release approval')])
+        self.tag_rule = dict(target='tag', enforcement='active',
+                             conditions=dict(ref_name=dict(include=['refs/tags/v[0-9]*'], exclude=[])),
+                             rules=[dict(type='required_status_checks', parameters=self.tag_checks)])
         self.failure = None
         self.calls = []
         self.tmp = tempfile.TemporaryDirectory()
@@ -39,6 +45,8 @@ class Publication(unittest.TestCase):
             self.addCleanup(context.stop)
 
     def api(self, path):
+        if path == 'rulesets/29357617':
+            return deepcopy(self.tag_rule)
         if path == 'actions/runs/123':
             return dict(path='.github/workflows/verified-release.yml', event='workflow_dispatch',
                         head_branch='main', head_sha=self.heads['main'], status='completed',
@@ -109,6 +117,28 @@ class Publication(unittest.TestCase):
                              'contract-failed', 'contract-partial'):
             with self.subTest(failure=self.failure):
                 self.blocked(self.record)
+
+    def test_tag_protection_required_at_both_stages(self):
+        refs = self.tag_rule['conditions']['ref_name']
+        checks = self.tag_checks['required_status_checks']
+        changes = [(self.tag_rule, 'target', 'branch'), (self.tag_rule, 'enforcement', 'evaluate'),
+                   (refs, 'include', ['refs/tags/v1*']), (refs, 'exclude', [self.record['tag']]),
+                   (self.tag_checks, 'do_not_enforce_on_create', True),
+                   (self.tag_rule, 'rules', []), (checks[-1], 'integration_id', None)]
+        for missing in checks:
+            changes.append((self.tag_checks, 'required_status_checks',
+                            [check for check in checks if check != missing]))
+        for obj, key, value in changes:
+            with self.subTest(key=key, value=value), patch.dict(obj, {key: value}):
+                with self.assertRaisesRegex(ValueError, 'tag protection'):
+                    gate.release(self.record)
+                self.assertFalse(Path('output').exists())
+                self.blocked(self.record)
+
+    def test_tag_protection_rechecked_after_preflight(self):
+        gate.release(self.record)
+        self.tag_rule['enforcement'] = 'disabled'
+        self.blocked(self.record)
 
     def test_stale_head(self):
         self.record['heads'][gate.BRANCHES[-1]] = 'a' * 40
