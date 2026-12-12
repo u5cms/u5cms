@@ -124,7 +124,21 @@ const {launchBrowser} = require(process.env.U5_DOCUMENTATION_SOURCE + '/tests/br
         await changePage.locator('[name="old"]').fill(process.env.U5CMS_FIXTURE_PASSWORD);
         await changePage.locator('[name="new1"]').fill(newPassword);
         await changePage.locator('[name="new2"]').fill(newPassword);
-        await changePage.getByRole('button', {name:'change password'}).click();
+        // The password page loads a child frame using the old session. Finish
+        // that navigation before starting a separate login in the same context.
+        const [changed, child] = await Promise.all([
+            changePage.waitForResponse(response =>
+                response.url() === origin + '/u5admin/pwd2.php' && response.request().method() === 'POST'),
+            changePage.waitForResponse(response =>
+                response.url() === origin + '/u5admin/intranetmembershtaccess.php' &&
+                response.frame().parentFrame() === changePage.mainFrame()),
+            changePage.getByRole('button', {name:'change password'}).click(),
+        ]);
+        for (const response of [changed, child]) {
+            assert.equal(response.status(), 200);
+            assert.equal(await response.finished(), null);
+        }
+        await changePage.waitForLoadState('load');
         const replacement = await login(changeContext, 'bob@example.org', newPassword);
         await registered(replacement, 0, 1);
         await replacement.getByRole('button', {name:'Trust this browser',exact:true}).click();
