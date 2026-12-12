@@ -31,13 +31,24 @@ class Publication(unittest.TestCase):
         Path('u5admin/pidvesanavi.inc.php').write_text('logout u5CMS 99.1.1')
         for context in (patch.dict(os.environ, GITHUB_REPOSITORY=gate.REPO,
                                    GITHUB_REF='refs/heads/main', GITHUB_SHA=self.heads['main'],
-                                   GITHUB_EVENT_NAME='workflow_dispatch'),
+                                   GITHUB_EVENT_NAME='workflow_dispatch', PREFLIGHT_RUN_ID='123',
+                                   REQUEST_PUBLICATION='false', GITHUB_RUN_ID='456', GITHUB_OUTPUT='output'),
                         patch.object(gate, 'api', self.api),
                         patch.object(gate, 'gh', lambda *a: self.calls.append(a) or 'Simulated only')):
             context.start()
             self.addCleanup(context.stop)
 
     def api(self, path):
+        if path == 'actions/runs/123':
+            return dict(path='.github/workflows/verified-release.yml', event='workflow_dispatch',
+                        head_branch='main', head_sha=self.heads['main'], status='completed',
+                        conclusion='failure' if self.failure == 'dry-run' else 'success', run_attempt=2)
+        if path == 'actions/runs/123/attempts/2/jobs?per_page=100':
+            jobs = [dict(name=n, conclusion='success', head_sha=self.heads['main'])
+                    for n in ('controls', 'Release preflight', 'Preflight record ' + gate.record_digest(self.record))]
+            if self.failure == 'receipt':
+                jobs[-1]['conclusion'] = 'skipped'
+            return dict(total_count=len(jobs), jobs=jobs)
         if path == 'releases/latest':
             return {'tag_name': 'v99.1.0'}
         if path.startswith('git/ref/heads/'):
@@ -104,9 +115,30 @@ class Publication(unittest.TestCase):
                 gate.complete(self.record, inventory, ['de', 'en'])
             gate.complete(self.record, inventory, ['de', 'en'])
 
+    def test_preflight_required_for_approval_and_publication(self):
+        with patch.dict(os.environ, REQUEST_PUBLICATION='true'):
+            for run_id in ('', '456', 'invalid'):
+                with patch.dict(os.environ, PREFLIGHT_RUN_ID=run_id):
+                    with self.assertRaisesRegex(ValueError, 'separate successful'):
+                        gate.release(self.record)
+                    self.blocked(self.record)
+            for self.failure in ('dry-run', 'receipt'):
+                self.blocked(self.record)
+            self.failure = None
+            for key in ('package', 'evidence'):
+                changed = deepcopy(self.record)
+                if key == 'package':
+                    changed[key] = 'ab' * 32
+                else:
+                    changed[key]['R14'] = 'cd' * 32
+                with self.assertRaisesRegex(ValueError, 'same record'):
+                    gate.release(changed)
+                self.blocked(changed)
+
     def test_no_implicit_publication(self):
         gate.release(self.record)
         self.assertEqual(self.calls, [])
+        self.assertEqual(Path('output').read_text().strip(), 'digest=' + gate.record_digest(self.record))
         gate.release(self.record, publish=True)
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.calls[0][:3], ('release', 'create', self.record['tag']))

@@ -59,6 +59,17 @@ permission. It creates the version tag at the checked commit and uses the
 corresponding release notes. A separate manual tag or release created outside
 this workflow is outside its enforcement boundary.
 
+## Matching the dry run
+
+1. Dispatch **Verified stable release** on main with the prepared record and
+   publication disabled. Leave `preflight_run_id` empty.
+2. Wait for success and copy the numeric run ID from the job summary.
+3. For an authorised publication, dispatch again with the same record,
+   that ID in `preflight_run_id` and publication enabled. Both approval
+   and publication check the successful dry run on the exact commit.
+   A changed package, pilot proof or other record field needs a fresh dry run.
+   If a partial rerun lacks the required jobs, run the full preflight again.
+
 ## Distribution verification
 
 Roll out in batches with protected backups and rollback available. Stop expansion
