@@ -26,7 +26,7 @@ if (is_file(dirname($f).'/.u5-provision.php')) {
 if(substr(basename($_GET['f']),0,1)=='.')die('forbidden');
 
 if($usesessioninsteadofbasicauth=='no') {
-    if ($t != '' && $_GET['s'] != '') $f .= '?t=' . $t . '&s=' . $_GET['s'];
+    if ($t != '' && ($_GET['s'] ?? '') != '') $f .= '?t=' . $t . '&s=' . $_GET['s'];
     else if ($t != '') $f .= '?t=' . $t;
     header("Location: " . str_replace($_SERVER['DOCUMENT_ROOT'], '', $f));
 	exit;
