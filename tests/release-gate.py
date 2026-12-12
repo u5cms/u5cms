@@ -44,6 +44,22 @@ class Publication(unittest.TestCase):
             return {'object': {'sha': self.heads[path.split('/')[-1]]}}
         if path.startswith('git/matching-refs/tags/'):
             return []
+        if path.startswith('actions/runs/contracts-'):
+            branch = path.split('/')[2].removeprefix('contracts-')
+            steps = [dict(name=name, conclusion='success') for name in (
+                'Configuration, conference and original-reference contracts',
+                'Inherited indexing behaviour', 'Declared feature, browser and recovery regressions')]
+            jobs = [dict(name=f'regression ({php})', conclusion='success', steps=deepcopy(steps),
+                         head_sha=self.heads[branch]) for php in ('8.3', '8.4', '8.5')]
+            if self.failure == 'contract-missing':
+                jobs.pop()
+            if self.failure == 'contract-skipped':
+                jobs[-1]['steps'][-1]['conclusion'] = 'skipped'
+            if self.failure == 'contract-stale':
+                jobs[-1]['head_sha'] = '0' * 40
+            if self.failure == 'contract-failed':
+                jobs[-1]['conclusion'] = 'failure'
+            return dict(total_count=len(jobs) + int(self.failure == 'contract-partial'), jobs=jobs)
         if '/jobs?' in path:
             branch = path.split('/')[2]
             steps = [{'name': n, 'conclusion': 'success'} for n in (
@@ -58,7 +74,10 @@ class Publication(unittest.TestCase):
                 steps[1]['conclusion'] = 'skipped'
             return dict(total_count=len(jobs), jobs=jobs)
         if path.startswith('actions/runs?'):
-            return dict(workflow_runs=[dict(name='u5CMS regression contracts', conclusion='success')])
+            branch = path.split('branch=')[1].split('&')[0]
+            return dict(workflow_runs=[dict(name='u5CMS regression contracts', conclusion='success',
+                event='push', status='completed', head_branch=branch, head_sha=self.heads[branch],
+                id='contracts-' + branch)])
         branch = path.split('branch=')[1].split('&')[0]
         return dict(workflow_runs=[dict(id=branch, head_branch=branch, head_sha=self.heads[branch],
             path='.github/workflows/stable-release.yml', event='push', status='completed',
@@ -71,6 +90,12 @@ class Publication(unittest.TestCase):
 
     def test_failures(self):
         for self.failure in (*gate.BRANCHES, 'missing', 'skipped'):
+            with self.subTest(failure=self.failure):
+                self.blocked(self.record)
+
+    def test_incomplete_branch_contracts_block_publication(self):
+        for self.failure in ('contract-missing', 'contract-skipped', 'contract-stale',
+                             'contract-failed', 'contract-partial'):
             with self.subTest(failure=self.failure):
                 self.blocked(self.record)
 
@@ -115,3 +140,4 @@ class Publication(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
