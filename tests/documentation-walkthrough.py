@@ -139,6 +139,7 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
                 pass
         print('PASS parallel handbook requests during a pending TLS handshake')
         environment=os.environ.copy();environment.update({'U5_DOCUMENTATION_SOURCE':str(root),'U5_DOCUMENTATION_SITE':str(site),'U5_DOCUMENTATION_MAILBOX':str(mailbox),'U5_DOCUMENTATION_ORIGIN':'https://localhost:'+str(tls_port),'U5_DOCUMENTATION_OUTPUT':str(output)})
+        environment['U5_DOCUMENTATION_CERT'] = str(directory/'cert.pem')
         environment['U5_DOCUMENTATION_MAIL_MODE'] = 'paced' if paced_mail else 'direct'
         subprocess.run(['node', str(lab/'documentation-dat.cjs')], env=environment, check=True)
         smtp.finish()

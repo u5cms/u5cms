@@ -36,6 +36,15 @@ async function exerciseHandbook({reader, open, origin}) {
             await picture(editor, '06-four-evaluation-records', {selector: 'body', height: 470});
         }
 
+        // Keep only fixture endpoints and outcomes, never query strings or form data.
+        const chartEvents = [];
+        function recordChart(request, outcome) {
+            const {pathname} = new URL(request.url());
+            if (['/chart2.php', '/mean.php'].includes(pathname)) chartEvents.push([pathname, outcome]);
+        }
+        editor.on('request', request => recordChart(request, 'sent'));
+        editor.on('response', response => recordChart(response.request(), response.status()));
+        editor.on('requestfailed', request => recordChart(request, 'failed'));
         await editor.goto(origin + '/chart.php?n=workshopevaluation&s=1&f=');
         await editor.getByRole('heading', {name: /Workshop evaluation.*n=4/}).waitFor();
         const usefulness = editor.frameLocator('iframe[id^="chrtIfr"]').nth(0);
@@ -45,7 +54,12 @@ async function exerciseHandbook({reader, open, origin}) {
             assert.match(await cell.locator('..').innerText(), /1\s*\(25%\)/);
         }
         const summary = usefulness.frameLocator('iframe[name="imean"]').getByRole('table');
-        await summary.waitFor();
+        try {
+            await summary.waitFor();
+        } catch (error) {
+            console.error('Statistics frame requests', JSON.stringify(chartEvents));
+            throw error;
+        }
         const summaryValues = await summary.locator('b').allTextContents();
         assert.deepEqual(summaryValues, ['3', '3.00', '2.00', '3.00']);
         const categories = editor.frameLocator('iframe[id^="chrtIfr"]').nth(1);
