@@ -95,6 +95,26 @@ $u5onlymineadmindomains = array('central.example');
 
 This is an exact-domain allowance for authenticated identities in domain mode. It does not include subdomains or grant general backend administration rights. Keep the list empty unless that cross-organisation access is intended.
 
+## Password recovery and transaction history
+
+For backend administrators using the V13 development branch.
+
+If the site uses SAML and `$u5samlsalt` is set to a non-empty string, use the identity provider’s recovery service. The local handler stops before calling `PWRESETexec`. On a local site, distinguish the two waiting periods.
+
+| What happened | What to do |
+| --- | --- |
+| A new recovery email cannot yet be requested | Check the site-wide request interval, `$waitsecondsbetweenpasswordresets`. The default is 600 seconds. See [email delivery](email.md#invitations-and-recovery). |
+| The page says “Too many attempts” | Ten failed link checks for the same account and client IP have used up the five-minute window. Wait for it to expire before using the current link. |
+| The page asks you to try again in a moment | Let the concurrent request finish. If the problem persists, ask the administrator to check file locking and write access to the private `fileversions` directory. |
+
+To check the transaction history, use an authorised account on a test installation with both editing and recovery events.
+
+1. Open `/u5admin/trxlist.php`. The full log shows the original **ID** for each entry. Note the ID of an edit.
+2. Choose **View without password resets**. The filtered list omits recovery events. **No.** starts at one and refers only to the displayed order.
+3. Choose **Full log with original IDs**. Check that the edit has the same ID and the recovery events are visible again. Use the original ID when referring to an entry in an audit.
+
+See the [12.10.46 release notes](https://github.com/u5cms/u5cms/blob/v12.10.46/docs/release-12.10.46.md) for shared storage requirements.
+
 ## Before accepting the change
 
 Test a person's own record, a colleague's record, another organisation, a subdomain, a different form and a disallowed record state. Check both the visible list and the actual edit/delete action. A filtered display alone does not establish authorisation.
