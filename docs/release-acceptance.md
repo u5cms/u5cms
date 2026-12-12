@@ -5,6 +5,16 @@ or merging a change never publishes a release. Run the workflow first with
 publication disabled. A new version requires a separate dispatch with publication
 enabled. Do not publish through the release editor or by pushing a tag.
 
+## Required tag checks
+
+For maintainers publishing from main. The repository rule **u5CMS verified release tags** covers `v[0-9]*`, including new tags. Check the exact candidate commit in GitHub Actions.
+
+1. Confirm that **acceptance (8.3)** and **acceptance (8.4)** passed on the push to main.
+2. Run the preflight with the evidence record below. A successful preflight leaves the tag uncreated.
+3. For an authorised release, dispatch again with publication enabled. The verification job must pass as **u5CMS release approval** before the publishing job runs.
+
+All three checks must come from GitHub Actions. If one is missing, inspect the workflow and the candidate commit before retrying. The rule also blocks deletion and force pushes. It does not inspect the private evidence or confirm that distribution succeeded.
+
 ## Evidence for the candidate
 
 Run the previous stable release and the candidate in isolation with the same
@@ -56,8 +66,7 @@ a record. The release operator is responsible for checking the underlying proof.
 The workflow reads current branch heads, the latest release and GitHub Actions
 results twice, once per stage. Only the publishing job has repository write
 permission. It creates the version tag at the checked commit and uses the
-corresponding release notes. A separate manual tag or release created outside
-this workflow is outside its enforcement boundary.
+corresponding release notes. The tag rule checks results on the commit. It does not validate the release notes or bind the version string to that commit.
 
 ## Matching the dry run
 
