@@ -9,6 +9,20 @@ async function main() {
     const origin = process.env.U5_DOCUMENTATION_ORIGIN;
     const browser = await launchBrowser();
 
+    if (process.env.U5_DOCUMENTATION_CERT && browser.browserType().name() === 'chromium') {
+        // Test the fixture key without Playwright's HTTPS error recovery.
+        const probe = await browser.newPage();
+        try {
+            const image = origin + '/images/blackpx.gif';
+            await probe.route('**/*', route => route.request().url() === image ? route.continue() : route.abort());
+            const response = await probe.goto(image);
+            assert.equal(response.status(), 200);
+            assert.deepEqual(await response.body(), require('node:fs').readFileSync(process.env.U5_DOCUMENTATION_SITE + '/images/blackpx.gif'));
+        } finally {
+            await probe.close();
+        }
+    }
+
     async function reader(account) {
         const context = await browser.newContext({ignoreHTTPSErrors: true});
         await context.route('**/*', route => {

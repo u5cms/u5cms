@@ -115,14 +115,31 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         server_environment['PHP_CLI_SERVER_WORKERS'] = '4'
     server=subprocess.Popen(php+['-d','opcache.enable=0','-S','127.0.0.1:'+str(backend_port),'-t',str(site),str(router)],cwd=site,stdout=server_log,stderr=server_log,env=server_environment,start_new_session=True)
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(directory/'cert.pem',directory/'key.pem')
-    proxy.socket=tls.wrap_socket(proxy.socket,server_side=True)
+    # Handshake on the first read in each worker. A speculative TCP connection
+    # must not block the accept loop while a chart loads its nested frame.
+    proxy.socket=tls.wrap_socket(proxy.socket,server_side=True,do_handshake_on_connect=False)
     thread=threading.Thread(target=proxy.serve_forever,daemon=True);thread.start()
     try:
         for _ in range(100):
             try:
                 with socket.create_connection(('127.0.0.1',backend_port),timeout=1):break
             except OSError:time.sleep(.05)
+        # Hold one connection before its TLS handshake. An independent HTTPS
+        # request must still receive the exact chart image from the fixture.
+        client = ssl.create_default_context(cafile=str(directory/'cert.pem'))
+        with socket.create_connection(proxy.server_address, timeout=5) as pending:
+            request = http.client.HTTPSConnection('127.0.0.1', tls_port, timeout=5, context=client)
+            try:
+                request.request('GET', '/images/blackpx.gif')
+                response = request.getresponse()
+                assert response.status == 200 and response.read() == (site/'images/blackpx.gif').read_bytes()
+            finally:
+                request.close()
+            with client.wrap_socket(pending, server_hostname='127.0.0.1'):
+                pass
+        print('PASS parallel handbook requests during a pending TLS handshake')
         environment=os.environ.copy();environment.update({'U5_DOCUMENTATION_SOURCE':str(root),'U5_DOCUMENTATION_SITE':str(site),'U5_DOCUMENTATION_MAILBOX':str(mailbox),'U5_DOCUMENTATION_ORIGIN':'https://localhost:'+str(tls_port),'U5_DOCUMENTATION_OUTPUT':str(output)})
+        environment['U5_DOCUMENTATION_CERT'] = str(directory/'cert.pem')
         environment['U5_DOCUMENTATION_MAIL_MODE'] = 'paced' if paced_mail else 'direct'
         subprocess.run(['node', str(lab/'documentation-dat.cjs')], env=environment, check=True)
         smtp.finish()
