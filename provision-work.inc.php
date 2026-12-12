@@ -70,6 +70,15 @@ function u5ProvisionMediaDir($root,$name) {
     return $path;
 }
 
+// Preserve only this exact, non-authorising directory option. An unknown
+// rule, a linked file or a password file still requires the protected path.
+function u5ProvisionIndexOptions($dir) {
+    $path=$dir.'/.htaccess';
+    if (!is_file($path) || is_link($path) || is_file($dir.'/.htpasswd') || is_link($dir.'/.htpasswd')) return null;
+    $bytes=file_get_contents($path,false,null,0,64);
+    return is_string($bytes) && preg_match('/^Options -Indexes(?:\r?\n)?$/D',$bytes) ? $bytes : null;
+}
+
 // A per-directory publication lock covers only local file replacement and
 // the final guarded UPDATE. It never spans a site scan or an editor session.
 function u5ProvisionGuard($root,$name,$create=false) {
@@ -81,8 +90,9 @@ function u5ProvisionGuard($root,$name,$create=false) {
     try {
         $guard=$dir.'/.u5-provision.php';
         if (!is_file($guard)) {
-            $private=is_file($dir.'/.htpasswd') || is_file($dir.'/.htaccess');
-            u5ProvisionPut($guard,u5ProvisionEncode(array('private'=>$private)));
+            $options=u5ProvisionIndexOptions($dir);
+            $private=is_file($dir.'/.htpasswd') || (is_file($dir.'/.htaccess') && $options===null);
+            u5ProvisionPut($guard,u5ProvisionEncode(array('private'=>$private,'indexOptions'=>$options)));
         }
         u5ProvisionPut($dir.'/.htaccess',"Deny from all\n");
         u5ProvisionPut($dir.'/.htpasswd','');
