@@ -64,6 +64,11 @@ jobs:
           python3 tests/indexer-crash-regression.py
           python3 tests/indexer-database-lock-regression.py
           python3 tests/indexer-http-regression.py
+          python3 tests/reset-recovery.py
+          python3 tests/trx-view-regression.py
+          node tests/backend-saml-return-url.cjs
+          node tests/login-return-corpus.cjs
+          python3 tests/lock-permissions-regression.py
           python3 tests/provision-regression.py
           python3 tests/provision-http.py
           python3 tests/index-save-regression.py
@@ -105,4 +110,6 @@ jobs:
           U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
           node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
           node tests/background-browser.cjs
+          python3 tests/classic-page-tools-rollout.py
+          node tests/classic-page-tools.cjs
           python3 tests/rename-web-regression.py
