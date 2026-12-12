@@ -34,7 +34,7 @@ function u5ProvisionWasPrivate($root,$name) {
     $dir=u5ProvisionMediaDir($root,(string)$name);
     $guard=$dir.'/.u5-provision.php';
     if (is_file($guard)) return u5ProvisionRead($guard)['private'];
-    return is_file($dir.'/.htpasswd') || is_file($dir.'/.htaccess');
+    return is_file($dir.'/.htpasswd') || (is_file($dir.'/.htaccess') && u5ProvisionIndexOptions($dir)===null);
 }
 
 function u5ProvisionPolicies($root,$selected,$reverse,$ambiguous,$partial,$posters) {

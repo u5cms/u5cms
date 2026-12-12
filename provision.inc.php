@@ -89,7 +89,9 @@ function u5ProvisionPublish($root,$name,$policy,$admins,$generation,$type) {
     try {
         if (u5ProvisionGeneration($state)!==$generation) return false;
         $guard=$dir.'/.u5-provision.php';
-        $private=is_file($guard) ? u5ProvisionRead($guard)['private'] : (is_file($dir.'/.htpasswd') || is_file($dir.'/.htaccess'));
+        $saved=is_file($guard) ? u5ProvisionRead($guard) : null;
+        $options=$saved===null ? u5ProvisionIndexOptions($dir) : ($saved['indexOptions'] ?? null);
+        $private=$saved!==null ? $saved['private'] : (is_file($dir.'/.htpasswd') || (is_file($dir.'/.htaccess') && $options===null));
         $public=$policy['used'] ? $policy['public'] : !$private;
         $assign=array('logins'=> $policy['logins']);
         if ($policy['hidden']!==null) $assign['hidden']=(string)$policy['hidden'];
@@ -115,7 +117,11 @@ function u5ProvisionPublish($root,$name,$policy,$admins,$generation,$type) {
             u5ProvisionPut($dir.'/.htaccess',u5ProvisionDirectoryRules($dir,($u5allowbasicauthtoprotectedfilesindirr ?? '')==='yes'));
         } else {
             u5ProvisionRemove($dir.'/.htpasswd');
-            u5ProvisionRemove($dir.'/.htaccess');
+            if ($options!==null && is_string($options) && preg_match('/^Options -Indexes(?:\r?\n)?$/D',$options)) {
+                u5ProvisionPut($dir.'/.htaccess',$options);
+            } else {
+                u5ProvisionRemove($dir.'/.htaccess');
+            }
         }
         u5ProvisionRemove($guard);
         return true;
