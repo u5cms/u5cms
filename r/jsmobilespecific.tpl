@@ -1,8 +1,14 @@
 u5cmsswitchtowebappifscreennarrowerthan = 1000;
 
 //THIS SCRIPT CONVERTS YOUR WEBPAGE TO A WEB APP ON MOBILE DEVICES. DOCUMENTATION SEE http://yuba.ch/wa
-u5cmsswitchtowebapp = false;
-if ((screen.availWidth < u5cmsswitchtowebappifscreennarrowerthan && document.cookie.indexOf('u5cmsfrcthsvw=desktop') < 0) || window.location.href.indexOf('mobile=on') > 0 || document.cookie.indexOf('u5cmsfrcthsvw=mobile') > -1) u5cmsswitchtowebapp = true;
+u5cmsswitchtowebapp = (function () {
+    // Decide before requesting the mobile helper. Only a separate query field selects a view.
+    var mode = /(?:^|&)mobile=(on|off)(?:&|$)/.exec(location.search.slice(1));
+    if (mode) return mode[1] === 'on';
+    if (/(?:^|;\s*)u5cmsfrcthsvw=desktop(?:;|$)/.test(document.cookie)) return false;
+    return screen.availWidth < u5cmsswitchtowebappifscreennarrowerthan ||
+        /(?:^|;\s*)u5cmsfrcthsvw=mobile(?:;|$)/.test(document.cookie);
+}());
 
 if (u5cmsswitchtowebapp && document.getElementsByTagName('html')[0]) {
 	document.getElementsByTagName('html')[0].style.opacity = 0;
@@ -160,6 +166,7 @@ function u5mkmobile() {
 			}
 		});
 	}
-	if (document.cookie.indexOf('u5cmsfrcthsvw=desktop') > -1) document.getElementById('footer').innerHTML += ('<div id="webapp_monadesktop" style="position:fixed;top:100px;left:-30px;z-index:9999999;cursor:pointer;font-size:100px" onclick="document.cookie=\'u5cmsfrcthsvw=mobile;\';location.href=location.href.replace(/mobile=off/,\'\')">' + webappmobilesymbol + '</div>');
+	var footer = document.getElementById('footer');
+	if (footer && !u5cmsswitchtowebapp && (/(?:^|;\s*)u5cmsfrcthsvw=desktop(?:;|$)/.test(document.cookie) || /(?:^|&)mobile=off(?:&|$)/.test(location.search.slice(1)))) footer.innerHTML += ('<div id="webapp_monadesktop" style="position:fixed;top:100px;left:-30px;z-index:9999999;cursor:pointer;font-size:100px" onclick="document.cookie=\'u5cmsfrcthsvw=mobile;\';location.href=location.href.replace(/mobile=off/,\'\')">' + webappmobilesymbol + '</div>');
 
 }   

@@ -10,6 +10,24 @@ on a light background. The tabs have nine-pixel outer corners and leave the
 navigation text clear. Accessible names are available in German, French, Italian, Romansh
 and English, including the older one-letter language identifiers.
 
+## Choosing the initial view
+
+The supplied classic mobile object reads an explicit `mobile=on` or `mobile=off`
+query field before loading the mobile helper. That choice takes precedence
+over screen width and the saved preference. Without an explicit choice the
+saved preference takes precedence over the automatic width threshold. A
+fragment or a value such as `note=mobile=on` does not select a view.
+
+For new installations check that both initial databases contain the same
+mobile object as the template before release.
+Existing installations must compare their own mobile object with
+`r/jsmobilespecific.tpl` and retain local layout changes. Updating the core
+script alone does not replace that object. Check a narrow screen with
+`mobile=off` on the first visit and after navigating back. Both visits should
+show the desktop view with a working mobile return control.
+
+## Switching views
+
 The enhancement is part of `js/u5_scripts.js`, so replacing the application
 files also updates existing custom mobile objects. The two standard view switches keep the existing cookie assignment and reload
 the document when the address stays the same. If an explicit opposing view
