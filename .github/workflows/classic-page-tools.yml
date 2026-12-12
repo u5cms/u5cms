@@ -2,10 +2,10 @@ name: Classic page tools
 
 on:
   pull_request:
-    paths: ['js/u5_scripts.js', 'tests/classic-page-tools*', 'scripts/classic-page-tools-rollout.py', '.github/workflows/classic-page-tools.yml']
+    paths: ['js/u5_scripts.js', 'r/jsmobilespecific.css', 'r/jsmobilespecific.tpl', 'tests/classic-view-mode.cjs', 'u5standard.sql', 'u5conference.sql', 'tests/classic-page-tools*', 'scripts/classic-page-tools-rollout.py', '.github/workflows/classic-page-tools.yml']
   push:
     branches: ['main', 'V13-more-Img-Formats', 'V14-JS-CSS-HTML-Exports', 'V15-Phrase-Search-and-OIDC', 'V16-Default-Design', 'V17-New-Responsive-Layouts']
-    paths: ['js/u5_scripts.js', 'tests/classic-page-tools.cjs', '.github/workflows/classic-page-tools.yml']
+    paths: ['js/u5_scripts.js', 'r/jsmobilespecific.css', 'r/jsmobilespecific.tpl', 'tests/classic-view-mode.cjs', 'u5standard.sql', 'u5conference.sql', 'tests/classic-page-tools.cjs', '.github/workflows/classic-page-tools.yml']
   workflow_dispatch:
 
 permissions:
