@@ -1,4 +1,4 @@
-# u5CMS 12.10.45
+# u5CMS 12.10.46
 
 **[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
 
@@ -34,6 +34,8 @@ For other tasks, use the [handbook index](docs/README.md). The [branch guide](BR
 
 <details>
 <summary>Release notes and maintenance changes</summary>
+
+Version 12.10.46 applies federated recovery policy and limits repeated failed reset attempts. [Release notes](docs/release-12.10.46.md)
 
 Version 12.10.45 keeps public media available during unrelated membership updates. [Release notes](docs/release-12.10.45.md).
 
