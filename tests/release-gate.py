@@ -1,6 +1,7 @@
 """No network or writes to GitHub. Exercise the real publication boundary."""
 from copy import deepcopy
 import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import release_gate as gate
+import release_media
 
 
 class Publication(unittest.TestCase):
@@ -53,7 +55,9 @@ class Publication(unittest.TestCase):
                         conclusion='failure' if self.failure == 'dry-run' else 'success', run_attempt=2)
         if path == 'actions/runs/123/attempts/2/jobs?per_page=100':
             jobs = [dict(name=n, conclusion='success', head_sha=self.heads['main'])
-                    for n in ('controls', 'Release preflight', 'Preflight record ' + gate.record_digest(self.record))]
+                    for n in ('controls', 'media', 'Release preflight', 'Preflight record ' + gate.record_digest(self.record))]
+            if self.failure == 'media':
+                jobs[1]['conclusion'] = 'failure'
             if self.failure == 'receipt':
                 jobs[-1]['conclusion'] = 'skipped'
             return dict(total_count=len(jobs), jobs=jobs)
@@ -106,6 +110,21 @@ class Publication(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.release(record, publish=True)
         self.assertFalse(self.calls)
+
+    def test_media_revisions(self):
+        def revision(ref):
+            return self.heads['main' if ref == 'HEAD' else ref.removeprefix('refs/remotes/origin/')]
+        with patch.object(release_media, 'revision', side_effect=revision):
+            self.assertEqual(release_media.sources('pull_request', None), {'pull request': self.heads['main']})
+            record = json.dumps(self.record)
+            self.assertEqual(release_media.sources('workflow_dispatch', record), self.heads)
+            for name in gate.BRANCHES:
+                changed = deepcopy(self.record)
+                changed['heads'][name] = 'a' * 40
+                with self.subTest(branch=name), self.assertRaises(ValueError):
+                    release_media.sources('workflow_dispatch', json.dumps(changed))
+            with patch.dict(os.environ, GITHUB_SHA='b' * 40), self.assertRaises(ValueError):
+                release_media.sources('workflow_dispatch', record)
 
     def test_failures(self):
         for self.failure in (*gate.BRANCHES, 'missing', 'skipped'):
@@ -204,7 +223,7 @@ class Publication(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'separate successful'):
                         gate.release(self.record)
                     self.blocked(self.record)
-            for self.failure in ('dry-run', 'receipt'):
+            for self.failure in ('dry-run', 'receipt', 'media'):
                 self.blocked(self.record)
             self.failure = None
             for key in ('package', 'evidence'):

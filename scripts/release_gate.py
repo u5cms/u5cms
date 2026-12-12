@@ -209,7 +209,7 @@ def require_preflight(record):
     successful = {j['name'] for j in page['jobs']
                   if j['head_sha'] == sha and j['conclusion'] == 'success'}
     require(page['total_count'] == len(page['jobs']) and
-            {'controls', 'Release preflight', 'Preflight record ' + record_digest(record)} <= successful,
+            {'controls', 'media', 'Release preflight', 'Preflight record ' + record_digest(record)} <= successful,
             'A complete dry run with the same record is required')
 
 
