@@ -1,0 +1,51 @@
+name: Verify release approval
+on:
+  push:
+    branches: ['approve-release/*']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  approval:
+    name: u5CMS release approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the approved revision and the complete dry run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+
+          def api(path):
+              return json.loads(subprocess.check_output(['gh', 'api', 'repos/u5cms/u5cms/' + path]))
+
+          require(os.environ['GITHUB_REPOSITORY'] == 'u5cms/u5cms', 'Unexpected repository')
+          ref = re.fullmatch(r'refs/heads/approve-release/([1-9][0-9]*)-([a-f0-9]{64})', os.environ['GITHUB_REF'])
+          require(ref, 'Expected the dry run ID and record digest')
+          run_id, digest = ref.groups()
+          sha = os.environ['GITHUB_SHA']
+          require(api('git/ref/heads/main')['object']['sha'] == sha, 'Main has changed')
+          run = api('actions/runs/' + run_id)
+          require(run['path'] == '.github/workflows/verified-release.yml'
+                  and run['event'] == 'workflow_dispatch' and run['head_branch'] == 'main'
+                  and run['head_sha'] == sha and run['status'] == 'completed'
+                  and run['conclusion'] == 'success', 'A successful dry run on this revision is required')
+          page = api(f"actions/runs/{run_id}/attempts/{run['run_attempt']}/jobs?per_page=100")
+          jobs = page['jobs']
+          require(page['total_count'] == len(jobs), 'Incomplete job list')
+          passed = {j['name'] for j in jobs if j['head_sha'] == sha and j['conclusion'] == 'success'}
+          require({'controls', 'media', 'Release preflight', 'Preflight record ' + digest} <= passed,
+                  'Dry run checks or evidence digest do not match')
+          require(any(j['name'] == 'publish' and j['conclusion'] == 'skipped' for j in jobs),
+                  'A publication run cannot serve as a dry run')
+          require(api('git/ref/heads/main')['object']['sha'] == sha, 'Main changed during approval')
+          print('Verified', sha, run_id, digest)
+          PY
