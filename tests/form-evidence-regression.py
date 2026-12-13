@@ -339,6 +339,10 @@ if __name__ == '__main__' and not os.environ.get('U5_SOURCE_COMPARISON'):
             for test in ['form-evidence-regression.py','form-mail-loopback.py','file-redirect-timestamp.py',
                          'resource-activity-regression.py','trx-view-regression.py','reset-recovery.py']:
                 shutil.copy(ROOT / 'tests' / test,candidate / 'tests' / test)
+                if test=='resource-activity-regression.py' and ref=='v12.10.46':
+                    path = candidate / 'tests' / test
+                    path.write_text(path.read_text().replace('location == base + stamped,','location == base + direct,'))
+                    print('Expect unstamped redirect during save on former version only',flush=True)
                 result = subprocess.run([sys.executable, 'tests/' + test], cwd=candidate,env=env,capture_output=True,text=True)
                 if test=='file-redirect-timestamp.py' and ref=='v12.10.46':
                     assert result.returncode==1 and 'encoded nested timestamp' in [f['case'] for f in json.loads(result.stdout)['failures']]
