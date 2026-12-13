@@ -96,7 +96,16 @@ pilot evidence for the actual sites.
 1. Dispatch **Verified stable release** on main with the prepared record and
    publication disabled. Leave `preflight_run_id` empty.
 2. Wait for success and copy the numeric run ID from the job summary.
-3. For an authorised publication, dispatch again with the same record,
+3. For an authorised publication, create a new branch at the exact checked
+   main commit named `approve-release/<run-id>-<digest>`. Use the numeric
+   dry run ID and the 64 lowercase hexadecimal characters in the successful
+   `Preflight record` job name. Do this with a normal authenticated push or
+   the branch creation interface. Do not add a commit. Wait for **Verify
+   release approval** to succeed. This read-only push check binds the tag
+   rule to the successful dry run. A manual workflow job alone can appear
+   green without satisfying the required status check. Never create a tag
+   or set a status manually.
+4. Dispatch **Verified stable release** again with the same record,
    that ID in `preflight_run_id` and publication enabled. Both approval
    and publication check the successful dry run on the exact commit.
    A changed package, pilot proof or other record field needs a fresh dry run.
