@@ -167,6 +167,6 @@ function u5mkmobile() {
 		});
 	}
 	var footer = document.getElementById('footer');
-	if (footer && !u5cmsswitchtowebapp && (/(?:^|;\s*)u5cmsfrcthsvw=desktop(?:;|$)/.test(document.cookie) || /(?:^|&)mobile=off(?:&|$)/.test(location.search.slice(1)))) footer.innerHTML += ('<div id="webapp_monadesktop" style="position:fixed;top:100px;left:-30px;z-index:9999999;cursor:pointer;font-size:100px" onclick="document.cookie=\'u5cmsfrcthsvw=mobile;\';location.href=location.href.replace(/mobile=off/,\'\')">' + webappmobilesymbol + '</div>');
+	if (footer && !u5cmsswitchtowebapp && (/(?:^|;\s*)u5cmsfrcthsvw=desktop(?:;|$)/.test(document.cookie) || /(?:^|&)mobile=off(?:&|$)/.test(location.search.slice(1))) && !footer.querySelector('#webapp_monadesktop')) footer.insertAdjacentHTML('beforeend', '<div id="webapp_monadesktop" style="position:fixed;top:100px;left:-30px;z-index:9999999;cursor:pointer;font-size:100px" onclick="document.cookie=\'u5cmsfrcthsvw=mobile;\';location.href=location.href.replace(/mobile=off/,\'\')">' + webappmobilesymbol + '</div>');
 
 }   
