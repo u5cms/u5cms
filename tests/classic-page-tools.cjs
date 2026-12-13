@@ -52,6 +52,7 @@ async function run() {
    process.env.U5_TEST_ENGINE = engine;
    const browser = await launchBrowser();
    try {
+    await require('./classic-view-mode.cjs')(browser);
     for (const width of [340,375,768,1280]) for (const [lang,labels] of Object.entries(names)) {
      const context = await browser.newContext({viewport:{width,height:850}});
      const page = await context.newPage();
