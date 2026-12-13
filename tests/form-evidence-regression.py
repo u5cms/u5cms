@@ -100,6 +100,10 @@ if (in_array($scenario,['ordinary-monofill','protected-monofill'],true)) {
 }
 if ($scenario==='writer' || $scenario==='protected-writer') $html .= '<!-- u5cms-form-writer -->';
 if ($scenario==='custom-edit' || $scenario==='custom-edit-explicit') $html .= '<input name="ed2cu"><input name="frstsvrwnspgldtmstp">';
+if (in_array($scenario, ['copy','copy-changed','missing-consent','blank-consent','copy-uncertain'], true)) {
+    $html=str_replace('name="youremail"','name="youremail_mandatory"',$html);
+    $html=str_replace('</form>','<input name="name_mandatory"><input name="firstname_mandatory"><input name="tel"><input name="org"></form>',$html);
+}
 checked("INSERT INTO resources VALUES ('caseform',0,'".mysql_real_escape_string($html)."','','','','')");
 """)
     (site / 'mail/delivery.php').write_text("""<?php
@@ -163,6 +167,11 @@ if ($scenario==='international-field') {
 if ($scenario==='missing-required') unset($_POST['message_mandatory']);
 if ($scenario==='missing') unset($_POST['youremail']);
 if ($scenario==='custom-edit'||$scenario==='custom-edit-explicit') $_POST['ed2cu']='on';
+if (in_array($scenario, ['copy','copy-changed','missing-consent','blank-consent','copy-uncertain'], true)) {
+    $_POST['youremail_mandatory']=$_POST['youremail'];
+    unset($_POST['youremail']);
+    $_POST+=['name_mandatory'=>'Example','firstname_mandatory'=>'Alex','tel'=>'','org'=>'Example Office'];
+}
 $u5Initial=$_POST;
 register_shutdown_function(function(){
     $rows=$events=[];
@@ -312,3 +321,28 @@ if (in_array($scenario,['off','unset','changed','edit-delete'],true)) {
             if scenario.endswith('uncertain'):
                 assert b'Mail delivery is unconfirmed' in run.stdout
         print(scenario, 'OK', flush=True)
+
+
+# Compare both source archives with the same disposable fixtures.
+if __name__ == '__main__' and not os.environ.get('U5_SOURCE_COMPARISON'):
+    from io import BytesIO
+    from zipfile import ZipFile
+    import sys
+    for ref in ['v12.10.46', 'c52af30bea7f8bb53bc1c7edf4430e5cfd859867']:
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory)
+            with ZipFile(BytesIO(subprocess.check_output(['git','archive','--format=zip',ref]))) as archive:
+                archive.extractall(candidate)
+            print('Source comparison',ref,flush=True)
+            env = dict(os.environ, U5_SOURCE_COMPARISON='1')
+            env.pop('U5_FORM_FEEDBACK_DIR',None)
+            for test in ['form-evidence-regression.py','form-mail-loopback.py','file-redirect-timestamp.py',
+                         'resource-activity-regression.py','trx-view-regression.py','reset-recovery.py']:
+                shutil.copy(ROOT / 'tests' / test,candidate / 'tests' / test)
+                result = subprocess.run([sys.executable, 'tests/' + test], cwd=candidate,env=env,capture_output=True,text=True)
+                if test=='file-redirect-timestamp.py' and ref=='v12.10.46':
+                    assert result.returncode==1 and 'encoded nested timestamp' in [f['case'] for f in json.loads(result.stdout)['failures']]
+                    print('Reproduced the missing timestamp on the former version',flush=True)
+                else:
+                    assert result.returncode==0,(ref,test,result.stdout[-600:],result.stderr[-600:])
+                    print(ref,test,result.stdout[-360:],flush=True)

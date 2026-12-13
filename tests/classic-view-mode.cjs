@@ -5,6 +5,7 @@ const path = require('node:path');
 // Run the shipped mobile object before the external toolbar helper can change a cookie.
 module.exports = async function checkViewMode(browser) {
     const read = ext => fs.readFileSync(path.join(__dirname, '../r/jsmobilespecific.' + ext), 'utf8');
+    const previous = fs.readFileSync(path.join(__dirname, 'classic-previous.txt'),'utf8');
     const script = read('css');
     assert.equal(read('tpl'), script, 'The initial object and its template must agree');
     const origin = 'https://fixture.example';
@@ -26,6 +27,8 @@ module.exports = async function checkViewMode(browser) {
         [390, 'mobile=offline', '', true],
         [1280, 'mobile=online', '', false]
     ];
+    for (const source of [previous, script]) {
+    let differences = 0;
     for (const [width, query, preference, mobile] of cases) {
         const size = {width, height: 850};
         const context = await browser.newContext({viewport: size, screen: size});
@@ -34,7 +37,7 @@ module.exports = async function checkViewMode(browser) {
             await context.route('**/*', route => {
                 const url = new URL(route.request().url());
                 if (url.origin !== origin) return route.abort();
-                if (url.pathname === '/mode.js') return route.fulfill({contentType:'application/javascript', body:script});
+                if (url.pathname === '/mode.js') return route.fulfill({contentType:'application/javascript', body:source});
                 if (url.pathname === '/next') return route.fulfill({contentType:'text/html', body:'Next'});
                 return route.fulfill({contentType:'text/html', body:
                     '<!doctype html><script src="/mode.js"></script><footer id="footer"><input id="draft"></footer>' +
@@ -55,11 +58,22 @@ module.exports = async function checkViewMode(browser) {
                     window.original === document.getElementById('draft') && window.original.value === 'kept'
                 ]);
                 const returnTab = !mobile && (preference === 'desktop' || query.split('#')[0].split('&').includes('mobile=off'));
+                assert.equal(await page.evaluate(() => !!document.getElementsByTagName('html')[0]),true);
+                if (source === previous) {
+                    if (observed[0] !== mobile) differences++;
+                    if (width === 390 && query === 'mobile=off') assert.equal(observed[0], true);
+                    continue;
+                }
                 assert.deepEqual(observed, [mobile, mobile, Number(returnTab), true], [width, query, preference, visit].join(' '));
             }
         } finally {
             await context.close();
         }
+    }
+    if (source === previous) {
+        assert.ok(differences > 0);
+        console.log('Former view selection discrepancies', differences);
+    }
     }
     console.log('PASS classic mode on initial and back navigation for ' + cases.length + ' variants');
     const stored = script.replace(/\r?\n/g, '\n').replace(/[\\'"]/g, c => '\\' + c).replace(/\n/g, '\\r\\n');
