@@ -57,6 +57,8 @@ jobs:
             php "tests/$test.php"
           done
           php tests/keep-filename.php
+          python3 tests/file-redirect-timestamp.py
+          python3 tests/public-file-http.py
           php tests/metadata-language-links-regression.php
           php tests/documentation-ownership.php
           node tests/background-runner-regression.cjs

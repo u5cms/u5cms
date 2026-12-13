@@ -8,7 +8,7 @@ $_GET['f']=str_replace('r/../r/','r/',($_GET['f'] ?? ''));
 
 $t=isset($_GET['t']) && is_scalar($_GET['t']) ? (int)$_GET['t'] : 0;
 if(!isset($_GET['t'])){
-$query=explode('?t=',($_SERVER['QUERY_STRING'] ?? ''),2);
+$query=explode('?t=',($_GET['f'] ?? ''),2);
 $t=isset($query[1]) ? explode('&',$query[1],2)[0] : '';
 }
 
@@ -29,7 +29,7 @@ if (is_file(dirname($f).'/.u5-provision.php')) {
 if(substr(basename(($_GET['f'] ?? '')),0,1)=='.')die('forbidden');
 
 if($usesessioninsteadofbasicauth=='no') {
-    if ($t != '' && $_GET['s'] != '') $f .= '?t=' . $t . '&s=' . $_GET['s'];
+    if ($t != '' && ($_GET['s'] ?? '') != '') $f .= '?t=' . $t . '&s=' . $_GET['s'];
     else if ($t != '') $f .= '?t=' . $t;
     header("Location: " . str_replace(($_SERVER['DOCUMENT_ROOT'] ?? ''), '', $f));
 	exit;
