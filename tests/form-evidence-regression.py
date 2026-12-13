@@ -100,7 +100,7 @@ if (in_array($scenario,['ordinary-monofill','protected-monofill'],true)) {
 }
 if ($scenario==='writer' || $scenario==='protected-writer') $html .= '<!-- u5cms-form-writer -->';
 if ($scenario==='custom-edit' || $scenario==='custom-edit-explicit') $html .= '<input name="ed2cu"><input name="frstsvrwnspgldtmstp">';
-if (in_array($scenario, ['copy','copy-changed','missing-consent','blank-consent','copy-uncertain'], true)) {
+if (getenv('U5_SOURCE_COMPARISON') && in_array($scenario, ['copy','copy-changed','missing-consent','blank-consent','copy-uncertain'], true)) {
     $html=str_replace('name="youremail"','name="youremail_mandatory"',$html);
     $html=str_replace('</form>','<input name="name_mandatory"><input name="firstname_mandatory"><input name="tel"><input name="org"></form>',$html);
 }
@@ -167,7 +167,7 @@ if ($scenario==='international-field') {
 if ($scenario==='missing-required') unset($_POST['message_mandatory']);
 if ($scenario==='missing') unset($_POST['youremail']);
 if ($scenario==='custom-edit'||$scenario==='custom-edit-explicit') $_POST['ed2cu']='on';
-if (in_array($scenario, ['copy','copy-changed','missing-consent','blank-consent','copy-uncertain'], true)) {
+if (getenv('U5_SOURCE_COMPARISON') && in_array($scenario, ['copy','copy-changed','missing-consent','blank-consent','copy-uncertain'], true)) {
     $_POST['youremail_mandatory']=$_POST['youremail'];
     unset($_POST['youremail']);
     $_POST+=['name_mandatory'=>'Example','firstname_mandatory'=>'Alex','tel'=>'','org'=>'Example Office'];
