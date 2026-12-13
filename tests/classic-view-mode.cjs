@@ -18,7 +18,13 @@ module.exports = async function checkViewMode(browser) {
         [1280, 'l=rm', 'mobile', true],
         [1280, 'note=mobile=on', '', false],
         [1280, 'l=rm#mobile=on', '', false],
-        [390, 'note=mobile=off', '', true]
+        [390, 'note=mobile=off', '', true],
+        [999, 'l=de', '', true],
+        [1000, 'l=fr', '', false],
+        [390, 'note=mobile=off&mobile=off&l=it#section', 'mobile', false],
+        [1280, 'l=en&mobile=on#section', 'desktop', true],
+        [390, 'mobile=offline', '', true],
+        [1280, 'mobile=online', '', false]
     ];
     for (const [width, query, preference, mobile] of cases) {
         const size = {width, height: 850};
@@ -31,8 +37,8 @@ module.exports = async function checkViewMode(browser) {
                 if (url.pathname === '/mode.js') return route.fulfill({contentType:'application/javascript', body:script});
                 if (url.pathname === '/next') return route.fulfill({contentType:'text/html', body:'Next'});
                 return route.fulfill({contentType:'text/html', body:
-                    '<!doctype html><script src="/mode.js"></script><footer id="footer"></footer>' +
-                    '<script>window.jQuery={ajax:()=>{window.requestedMobile=true}};u5mkmobile()</script>'});
+                    '<!doctype html><script src="/mode.js"></script><footer id="footer"><input id="draft"></footer>' +
+                    '<script>window.original=document.getElementById("draft");window.original.value="kept";window.jQuery={ajax:()=>{window.requestedMobile=true}};u5mkmobile()</script>'});
             });
             const page = await context.newPage();
             const start = origin + '/?' + query;
@@ -45,10 +51,11 @@ module.exports = async function checkViewMode(browser) {
                 assert.equal(page.url(), start);
                 const observed = await page.evaluate(() => [
                     window.u5cmsswitchtowebapp, !!window.requestedMobile,
-                    !!document.querySelector('#footer #webapp_monadesktop')
+                    document.querySelectorAll('#footer #webapp_monadesktop').length,
+                    window.original === document.getElementById('draft') && window.original.value === 'kept'
                 ]);
-                const returnTab = !mobile && (preference === 'desktop' || query === 'mobile=off');
-                assert.deepEqual(observed, [mobile, mobile, returnTab], [width, query, preference, visit].join(' '));
+                const returnTab = !mobile && (preference === 'desktop' || query.split('#')[0].split('&').includes('mobile=off'));
+                assert.deepEqual(observed, [mobile, mobile, Number(returnTab), true], [width, query, preference, visit].join(' '));
             }
         } finally {
             await context.close();
