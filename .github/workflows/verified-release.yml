@@ -30,6 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/release-gate.py
+      - run: python3 tests/release-approval.py
 
   media:
     name: media
@@ -58,8 +59,8 @@ jobs:
           RELEASE_RECORD: ${{ inputs.record }}
 
   verify:
-    # A skipped PR job must never count as a successful tag check.
-    name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && 'u5CMS release approval' || 'Release preflight' }}
+    # The separate read-only push workflow supplies the required tag check.
+    name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && 'Verify publication record' || 'Release preflight' }}
     if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: [controls, media]
     outputs:
