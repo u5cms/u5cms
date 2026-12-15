@@ -23,13 +23,17 @@ function u5ProvisionTokens($row) {
     $unusual=array();
     foreach (u5ProvisionFields() as $field) {
         $text=str_replace(array('[[[[','[[[','[[',']]]]',']]]',']]'), ' ', (string)($row[$field] ?? ''));
-        // Literal bracket escapes are removed in exactly the same order as in SQL.
-        if (preg_match('~(?:[\[:][^\]\[?:\s]{0,255}[\x80-\xff]|[\x80-\xff]/|r/[^/\s]{0,255}[\x80-\xff])~i',$text)) $fallback=true;
+        // Only a delimited object name can match the SQL reference predicate.
+        // Accents in a link label before ':' or in ordinary prose cannot
+        // turn an ordinary page save into a whole-catalogue media guard.
         // Legacy names may contain punctuation or SQL LIKE wildcards. A
         // change to one of those spellings must survive the fast-path comparison.
-        if (preg_match_all('~(?:[\[:]([^\]\[?:]*?)(?=[?\]])|r/([^/\s]+)(?=/))~i',$text,$raw,PREG_SET_ORDER)) {
+        $rawCount=preg_match_all('~(?:[\[:]([^\]\[?:]*?)(?=[?\]])|r/([^/\s]+)(?=/))~i',$text,$raw,PREG_SET_ORDER);
+        if ($rawCount===false) $fallback=true;
+        if ($rawCount) {
             foreach ($raw as $piece) {
                 $word=$piece[1]!=='' ? $piece[1] : ($piece[2] ?? '');
+                if (preg_match('/[\x80-\xff]/',$word)) $fallback=true;
                 if (!preg_match('/^[A-Za-z0-9!]+$/D',$word)) $unusual[$word]=true;
             }
         }
