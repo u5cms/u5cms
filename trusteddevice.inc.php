@@ -55,6 +55,24 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
         return '__Host-u5td-' . u5TrustedDeviceInstallationId();
     }
 
+    // Session-only evidence of which account last validated this exact token.
+    // This receipt can preserve a token for retry, never authorise a request.
+    function u5TrustedDeviceOwnerReceipt($username, $token) {
+        global $password;
+        if (!is_string($password) || $password === '') return false;
+        return hash_hmac('sha256', "u5td-owner\0" . u5TrustedDeviceInstallationId() . "\0"
+            . u5TrustedDeviceNormaliseUser($username) . "\0" . $token, $password);
+    }
+
+    function u5TrustedDeviceRememberOwner($username, $token) {
+        $name = '__Host-u5owner-' . u5TrustedDeviceInstallationId();
+        $receipt = u5TrustedDeviceOwnerReceipt($username, $token);
+        if ($receipt === false || ($_COOKIE[$name] ?? null) === $receipt || headers_sent()) return;
+        if (setcookie($name, $receipt, array('path'=>'/', 'secure'=>true, 'httponly'=>true, 'samesite'=>'Strict'))) {
+            $_COOKIE[$name] = $receipt;
+        }
+    }
+
     function u5TrustedDeviceCookieParts() {
         $value = (string)($_COOKIE[u5TrustedDeviceCookieName()] ?? '');
         if (!preg_match('/\A([a-f0-9]{32})\.([a-f0-9]{64})\z/D', $value, $match)) return false;
@@ -75,16 +93,19 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
     }
 
     function u5TrustedDeviceClearCookie() {
+        $ownerName = '__Host-u5owner-' . u5TrustedDeviceInstallationId();
         if (!headers_sent()) {
-            setcookie(u5TrustedDeviceCookieName(), '', array(
+            $options = array(
                 'expires' => time() - 3600,
                 'path' => '/',
                 'secure' => true,
                 'httponly' => true,
                 'samesite' => 'Strict'
-            ));
+            );
+            setcookie(u5TrustedDeviceCookieName(), '', $options);
+            if (isset($_COOKIE[$ownerName])) setcookie($ownerName, '', $options);
         }
-        unset($_COOKIE[u5TrustedDeviceCookieName()]);
+        unset($_COOKIE[u5TrustedDeviceCookieName()], $_COOKIE[$ownerName]);
     }
 
     function u5TrustedDeviceEnsureTable() {
@@ -182,9 +203,13 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
         $sessionUser = $_COOKIE['u'] ?? '';
         $hasSessionUser = is_string($sessionUser) && trim($sessionUser) !== '';
         if ($result === false) {
-            // Without a session choice, the same browser can safely retry later.
-            // With an explicit account, an unreadable token might belong to another user.
-            if ($hasSessionUser) u5TrustedDeviceClearCookie();
+            if ($hasSessionUser) {
+                $expected = u5TrustedDeviceOwnerReceipt($sessionUser, $token['value']);
+                $receipt = $_COOKIE['__Host-u5owner-' . $installation] ?? null;
+                if ($expected === false || !is_string($receipt) || !hash_equals($expected, $receipt)) {
+                    u5TrustedDeviceClearCookie();
+                }
+            }
             return false;
         }
         if (@mysql_num_rows($result) !== 1) {
@@ -225,6 +250,7 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
                 . " AND selector='" . mysql_real_escape_string($token['selector']) . "' AND revoked_at=0");
             u5TrustedDeviceSetCookie($token['value']);
         }
+        u5TrustedDeviceRememberOwner($account['email'], $token['value']);
         return array(
             'username' => (string)$account['email'],
             'password_cookie' => pwdcookieget($account['pw'])
@@ -277,6 +303,7 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
                 u5TrustedDeviceRevoke($username, $selector);
                 return 'error';
             }
+            u5TrustedDeviceRememberOwner($username, $selector . '.' . $validator);
             return 'ok';
         }
         return 'limit';
