@@ -179,14 +179,16 @@ if (trim((string)fgets(STDIN))==='revoke') {
                 check(status==200 and body.startswith(b'%PDF'),'Apache serves the file to an authorised reader')
                 # The anonymous HTTP requests run while the real editor holds its ticket,
                 # before the database write. Only the disposable fixture is instrumented.
-                for name in ('aclimage','aclsecond'):
+                for name in ('aclimage','aclsecond','aclprivate'):
                     post('/u5admin/new2.php?typ=i',{'name':name})
-                for name in ('aclimage','aclsecond'):
+                for name in ('aclimage','aclsecond','aclprivate'):
                     directory=site/'r'/name
                     directory.mkdir(exist_ok=True)
                     (directory/(name+'_de.png')).write_bytes(png)
                 post('/u5admin/new2.php?typ=p',{'name':'aclshared'})
                 save('','[aclsecond]',page='aclshared')
+                post('/u5admin/new2.php?typ=p',{'name':'aclprivatesource'})
+                save('?reader:example;','[aclprivate]',page='aclprivatesource')
                 save('','[aclimage]')
 
                 def assert_image(label,expected,name='aclimage'):
@@ -202,9 +204,10 @@ if (trim((string)fgets(STDIN))==='revoke') {
 
                 assert_image('published public image',(200,200))
                 assert_image('independently published second image',(200,200),'aclsecond')
+                assert_image('private third image before grant',(401,401),'aclprivate')
                 for acl,content,label,during,after in [
-                    ('','[aclimage] [aclsecond] [Intégration:aclpage]','adding a second image and an accented link label',(200,200),(200,200)),
-                    ('?reader:example;','[aclimage] [aclsecond] [Intégration:aclpage]','restricting the last public page',(503,403),(401,401)),
+                    ('','[aclimage] [aclsecond] [aclprivate] [Intégration:aclpage]','adding a second image and an accented link label',(200,200),(200,200)),
+                    ('?reader:example;','[aclimage] [aclsecond] [aclprivate] [Intégration:aclpage]','restricting the last public page',(503,403),(401,401)),
                 ]:
                     pause.touch()
                     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -217,11 +220,15 @@ if (trim((string)fgets(STDIN))==='revoke') {
                             assert_image(label+' during save',during)
                             if not acl:
                                 assert_image('already public image added to another public page during save',(200,200),'aclsecond')
+                                assert_image('private image stays protected before the public grant commits',(401,401),'aclprivate')
+                            else:
+                                assert_image('private image access withdrawal guarded during save',(503,403),'aclprivate')
                         finally:
                             pause.unlink()
                         saving.result()
                     ready.unlink()
                     assert_image(label+' after save',after)
                     assert_image('second image remains independently public after save',(200,200),'aclsecond')
+                    assert_image('third image has the expected committed access',after,'aclprivate')
     finally:
         subprocess.run(setup+['cleanup',db],check=True)
