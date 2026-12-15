@@ -48,6 +48,10 @@ Check these causes in order:
 
 Complete a normal login in the intended profile and inspect the management page. Register the profile again only if it is still intended to retain access.
 
+A row marked **(this browser)** means that the current request supplied the credential for that row. A row without that marker identifies an occupied place. Check the host and profile before revoking it. From 12.10.48, registration success is confirmed on a new request. A normal login alone cannot produce that confirmation.
+
+If the registration table is temporarily unavailable, trusted resumption fails for that request. A matching session-only account receipt lets the same profile retry once the table becomes readable. An unknown or different account with a selected session still loses the unverifiable trusted cookie. A missing cookie has to be registered again.
+
 ## The timestamp looks old
 
 The page uses UTC and updates last use at most daily. A successful visit need not change the displayed minute. This timestamp is not evidence of continuous activity or an audit log of individual agent actions.
