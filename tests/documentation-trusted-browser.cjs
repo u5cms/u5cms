@@ -159,6 +159,20 @@ const {launchBrowser} = require(process.env.U5_DOCUMENTATION_SOURCE + '/tests/br
         assert.equal(new URL(plainPage.url()).pathname, management);
         await registered(plainPage, 1, 2);
         record('The direct login form returns to browser management with JavaScript disabled');
+        const form = plainPage.getByRole('button', {name:'Trust this browser'}).locator('..');
+        const enrol = await plainContext.request.post(origin + management, {
+            form:{action:'enrol', csrf:await form.locator('[name="csrf"]').inputValue()},
+            maxRedirects:0,
+        });
+        assert.equal(enrol.status(),303);
+        const confirmation = new URL(enrol.headers().location, origin + management);
+        assert.equal(confirmation.origin, new URL(origin).origin);
+        await plainContext.clearCookies({name:/^__Host-u5td-/});
+        await plainPage.goto(confirmation.href);
+        await registered(plainPage,2,2);
+        assert.match(await plainPage.locator('body').innerText(),/did not return a matching trusted cookie/);
+        assert.doesNotMatch(await plainPage.locator('body').innerText(),/This browser is now trusted/);
+        record('A normal session cannot confirm enrolment when the browser drops its trusted cookie');
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'trusted-browser-observations.json'),JSON.stringify({checks:results.length,cases:results},null,2));
     } finally {
         config();for (const c of contexts) await c.close();await browser.close();

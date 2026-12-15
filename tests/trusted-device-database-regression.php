@@ -90,6 +90,17 @@ u5TrustedDbAssert(u5TrustedDevicePrimaryKey()===array('installation_id','usernam
 u5TrustedDbAssert(is_array(u5TrustedDbResume($first)),'Migration invalidated an existing token.');
 // A failed read must deny resumption. Retry the actual retained cookie after recovery.
 $cookieName = u5TrustedDeviceCookieName();
+$receiptName = '__Host-u5owner-' . $installation;
+$_COOKIE['u'] = ' ALICE@example.test ';
+u5TrustedDbQuery('RENAME TABLE u5trusteddevices TO unavailable');
+try {
+    u5TrustedDbAssert(u5TrustedDeviceResume() === false, 'A receipt authorised an unreadable registration.');
+    u5TrustedDbAssert(($_COOKIE[$cookieName] ?? null) === $first, 'A temporary registration read error discarded the verified account cookie.');
+} finally {
+    u5TrustedDbQuery('RENAME TABLE unavailable TO u5trusteddevices');
+}
+u5TrustedDbAssert(is_array(u5TrustedDeviceResume()), 'The same account could not resume after recovery.');
+unset($_COOKIE['u']);
 foreach (array('u5trusteddevices', 'accounts') as $table) {
     u5TrustedDbQuery("RENAME TABLE `$table` TO `unavailable`");
     try {
@@ -117,6 +128,18 @@ u5TrustedDbAssert($second!==$first,'Browsers share a secret.');
 unset($_COOKIE[u5TrustedDeviceCookieName()]);
 u5TrustedDbAssert(u5TrustedDeviceIssue('alice@example.test')==='limit','Third browser exceeded quota.');
 u5TrustedDbAssert(is_array(u5TrustedDbResume($first))&&is_array(u5TrustedDbResume($second)),'A new registration replaced another browser.');
+$_COOKIE['u'] = 'alice@example.test';
+$secondReceipt = $_COOKIE[$receiptName];
+u5TrustedDbQuery('RENAME TABLE u5trusteddevices TO unavailable');
+try {
+    foreach (array(null, 'unrecognised', $secondReceipt) as $unrelatedReceipt) {
+        $_COOKIE[$receiptName] = $unrelatedReceipt;
+        u5TrustedDbAssert(u5TrustedDbResume($first) === false && !isset($_COOKIE[$cookieName]), 'An unrelated receipt retained an unverified token.');
+    }
+} finally {
+    unset($_COOKIE['u']);
+    u5TrustedDbQuery('RENAME TABLE unavailable TO u5trusteddevices');
+}
 $bob=u5TrustedDbRegister('bob@example.test');
 u5TrustedDbAssert(!u5TrustedDeviceRevoke('bob@example.test',explode('.',$first)[0]),'Cross-account revocation succeeded.');
 u5TrustedDbAssert(is_array(u5TrustedDbResume($first)),'Cross-account attempt revoked the wrong browser.');
