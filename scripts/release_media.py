@@ -34,6 +34,7 @@ def exercise(name, commit):
         raw = subprocess.check_output(['git', 'archive', '--format=zip', commit])
         with ZipFile(BytesIO(raw)) as archive:
             archive.extractall(folder)
+        subprocess.run(['php', 'tests/provision-reference-labels.php', folder], check=True)
         env = dict(os.environ, U5_MEDIA_SOURCE=folder)
         test = [sys.executable, 'tests/public-file-http.py']
         subprocess.run(test, env=env, check=True)
