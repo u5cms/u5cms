@@ -193,15 +193,18 @@ if (trim((string)fgets(STDIN))==='revoke') {
                         status,body,_=fetch(apache_port,path)
                         check(status==code and (body==png if code==200 else png not in body),
                               f'{label} {path}: {status} (expected {code})')
+                    status,body,_=fetch(file_port,'/thumb.php?f='+direct[1:]+'&w=2')
+                    check(status==expected[0] and (body==png if status==200 else png not in body),
+                          f'{label} thumbnail: {status} (expected {expected[0]})')
 
                 assert_image('published public image',(200,200))
-                for acl,label,during,after in [
-                    ('','adding a second image',(200,200),(200,200)),
-                    ('?reader:example;','restricting the last public page',(503,403),(401,401)),
+                for acl,content,label,during,after in [
+                    ('','[aclimage] [aclsecond] [Intégration:aclpage]','adding a second image and an accented link label',(200,200),(200,200)),
+                    ('?reader:example;','[aclimage] [aclsecond] [Intégration:aclpage]','restricting the last public page',(503,403),(401,401)),
                 ]:
                     pause.touch()
                     with ThreadPoolExecutor(max_workers=1) as pool:
-                        saving=pool.submit(save,acl,'[aclimage] [aclsecond]')
+                        saving=pool.submit(save,acl,content)
                         try:
                             deadline=time.monotonic()+10
                             while not ready.exists() and not saving.done() and time.monotonic()<deadline:
