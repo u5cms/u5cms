@@ -12,6 +12,8 @@ This reference maps the credential, database, authentication hooks and verificat
 
 The cookie name starts with `__Host-u5td-` and includes an installation identifier. It has `Secure`, `HttpOnly`, `SameSite=Strict`, path `/` and no parent-domain scope. A value contains a random 128-bit selector and a random 256-bit validator. The database stores the selector and a SHA-256 verifier of the validator, rather than the reusable validator itself.
 
+After a successful registration or validation, installations with a non-empty database password also send a host-only, session-only receipt with the same Secure, HttpOnly and Strict attributes. Its HMAC binds the installation, normalised account and complete trusted cookie. During a registration-table read error it can establish that an explicitly selected account matches a previously validated cookie. The receipt grants no access, and every resumption still requires the normal database checks.
+
 The installation identifier is derived from the installation's configured mail and database connection settings. Changing those settings can invalidate the association with existing cookies and records. A matching username on another installation does not share this registration.
 
 The cookie is issued for **400 days** and renewed at most once per day during use. There is no separate fixed server-side expiry in this implementation. Browser expiry and deletion, account checks, configuration and revocation determine whether resumption is possible. Cookie retention is also subject to the browser's own policy.
