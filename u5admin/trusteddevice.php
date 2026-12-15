@@ -26,8 +26,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (($_POST['action'] ?? '') === 'enrol') {
         $result = u5TrustedDeviceIssue($trustedUser);
-        if ($result === 'ok') $message = 'This browser is now trusted.';
-        elseif ($result === 'exists') $message = 'This browser is already registered.';
+        if ($result === 'ok') {
+            // Confirm on a fresh request that the browser actually returned its cookie.
+            header('Location: trusteddevice.php?check=1', true, 303);
+            exit;
+        }
+        if ($result === 'exists') $message = 'This browser is already registered.';
         elseif ($result === 'limit') $message = 'The browser limit has been reached. Revoke a registered browser to free a place.';
         else $message = 'The trusted browser could not be registered.';
     } elseif (($_POST['action'] ?? '') === 'revoke') {
@@ -41,6 +45,10 @@ $browsers = u5TrustedDeviceBrowsers($trustedUser);
 $limit = u5TrustedDeviceLimit($trustedUser);
 $current = false;
 if (is_array($browsers)) foreach ($browsers as $browser) if (u5TrustedDeviceIsCurrent($browser)) $current = true;
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['check'] ?? '') === '1' && is_array($browsers)) {
+    $message = $current ? 'This browser is now trusted.'
+        : 'The browser did not return a matching trusted cookie. Check the browser profile and its cookie settings.';
+}
 function u5TrustedDevicePageEscape($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML401, 'WINDOWS-1252');
 }
@@ -78,7 +86,7 @@ body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:60px auto;padding
 <?php if ($current) { ?>
 <p>This browser is already registered.</p>
 <?php } elseif (count($browsers) >= $limit) { ?>
-<p>The browser limit has been reached. Revoke a registered browser to free a place.</p>
+<p>The browser limit has been reached. The current profile has no matching registration. Check that you are using the intended browser profile and host before revoking a registered browser to free a place.</p>
 <?php } else { ?>
 <p>Register only a dedicated browser that is controlled by the intended operator.</p>
 <form method="post"><input type="hidden" name="csrf" value="<?php echo u5TrustedDevicePageEscape($csrf); ?>"><input type="hidden" name="action" value="enrol"><button type="submit">Trust this browser</button></form>
