@@ -61,7 +61,7 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
         code=editor.read_text()
         assert code.count(hook)==1
         editor.write_text(code.replace(hook,hook+"""
-        $pause=$root.'/fixture-pause';
+        $pause=$root.'/fixture-pause'.($name==='aclshared' ? '-shared' : '');
         if (is_file($pause)) {
             touch($pause.'.ready');
             $deadline=microtime(true)+12;
@@ -79,18 +79,19 @@ if (substr($p,-4)==='.php') {chdir(dirname($p));require $p;return;}return false;
             return_query = urllib.parse.urlsplit(action.group(1).decode('ascii')).query
             check(urllib.parse.parse_qs(return_query).get('u') == [target], 'frontend login form preserves the language parameter')
             token=re.search(rb'name="u5scrtytknfrfrms"[^>]*value="([^"]+)"',get('/u5admin/rename.php?name=homepage')[1]).group(1).decode()
-            def post(path,values):
-                values=dict(values,u5scrtytknfrfrms=token)
-                status,body,_=fetch(port,path,data=urllib.parse.urlencode(values).encode(),opener=opener)
+            def post(path,values,endpoint=port,client=opener,csrf=token):
+                values=dict(values,u5scrtytknfrfrms=csrf)
+                status,body,_=fetch(endpoint,path,data=urllib.parse.urlencode(values).encode(),opener=client)
                 check(status==200 and b'Fatal error' not in body,path.split('?')[0])
             post('/u5admin/new2.php?typ=p',{'name':'aclpage'})
             post('/u5admin/new2.php?typ=f',{'name':'aclfile'})
-            def save(logins,content):
-                form={'page':'aclpage','name':'aclpage','coco':'2147483646','hidden':'0','ishomepage':'0','logins':logins}
+            def save(logins,content,page='aclpage',title='',**connection):
+                form={'page':page,'name':page,'coco':'2147483646','hidden':'0','ishomepage':'0','logins':logins}
                 for lang in range(1,6):
                     for f in ('content','title','key','desc'): form[f+'_'+str(lang)]=''
                 form['content_5']=content
-                post('/u5admin/savepage.php?i=i1',form)
+                form['title_5']=title
+                post('/u5admin/savepage.php?i=i1',form,**connection)
             save('?reader:example;','[label:aclfile?view=1]')
             boundary='u5-provision-test-boundary'
             part=lambda name,value:('--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+value+'\r\n').encode()
@@ -179,16 +180,21 @@ if (trim((string)fgets(STDIN))==='revoke') {
                 check(status==200 and body.startswith(b'%PDF'),'Apache serves the file to an authorised reader')
                 # The anonymous HTTP requests run while the real editor holds its ticket,
                 # before the database write. Only the disposable fixture is instrumented.
-                for name in ('aclimage','aclsecond'):
+                for name in ('aclimage','aclsecond','aclprivate'):
                     post('/u5admin/new2.php?typ=i',{'name':name})
-                directory=site/'r/aclimage'
-                directory.mkdir(exist_ok=True)
-                (directory/'aclimage_de.png').write_bytes(png)
+                for name in ('aclimage','aclsecond','aclprivate'):
+                    directory=site/'r'/name
+                    directory.mkdir(exist_ok=True)
+                    (directory/(name+'_de.png')).write_bytes(png)
+                post('/u5admin/new2.php?typ=p',{'name':'aclshared'})
+                save('','[aclsecond]',page='aclshared')
+                post('/u5admin/new2.php?typ=p',{'name':'aclprivatesource'})
+                save('?reader:example;','[aclprivate]',page='aclprivatesource')
                 save('','[aclimage]')
-                direct='/r/aclimage/aclimage_de.png'
-                via_file='/f.php?f='+direct[1:]+'?t=1669877279'
 
-                def assert_image(label,expected):
+                def assert_image(label,expected,name='aclimage'):
+                    direct='/r/'+name+'/'+name+'_de.png'
+                    via_file='/f.php?f='+direct[1:]+'?t=1669877279'
                     for path,code in zip((via_file,direct),expected):
                         status,body,_=fetch(apache_port,path)
                         check(status==code and (body==png if code==200 else png not in body),
@@ -198,9 +204,58 @@ if (trim((string)fgets(STDIN))==='revoke') {
                           f'{label} thumbnail: {status} (expected {expected[0]})')
 
                 assert_image('published public image',(200,200))
+                assert_image('independently published second image',(200,200),'aclsecond')
+                assert_image('private third image before grant',(401,401),'aclprivate')
+                # Two independent public pages add references concurrently. The
+                # second page already publishes the first edit's new target.
+                # A repeated reference and a title change must not change access.
+                peer=freeport()
+                other=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                other.addheaders=[('Authorization',auth)]
+                shared=site/'fixture-pause-shared'
+                shared_ready=site/'fixture-pause-shared.ready'
+                with php_server(peer):
+                    page=fetch(peer,'/u5admin/rename.php?name=homepage',opener=other)[1]
+                    csrf=re.search(rb'name="u5scrtytknfrfrms"[^>]*value="([^"]+)"',page).group(1).decode()
+                    pause.touch()
+                    shared.touch()
+                    with ThreadPoolExecutor(max_workers=2) as pool:
+                        first=pool.submit(save,'','[aclimage] [aclsecond] [aclsecond]',title='Updated title')
+                        second=pool.submit(save,'','[aclsecond] [aclimage]',page='aclshared',
+                                           endpoint=peer,client=other,csrf=csrf)
+                        try:
+                            deadline=time.monotonic()+8
+                            while time.monotonic()<deadline and not (ready.exists() and shared_ready.exists()):
+                                if first.done() or second.done(): break
+                                time.sleep(.02)
+                            check(ready.exists() and shared_ready.exists()
+                                  and not first.done() and not second.done(),'two real page saves overlap')
+                            assert_image('original image during overlapping public additions',(200,200))
+                            assert_image('repeated public reference during overlapping saves',(200,200),'aclsecond')
+                            assert_image('unrelated private image during overlapping saves',(401,401),'aclprivate')
+                        finally:
+                            pause.unlink()
+                            shared.unlink()
+                        first.result(timeout=15)
+                        second.result(timeout=15)
+                    ready.unlink()
+                    shared_ready.unlink()
+                readback="""chdir($argv[1]);require 'config.php';
+if ($host!=='127.0.0.1' || !preg_match('/^u5rename_web_[a-f0-9]+$/D',$db)) exit(2);
+$c=new mysqli($host,$username,$password,$db);
+echo json_encode($c->query("SELECT name,content_5,title_5 FROM resources WHERE name IN ('aclpage','aclshared') AND deleted=0 ORDER BY name")->fetch_all());"""
+                stored=json.loads(subprocess.check_output([php,'-d','display_errors=0','-d','mysqli.default_port='+os.environ['U5CMS_TEST_PORT'],
+                                                           '-r',readback,str(site)]))
+                check(stored==[['aclpage','[aclimage] [aclsecond] [aclsecond]','Updated title'],
+                               ['aclshared','[aclsecond] [aclimage]','']],'both concurrent edits were stored intact')
+                assert_image('public image after concurrent edits',(200,200))
+                assert_image('second image after concurrent edits',(200,200),'aclsecond')
+                assert_image('private image after concurrent edits',(401,401),'aclprivate')
+                save('','[aclsecond]',page='aclshared')
+                save('','[aclimage]')
                 for acl,content,label,during,after in [
-                    ('','[aclimage] [aclsecond] [Intégration:aclpage]','adding a second image and an accented link label',(200,200),(200,200)),
-                    ('?reader:example;','[aclimage] [aclsecond] [Intégration:aclpage]','restricting the last public page',(503,403),(401,401)),
+                    ('','[aclimage] [aclsecond] [aclprivate] [Intégration:aclpage]','adding a second image and an accented link label',(200,200),(200,200)),
+                    ('?reader:example;','[aclimage] [aclsecond] [aclprivate] [Intégration:aclpage]','restricting the last public page',(503,403),(401,401)),
                 ]:
                     pause.touch()
                     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -211,10 +266,17 @@ if (trim((string)fgets(STDIN))==='revoke') {
                                 time.sleep(.02)
                             check(ready.exists(),label+' reached the access preparation boundary')
                             assert_image(label+' during save',during)
+                            if not acl:
+                                assert_image('already public image added to another public page during save',(200,200),'aclsecond')
+                                assert_image('private image stays protected before the public grant commits',(401,401),'aclprivate')
+                            else:
+                                assert_image('private image access withdrawal guarded during save',(503,403),'aclprivate')
                         finally:
                             pause.unlink()
                         saving.result()
                     ready.unlink()
                     assert_image(label+' after save',after)
+                    assert_image('second image remains independently public after save',(200,200),'aclsecond')
+                    assert_image('third image has the expected committed access',after,'aclprivate')
     finally:
         subprocess.run(setup+['cleanup',db],check=True)
