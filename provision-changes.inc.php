@@ -28,6 +28,7 @@ function u5ProvisionPrepare($root,$name,$changes=null,$copyFrom=null,$createDir=
     $before=u5ProvisionFetchSources(array($name));
     $old=$before[$name] ?? null;
     $summaries=$old ? array($old) : array();
+    $publicAdditionsOnly=false;
     if ($changes!==null) {
         $new=u5ProvisionSummary($changes);
         if ($old && $old===$new && !$new['fallback']) return;
@@ -39,6 +40,14 @@ function u5ProvisionPrepare($root,$name,$changes=null,$copyFrom=null,$createDir=
             && $old['legacy']===$new['legacy'] && (int)($changes['deleted'] ?? 0)!==1) {
             $summaries[0]['names']=array_diff($old['names'],$new['names']);
             $new['names']=array_diff($new['names'],$old['names']);
+            // A normal public page that only adds unambiguous references
+            // cannot withdraw any existing public contribution. The worker
+            // must still publish the new references and inherited permissions.
+            // Treat ambiguous/legacy spellings and policy changes separately.
+            $publicAdditionsOnly=empty($summaries[0]['names'])
+                && trim((string)$changes['logins'])===''
+                && in_array((int)$changes['hidden'],array(0,-1),true)
+                && substr($name,0,1)!=='!';
         }
         $summaries[]=$new;
     }
@@ -51,7 +60,14 @@ function u5ProvisionPrepare($root,$name,$changes=null,$copyFrom=null,$createDir=
     if ($createDir || isset($media[$name]) || $copyFrom===$name) $targets[]=$name;
     if ($copyFrom!==null && (($media[$copyFrom] ?? '')==='v' || ($copied[$copyFrom]['type'] ?? '')==='v')) $targets[]='v'.$name;
     $targets=u5ProvisionExpandTargets($root,$targets,$media);
+    // Reconcile all targets, but do not put normal public media behind a
+    // denial marker for a grant-only page edit. Keep the conservative check
+    // and dependency expansion for legacy resource names (SQL wildcards).
+    $guards=$publicAdditionsOnly
+        ? u5ProvisionExpandTargets($root,u5ProvisionCandidates(array(),$media),$media)
+        : $targets;
     u5ProvisionTicket($root,array($name),$targets);
+    $targets=$guards;
     foreach ($targets as $target) u5ProvisionGuard($root,(string)$target,$createDir && ($target===$name || $target==='v'.$name));
 }
 
