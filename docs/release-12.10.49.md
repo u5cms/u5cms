@@ -4,4 +4,8 @@ An accented link label could cause a page save to interrupt requests for unrelat
 
 Adding a reference to an image that is already public on another page no longer places a temporary denial marker on that image during an ordinary public addition. Access is still recalculated. A private image remains protected until its public grant takes effect. Removing access or changing a page's access policy can still interrupt requests while permissions are updated.
 
+The sitemap now uses the correct search field for the fifth language. Large lists no longer load every page body, and an empty list displays the heading without retrying the search.
+
+If the editor receives no save confirmation within eight seconds, it advises you to keep your draft and check the stored version. The notice does not trigger another save. A delayed confirmation clears the notice.
+
 No database or configuration change is required. Restore the previous application files to roll back. Preserve local customisations when replacing files.

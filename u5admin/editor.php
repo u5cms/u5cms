@@ -118,15 +118,29 @@ document.form1.submit();
 isphperror=0;
 document.form1.action='savepage.php';
 }
+// A missing response cannot tell the editor whether the write committed.
+// Keep the draft and the unsaved marker. Only the normal response clears them.
+var saveFeedbackTimer;
+function clearSaveFeedback() {
+    clearTimeout(saveFeedbackTimer);
+    document.getElementById('savefeedback').textContent = '';
+}
 function onsubmitfunction() {
+clearSaveFeedback();
+saveFeedbackTimer = setTimeout(function () {
+    document.getElementById('savefeedback').textContent =
+        'Save not confirmed. Keep your draft and check the stored version before retrying.';
+}, 8000);
 document.form1.action=document.form1.action.split('?')[0]+'?i='+window.name;
 if(document.getElementById('star'))document.getElementById('star').classList.add('blink_me');
 }
 function postsubmitfunction() {
+clearSaveFeedback();
 if(isphperror!=1){changes=0;resetchanges();skipone();checkother()}	
 }
 </script>
 
+<div role="status" id="savefeedback" style="background:#fff1be;color:#342700;font:14px/1.4 sans-serif"></div>
 <form name="form1" method="post" action="savepage.php" target="save"
       onsubmit="onsubmitfunction()">
     <input type="hidden" name="skon" value="0"/>
