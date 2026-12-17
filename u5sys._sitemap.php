@@ -83,19 +83,21 @@ $sfor=explode(' ',trim($sfor));
 
 for ($i=0;$i<tnuoc($sfor);$i++) {
 
-if (str_replace(' ','',$sfor[$i])!='') $where.=" AND ".def('search_1','search_2','search_3','search_4','search_')." LIKE '".mysql_real_escape_string('%'.$sfor[$i].'%')."'";
+if (str_replace(' ','',$sfor[$i])!='') $where.=" AND ".def('search_1','search_2','search_3','search_4','search_5')." LIKE '".mysql_real_escape_string('%'.$sfor[$i].'%')."'";
 
 }
 
 //search abfragen mit and antwortstring abfüllen
-if ($doesfindpasswordprotectedcontent == 'yes') $sql_a="SELECT * FROM resources WHERE name!='-' AND typ='p' AND deleted!=1 $nointranet AND hidden=0 AND typ!='c' AND (".def('search_1','search_2','search_3','search_4','search_5')." NOT LIKE '' $where) ORDER BY ".def('title_1','title_2','title_3','title_4','title_5')." ASC";
-else $sql_a="SELECT * FROM resources WHERE deleted!=1 $nointranet AND hidden=0 AND typ!='c' AND logins NOT LIKE '%:%' AND (".def('search_1','search_2','search_3','search_4','search_5')." NOT LIKE '' $where) ORDER BY ".def('title_1','title_2','title_3','title_4','title_5')." ASC";
+$sitemapFields = 'name,typ,logins,title_1,title_2,title_3,title_4,title_5';
+if ($doesfindpasswordprotectedcontent == 'yes') $sql_a="SELECT $sitemapFields FROM resources WHERE name!='-' AND typ='p' AND deleted!=1 $nointranet AND hidden=0 AND typ!='c' AND (".def('search_1','search_2','search_3','search_4','search_5')." NOT LIKE '' $where) ORDER BY ".def('title_1','title_2','title_3','title_4','title_5')." ASC";
+else $sql_a="SELECT $sitemapFields FROM resources WHERE deleted!=1 $nointranet AND hidden=0 AND typ!='c' AND logins NOT LIKE '%:%' AND (".def('search_1','search_2','search_3','search_4','search_5')." NOT LIKE '' $where) ORDER BY ".def('title_1','title_2','title_3','title_4','title_5')." ASC";
 $result_a=mysql_query($sql_a);
 
 //echo '<hr>AND '.$sql_a;
 
 if ($result_a==false) {
 echo 'SQL_a-Query failed!...!<p>';
+return;
 }
 
 $num_a = mysql_num_rows($result_a);
@@ -197,8 +199,7 @@ $orhit_5.' <strong>'.$terms.'</strong>.'
 
 }
 
-if ($num_a>0) ausgabe($hits,$result_a,$num_a,$terms);
-else leven($sfor);
+ausgabe($hits,$result_a,$num_a,$terms);
 }
 
 //wenn null levenshtein erstellen und abfragen antwortstring abfüllen
