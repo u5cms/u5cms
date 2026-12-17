@@ -72,6 +72,7 @@ jobs:
           python3 tests/lock-permissions-regression.py
           python3 tests/provision-regression.py
           python3 tests/provision-http.py
+          python3 tests/sitemap-regression.py
           python3 tests/index-save-regression.py
           python3 tests/resource-activity-regression.py
           python3 tests/rename-packet-regression.py
