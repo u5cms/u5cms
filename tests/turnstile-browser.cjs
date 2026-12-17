@@ -22,7 +22,10 @@ module.exports = async function verifyTurnstile(browser) {
                     reset: id => resets.push(id)
                 };`});
         });
-        await page.setContent('<form>' + widget + '<button>Save</button></form>');
+        // Firefox can navigate on a synthetic submit event. Keep the real
+        // cancellation result, but send allowed submissions to a local frame.
+        const target = '<iframe name="receipt" hidden></iframe>';
+        await page.setContent(target + '<form target="receipt">' + widget + '<button>Save</button></form>');
         await page.waitForFunction(() => window.callbacks && callbacks.length === 1);
         const single = page.getByRole('button', {includeHidden:true});
         assert.equal(await single.isVisible(), false);
@@ -42,8 +45,8 @@ module.exports = async function verifyTurnstile(browser) {
         assert.equal(await singleSubmit(), true);
         await page.goto('about:blank');
         downloads = 0;
-        const forms = ['A','B'].map(name => '<form id="'+name+'">'+widget+'<button>Save</button></form>').join('');
-        await page.setContent(forms);
+        const forms = ['A','B'].map(name => '<form target="receipt" id="'+name+'">'+widget+'<button>Save</button></form>').join('');
+        await page.setContent(target + forms);
         await page.waitForFunction(() => window.callbacks && callbacks.length === 2);
         assert.equal(downloads, 1);
         const buttons = () => page.locator('button').evaluateAll(items => items.map(b => getComputedStyle(b).visibility));
@@ -91,4 +94,82 @@ module.exports = async function verifyTurnstile(browser) {
         assert.deepEqual(await buttons(), ['visible','hidden','hidden']);
         console.log('Turnstile: independent forms, expiry, submit and recovery after rejection passed.');
     } finally { await page.close(); }
+    await checkKeyboard(browser, widget, 'unavailable');
+    await checkKeyboard(browser, widget, 'delayed');
+    // A missing verification callback must fail the same assertion as a lost update.
+    await assert.rejects(checkKeyboard(browser, widget, 'suppressed'),
+        {code: 'ERR_ASSERTION', message: 'Verification did not reveal the submit button'});
+    console.log('Turnstile: delayed and missing provider, keyboard retry and negative control passed.');
 };
+
+async function checkKeyboard(browser, widget, mode) {
+    const page = await browser.newPage({viewport: {width: 390, height: 640}});
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    const provider = 'https://challenges.cloudflare.com/**';
+    try {
+        await page.route('**/*', async route => {
+            if (!route.request().url().startsWith('https://challenges.cloudflare.com/') ||
+                mode === 'unavailable') return route.abort();
+            await delayed;
+            return route.fulfill({contentType: 'application/javascript', body: `
+                window.turnstile = {
+                    render: (el, options) => { window.testWidget = options; return 'local'; },
+                    reset: () => {}
+                };`});
+        });
+        const requested = page.waitForRequest(provider, {timeout: 5000});
+        await page.setContent('<form><label>Message<input required></label>' + widget +
+            '<button type="submit">Send</button></form>', {waitUntil: 'domcontentloaded'});
+        await requested;
+        await page.evaluate(() => {
+            window.accepted = 0;
+            document.addEventListener('submit', event => {
+                if (!event.defaultPrevented) window.accepted++;
+                event.preventDefault();
+            });
+        });
+        const button = page.locator('button');
+        const field = page.getByLabel('Message');
+        const accepted = () => page.evaluate(() => window.accepted);
+        await field.fill('Sample text');
+        await field.press('Enter');
+        assert.equal(await accepted(), 0);
+        assert.equal(await button.isVisible(), false);
+        if (mode === 'unavailable') return;
+
+        release();
+        await page.waitForFunction(() => window.testWidget);
+        await page.evaluate(() => testWidget['error-callback']());
+        assert.equal(await button.isVisible(), false);
+        if (mode !== 'suppressed') await page.evaluate(() => testWidget.callback('local'));
+        assert.ok(await button.isVisible(), 'Verification did not reveal the submit button');
+        await field.press('Tab');
+        assert.ok(await button.evaluate(el => document.activeElement === el));
+        await page.evaluate(() => testWidget['expired-callback']());
+        await field.press('Enter');
+        assert.equal(await accepted(), 0);
+        assert.equal(await field.inputValue(), 'Sample text');
+
+        await page.evaluate(() => testWidget.callback('renewed'));
+        await field.fill('');
+        await field.press('Enter');
+        assert.equal(await accepted(), 0);
+        assert.ok(await field.evaluate(el => el.matches(':invalid')));
+        await field.fill('Corrected');
+        await field.press('Tab');
+        await page.keyboard.press('Enter');
+        assert.equal(await accepted(), 1);
+    } finally {
+        release();
+        await page.close();
+    }
+}
+
+if (require.main === module) {
+    (async () => {
+        const browser = await require('./browser-runtime.cjs').launchBrowser();
+        try { await module.exports(browser); }
+        finally { await browser.close(); }
+    })().catch(error => { console.error(error); process.exitCode = 1; });
+}
