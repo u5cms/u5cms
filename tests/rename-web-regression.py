@@ -40,6 +40,7 @@ return false;
                 subprocess.run([os.sys.executable,str(REPO/'tests/homepage-http.py'),base,database],check=True)
                 subprocess.run([os.sys.executable,str(REPO/'tests/rename-http.py'),base,str(site)],check=True)
             else:
+                subprocess.run(['node',str(REPO/'tests/editor-save-feedback.cjs'),base,database],check=True)
                 subprocess.run(['node',str(REPO/'tests/rename-browser.cjs'),base,str(site)],check=True)
         except Exception:
             log.flush();print((work/'server.log').read_text()[-7000:]);raise
