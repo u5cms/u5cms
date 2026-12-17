@@ -117,6 +117,7 @@ jobs:
           U5_TEST_ENGINE=firefox python3 tests/documentation-walkthrough.py
           node tests/form-field-feedback.cjs "$RUNNER_TEMP/form-feedback"
           node tests/background-browser.cjs
+          U5_TEST_ENGINE=firefox node tests/turnstile-browser.cjs
           python3 tests/classic-page-tools-rollout.py
           python3 tests/public-file-http.py --browser
           U5_TEST_ENGINE=firefox python3 tests/public-file-http.py --browser
