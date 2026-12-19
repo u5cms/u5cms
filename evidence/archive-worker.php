@@ -292,11 +292,11 @@ final class BoxArchive
                         if ($status !== 'accepted') $issues[] = $id.':delivery-unconfirmed';
                         continue;
                     }
-                    if (filesize($path) > $this->cfg['max_mail_bytes']) { $status = 'blocked-size'; $issues[] = $id.':mail-size'; $this->save($state); continue; }
+                    $message = boxArchiveMessage($this->cfg, $job);
                     // Persist before transport: an interrupted send is never silently replayed.
                     $status = 'started'; $this->save($state);
                     try {
-                        $ok = ($this->deliver)($address, $job, boxArchiveMail($job), $path);
+                        $ok = ($this->deliver)($address, $job, $message['body'], $path, $message['subject']);
                         $status = $ok ? 'accepted' : 'unconfirmed';
                     } catch (Throwable $error) { $status = 'unconfirmed'; }
                     if ($status !== 'accepted') $issues[] = $id.':delivery-unconfirmed';
@@ -332,16 +332,15 @@ function boxArchiveConnect(array $cfg): mysqli
 
 function boxArchiveDeliver(array $cfg): callable
 {
-    return static function (string $to, array $job, string $body, string $path) use ($cfg): bool {
-        $host = boxArchiveHost($cfg);
+    return static function (string $to, array $job, string $body, string $path, string $subject) use ($cfg): bool {
         $site = $cfg['mail'];
         require_once $cfg['root'].'/mail/delivery.php';
         $mail = u5mail_phpmailer($site['mysmtpoptions'] ?? null, $site['usesmtp'] ?? 'no', false);
         $mail->setFrom($site['mymail'], 'Box — Records and Evidence');
         $mail->addAddress($to);
-        $mail->Subject = boxArchiveSubject($host, $job);
+        $mail->Subject = $subject;
         $mail->Body = $body;
-        $mail->addAttachment($path, $job['file']);
+        $mail->isHTML(false);
         return $mail->send();
     };
 }
