@@ -47,3 +47,7 @@ return false;
         finally:
             server.terminate();server.wait(timeout=10)
             subprocess.run(PHP+[str(REPO/'tests/rename-web-fixture.php'),'cleanup',database],check=True)
+
+# Comparison only, outside the ordinary tests and the disposable web server.
+if os.environ.get('GITHUB_ACTIONS') == 'true' and not os.environ.get('U5CMS_RENAME_HTTP_ONLY'):
+    subprocess.run([os.sys.executable, str(REPO/'tests/compare-classic-revisions.py')], check=True)
