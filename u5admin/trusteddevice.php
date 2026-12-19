@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['check'] ?? '') === '1' && is
 if (!$current && $message === '' && $_SERVER['REQUEST_METHOD'] === 'GET' && is_array($browsers)) {
     switch (u5TrustedDeviceObservation()) {
         case 'absent':
-            $message = 'This request did not include a trusted cookie. After returning from another site, '
+            $message = 'This request did not return a matching trusted cookie. After returning from another site, '
                 . 'open this page again from this site. Check the profile and host before revoking a registration.';
             break;
         case 'revoked':

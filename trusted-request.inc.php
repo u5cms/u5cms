@@ -5,9 +5,10 @@ require_once __DIR__ . '/trusteddevice.inc.php';
 
 function u5TrustedRequestIdentity() {
     if (!u5TrustedDeviceIsHttps() || empty($_SERVER['HTTP_HOST'])) return null;
-    $entry = realpath($_SERVER['SCRIPT_FILENAME'] ?? '');
+    if (!is_string($_SERVER['SCRIPT_FILENAME'] ?? null) || $_SERVER['SCRIPT_FILENAME'] === '') return null;
+    $entry = realpath($_SERVER['SCRIPT_FILENAME']);
     $root = __DIR__ . DIRECTORY_SEPARATOR;
-    if (!$entry || strpos($entry, $root) !== 0 || !is_file(__DIR__ . '/config.php')) return null;
+    if (!$entry || !is_file($entry) || strpos($entry, $root) !== 0 || !is_file(__DIR__ . '/config.php')) return null;
     if (defined('U5ROOT_PATH') && realpath(U5ROOT_PATH) !== __DIR__) return null;
     $depth = ob_get_level();
     if (!ob_start()) return null;
