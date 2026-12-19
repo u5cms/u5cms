@@ -1,4 +1,18 @@
-# u5CMS handbook
+# u5CMS Classic handbook
+
+<a id="u5cms-handbook"></a>
+
+## Which version of u5CMS are you using?
+
+| Feature | u5CMS Classic | u5CMS NG |
+| --- | --- | --- |
+| Status | Stable | Alpha |
+| Version | 12.x | 1.x |
+| Backend | `/u5admin/` | `/u5/` with live preview or `/u5admin/` |
+| Syntax | Classic u5CMS syntax | Markdown-based NG syntax |
+| Guide | **[Classic handbook](#summary)** | **[NG handbook](https://github.com/u5cms/u5cmsng/blob/main/docs/README.md)** |
+
+[Moving from Classic to NG?](https://github.com/u5cms/u5cmsng/blob/main/docs/ng/upgrade.md) Try the upgrade on a copy of your site first.
 
 ## Summary
 

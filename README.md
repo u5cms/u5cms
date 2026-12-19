@@ -1,10 +1,22 @@
 # u5CMS 12.10.46
 
-**[Documentation & tutorials →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
+**[Classic handbook →](docs/README.md)** · [Downloads](https://github.com/u5cms/u5cms/releases) · [Branch guide](BRANCHES.md) · [u5CMS website](https://yuba.ch/u5cms/)
+
+## Which version of u5CMS are you using?
+
+| Feature | u5CMS Classic | u5CMS NG |
+| --- | --- | --- |
+| Status | Stable | Alpha |
+| Version | 12.x | 1.x |
+| Backend | `/u5admin/` | `/u5/` with live preview or `/u5admin/` |
+| Syntax | Classic u5CMS syntax | Markdown-based NG syntax |
+| Guide | **[Classic handbook](docs/README.md)** | **[NG handbook](https://github.com/u5cms/u5cmsng/blob/main/docs/README.md)** |
+
+[Moving from Classic to NG?](https://github.com/u5cms/u5cmsng/blob/main/docs/ng/upgrade.md) Try the upgrade on a copy of your site first.
 
 ## Documentation and tutorials
 
-**[Read the u5CMS handbook](docs/README.md)** — practical guides, complete page sources and reproducible exercises in British English.
+**[Read the u5CMS Classic handbook](docs/README.md)** — practical guides, complete page sources and reproducible exercises in British English.
 
 **[Start with the illustrated questionnaire lesson](docs/questionnaires.md)**: create the objects, paste the source, submit the pictured answers and check their chart. The handbook also shows the [two mailing previews](docs/serial-mail.md#compare-the-two-real-previews) and the [calendar-to-saved-list example](docs/calendar.md#2-choose-save-and-reopen).
 
