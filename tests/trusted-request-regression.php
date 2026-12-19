@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli' || !isset($database) || !function_exists('u5TrustedDbAsse
 function u5CheckIndependentRequests($database) {
     $dir = sys_get_temp_dir() . '/u5request-' . bin2hex(random_bytes(12));
     $root = dirname(__DIR__);
-    $files = ['trusteddevice.inc.php', 'trusted-request.inc.php', 'u5admin/u5idn.inc.php'];
+    $files = ['revision-check.inc.php', 'trusteddevice.inc.php', 'trusted-request.inc.php', 'u5admin/u5idn.inc.php'];
     mkdir($dir, 0700);
     try {
         mkdir($dir . '/u5admin', 0700);
@@ -94,6 +94,9 @@ APP
             }
             $probe($jar, $user, 'Read recovered');
         }
+        $identityFixture = file_get_contents($dir . "/app.php");
+        require __DIR__ . '/revision-check-regression.php';
+        file_put_contents($dir . "/app.php", $identityFixture);
         $stored = mysql_fetch_assoc(u5TrustedDbQuery("SELECT * FROM u5trusteddevices WHERE selector='$selector'"));
         u5TrustedDbAssert((int)$stored['last_used_at']===1 && (int)$stored['revoked_at']===0, 'Application modified registration.');
         u5TrustedDbQuery("UPDATE accounts SET pw='changed' WHERE email='$user'");
