@@ -59,7 +59,7 @@ const {launchBrowser} = require(process.env.U5_DOCUMENTATION_SOURCE + '/tests/br
         assert.equal(token.domain,'localhost');
         assert.ok(token.expires>Date.now()/1000+399*86400);
         assert.ok(!(await ap.evaluate(()=>document.cookie)).includes(token.name));
-        record('The real HTTPS cookie is host-only, HttpOnly, Secure and Strict, with a 400-day lifetime');
+        record('The real HTTPS cookie is host-only, HttpOnly, Secure and Strict, with at least 399 days remaining');
         await ap.reload();await registered(ap,1,2);record('Revisiting does not allocate another place');
         let bp=await login(b);await bp.getByRole('button',{name:'Trust this browser',exact:true}).click();
         await registered(bp,2,2);record('A second independent profile fills the two-place allowance');
@@ -165,6 +165,15 @@ const {launchBrowser} = require(process.env.U5_DOCUMENTATION_SOURCE + '/tests/br
             maxRedirects:0,
         });
         assert.equal(enrol.status(),303);
+        const issued = enrol.headersArray().filter(h =>
+            h.name.toLowerCase() === 'set-cookie' && h.value.startsWith('__Host-u5td-'));
+        assert.equal(issued.length,1);
+        const attributes=issued[0].value.split(';').slice(1).map(v=>v.trim().toLowerCase());
+        assert.ok(attributes.includes('expires=fri, 31 dec 9999 23:59:59 gmt'));
+        assert.ok(attributes.some(v=>v.startsWith('max-age=') && Number(v.slice(8)) > 400 * 86400));
+        for (const expected of ['secure','httponly','samesite=strict','path=/']) assert.ok(attributes.includes(expected));
+        assert.ok(!attributes.some(v=>v.startsWith('domain=')));
+        record('The registration response requests the maximum 64-bit expiry with host-only protection');
         const confirmation = new URL(enrol.headers().location, origin + management);
         assert.equal(confirmation.origin, new URL(origin).origin);
         await plainContext.clearCookies({name:/^__Host-u5td-/});

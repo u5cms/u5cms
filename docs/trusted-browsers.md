@@ -16,6 +16,8 @@ A registered browser profile can resume an existing account's u5CMS login after 
 
 **For** account holders and installation administrators. **Version** introduced in 12.9.5.10 and disabled by default. Use 12.10.3 or later for password-change recovery and direct form login with JavaScript disabled. For a feature-only deployment, follow the [12.10.4 installer guidance](trusted-device/configuration.md#deployment-reference).
 
+For a separate PHP application from 12.10.50, see [Check identity in a separate PHP application](trusted-device/reference.md#check-identity-in-a-separate-php-application).
+
 ## Read by task
 
 | Task | Guide |
