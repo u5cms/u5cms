@@ -40,7 +40,87 @@ const {launchBrowser} = require(process.env.U5_DOCUMENTATION_SOURCE + '/tests/br
         assert.doesNotMatch(await p.locator('body').innerText(),/Account:\s+alice@example\.org/);
         assert.equal(await p.locator('input[name="p"]').count(),1);
     }
+    async function checkRetainedProfile() {
+        // A real browser restart, without copying cookies or exporting storage state.
+        const profile=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'u5-browser-'));
+        const app=fs.mkdtempSync(path.join(site,'example-'));
+        const target=origin+'/'+path.basename(app)+'/index.php';
+        const provider=origin.replace('localhost','127.0.0.1')+'/example-provider';
+        let retained;
+        async function openProfile(version) {
+            const engine=browser.browserType();
+            const executablePath=engine.name()==='chromium' ?
+                (process.env.U5_TEST_BROWSER || process.env.U5_TEST_CHROMIUM) : process.env.U5_TEST_ENGINE_PATH;
+            const context=await engine.launchPersistentContext(profile,{
+                executablePath, headless:true, ignoreHTTPSErrors:true, userAgent:'ExampleBrowser/'+version
+            });
+            await context.route('**/*', route => {
+                const url=route.request().url();
+                if(url===provider) return route.fulfill({contentType:'text/html',body:'<a href="'+target+'">Return</a>'});
+                return new URL(url).origin===origin ? route.continue() : route.abort();
+            });
+            return context;
+        }
+        try {
+            fs.writeFileSync(path.join(app,'index.php'), `<?php
+require dirname(__DIR__) . '/trusted-request.inc.php';
+header('Cache-Control: no-store');
+if (u5TrustedRequestIdentity() !== 'alice@example.org') {
+    http_response_code(403);
+    echo '<a href="./index.php?retry">Retry</a>';
+    exit;
+}
+echo 'Example workspace';`);
+            retained=await openProfile(1);
+            const editor=await login(retained);
+            assert.equal((await retained.request.get(target)).status(),403);
+            await editor.getByRole('button',{name:'Trust this browser',exact:true}).click();
+            await registered(editor,1,2);
+            await clearSession(retained);
+            await retained.close();
+            retained=await openProfile(2);
+            const page=await retained.newPage();
+            const direct=await page.goto(target);
+            assert.equal(direct.status(),200);
+            assert.equal(await page.locator('body').innerText(),'Example workspace');
+            assert.equal((await direct.headerValues('set-cookie')).length,0);
+            record('A restarted profile with a changed user agent can open the separate application directly');
+            await page.goto(provider);
+            await page.getByText('Return',{exact:true}).click();
+            await page.getByText('Retry',{exact:true}).click();
+            assert.equal(await page.locator('body').innerText(),'Example workspace');
+            record('Strict cookies stay off the cross-site return and work on the next same-site request');
+            // Age only the single active registration in the disposable walkthrough database.
+            require('node:child_process').execFileSync(process.env.U5_TEST_PHP || 'php',[
+                '-d','mysqli.default_port='+process.env.U5CMS_TEST_PORT,'-r',`
+                $_SERVER['REQUEST_URI']='/'; $_SERVER['HTTP_HOST']='localhost';
+                require 'config.php';
+                if ($host!=='127.0.0.1' || !preg_match('/^u5rename_web_[a-f0-9]{12}$/D',$db)) exit(1);
+                $connection = new mysqli($host,$username,$password,$db);
+                $connection->query("UPDATE u5trusteddevices SET last_used_at=1 WHERE revoked_at=0 AND username='alice@example.org'");
+                if ($connection->affected_rows!==1) exit(2);`
+            ],{cwd:site,stdio:'pipe'});
+            const responses=await Promise.all(Array.from({length:3},()=>retained.request.get(origin+management)));
+            const renewals=responses.flatMap(r=>r.headersArray()).filter(h=>
+                h.name.toLowerCase()==='set-cookie' && h.value.startsWith('__Host-u5td-'));
+            assert.ok(responses.every(r=>r.status()===200));
+            assert.equal(renewals.length,1);
+            assert.ok(/expires=Fri, 31 Dec 9999 23:59:59 GMT/i.test(renewals[0].value));
+            const normal=await page.goto(origin+management);
+            assert.ok(!(await normal.headerValues('set-cookie')).some(v=>v.startsWith('__Host-u5td-')));
+            await registered(page,1,2);
+            record('After a long interval three requests receive one maximum renewal and the next receives none');
+            await page.goto(origin+'/logout.php');
+            assert.equal((await retained.request.get(target)).status(),403);
+            record('Logout denies the separate application on a new request');
+        } finally {
+            if(retained) await retained.close();
+            fs.rmSync(app,{recursive:true,force:true});
+            fs.rmSync(profile,{recursive:true,force:true});
+        }
+    }
     try {
+        await checkRetainedProfile();
         const a=await context(), b=await context(), c=await context();
         let ap = await a.newPage();
         await ap.goto(origin + management);
