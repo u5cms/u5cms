@@ -9,3 +9,5 @@ The sitemap now uses the correct search field for the fifth language. Large list
 If the editor receives no save confirmation within eight seconds, it advises you to keep your draft and check the stored version. The notice does not trigger another save. A delayed confirmation clears the notice.
 
 No database or configuration change is required. Restore the previous application files to roll back. Preserve local customisations when replacing files.
+
+Cumulative archive notifications now carry a protected HTTPS download link instead of a ZIP attachment. The original encrypted ZIP stays on the server. Verify the fileversions permissions, direct static denial and private journal before enabling delivery. Keep the reader, recipients, existing archives and delivery markers intact. See [protected delivery](authenticated-messaging/einrichten.md#protected-delivery) for private templates and upgrade checks. On rollback, suspend archive mail until attachment delivery has been reviewed.
