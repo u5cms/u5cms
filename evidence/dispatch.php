@@ -3,6 +3,10 @@ function u5EvidenceArchiveOptions(array $settings): array
 {
     $options = $settings['box'];
     $root = dirname(__DIR__);
+    $acl = $root.'/fileversions/.htpasswd';
+    if (!is_file($acl) || !is_readable($acl) || !filesize($acl)) {
+        throw new RuntimeException('Archive delivery requires the fileversions identity list.');
+    }
     $private = realpath($options['private']);
     if (!$private || !is_dir($private) || $private === $root || str_starts_with($private, $root.'/')) {
         throw new RuntimeException('Set an existing private state directory outside the CMS web root.');
@@ -21,7 +25,9 @@ function u5EvidenceArchiveOptions(array $settings): array
     return [
         'origin'=>$options['origin'], 'root'=>$root, 'database'=>$settings['database'], 'connection'=>$settings['connection'],
         'private'=>$private, 'out'=>realpath($out), 'password'=>rtrim($password, "\r\n"),
-        'recipients'=>array_values(array_unique($recipients)), 'max_mail_bytes'=>$options['max_mail_bytes'] ?? 18000000,
+        'recipients'=>array_values(array_unique($recipients)),
+        'archive_template'=>$options['archive_template'] ?? null,
+        'ops_contact'=>$options['ops_contact'] ?? '',
         'key_dir'=>$settings['key_dir'],
         'evidence_key'=>$options['signing_key'],
         'verification_keys'=>$options['verification_keys'] ?? [],
