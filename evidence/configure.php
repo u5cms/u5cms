@@ -27,7 +27,7 @@ if (!defined('U5_EVIDENCE_ARCHIVE_SCHEDULED')) {
         'key_dir' => $formdataEncryption['key_dir'],
         'mail' => ['mymail'=>$mymail, 'usesmtp'=>$usesmtp ?? 'no', 'mysmtpoptions'=>$mysmtpoptions ?? null],
     ];
-    if (PHP_SAPI !== 'cli') {
+    if (PHP_SAPI !== 'cli' && !(basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'ff.php' && isset($_GET['archive']))) {
         require_once __DIR__.'/dispatch.php';
         register_shutdown_function('u5EvidenceArchiveOnRequest', $GLOBALS['u5EvidenceWorkerSettings']);
     }
