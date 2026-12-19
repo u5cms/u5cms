@@ -6,7 +6,7 @@
 
 This reference maps the credential, database, authentication hooks and verification suites. Use the configuration or everyday-use guide for the shortest operational procedure.
 
-**For** developers and installation maintainers. **Version** 12.10.50. **Scope** implementation and verification.
+**For** developers and installation maintainers. **Version** 12.10.51. **Scope** implementation and verification.
 
 ## Credential and scope
 
@@ -54,6 +54,7 @@ Resumption checks the token verifier, allowance, place, account existence and st
 | --- | --- |
 | [`trusteddevice.inc.php`](../../trusteddevice.inc.php) | Configuration, cookies, database records, registration, resumption, revocation and form protection. |
 | [`trusted-request.inc.php`](../../trusted-request.inc.php) | Read-only identity check for a separate PHP entry point. |
+| [`revision-check.inc.php`](../../revision-check.inc.php) | [Check a recorded page revision](../revision-check.md) with separate authorisation for the current page and history. |
 | [`u5admin/trusteddevice.php`](../../u5admin/trusteddevice.php) | Account-specific registration list and management forms. |
 | [`u5admin/usercheck.inc.php`](../../u5admin/usercheck.inc.php) | Backend authentication hook followed by ordinary account checks. |
 | [`login.inc.php`](../../login.inc.php) | Frontend authentication hook followed by ordinary access checks. |
