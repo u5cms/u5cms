@@ -6,7 +6,7 @@
 
 This reference maps the credential, database, authentication hooks and verification suites. Use the configuration or everyday-use guide for the shortest operational procedure.
 
-**For** developers and installation maintainers. **Version** 12.10.0 with the same-origin form correction. **Scope** implementation and verification.
+**For** developers and installation maintainers. **Version** 12.10.50. **Scope** implementation and verification.
 
 ## Credential and scope
 
@@ -16,7 +16,29 @@ After a successful registration or validation, installations with a non-empty da
 
 The installation identifier is derived from the installation's configured mail and database connection settings. Changing those settings can invalidate the association with existing cookies and records. A matching username on another installation does not share this registration.
 
-The cookie is issued for **400 days** and renewed at most once per day during use. There is no separate fixed server-side expiry in this implementation. Browser expiry and deletion, account checks, configuration and revocation determine whether resumption is possible. Cookie retention is also subject to the browser's own policy.
+The server requests the last representable expiry (31 December 9999 on 64-bit PHP, or the 32-bit timestamp limit on older platforms). Browsers can shorten this. [Chromium limits persistent cookies to 400 days](https://developer.chrome.com/blog/cookie-max-age-expires). A browser may delete a cookie earlier. Clearing site data or replacing a profile still removes the credential.
+
+After 24 hours, the next successful CMS resumption requests the full lifetime again. Simultaneous requests compete for one renewal, using the same credential. If headers have already been sent, the next eligible request can retry. A timestamp records a server action. It cannot establish whether a browser retained a cookie. There is no separate fixed server expiry. A revoked registration stays revoked regardless of the browser expiry.
+
+## Check identity in a separate PHP application
+
+**For application developers from 12.10.50.** Use this check inside a separate PHP entry point under the same installation. For an application in a directory one level below the CMS root, before any output:
+
+```php
+require_once dirname(__DIR__) . '/trusted-request.inc.php';
+$identity = u5TrustedRequestIdentity();
+if ($identity === null) {
+    http_response_code(403);
+    exit;
+}
+// Apply the application's own permissions for this identity and operation here.
+```
+
+The return value is the normalised account name or `null`. Call the function again before a sensitive operation. Treat the result as valid only for this request. Never send it to the browser as proof. Keep the application's own authorisation, request forgery protection and network restrictions in place.
+
+The function reads the installation's own `config.php` in local scope, uses a separate mysqli connection with mysqlnd and consults the same registration and account checks as the CMS. Use a standard, silent configuration and a correctly configured HTTPS virtual host. If a canonical origin is configured, its authority must match the request. The check requires session authentication, an enabled registration and an eligible account. It denies an ordinary session alone, OIDC mode, a different selected account, invalid credentials and unavailable data. It neither starts a CMS session nor renews, registers or revokes a browser. Use the ordinary CMS for those actions. It has no HTTP endpoint.
+
+Test in isolation with a registered profile, a new request after a session ends, and a second request after revocation. Expect the account for the first two and `null` for the last. See [troubleshooting](troubleshooting.md) if a profile appears to be missing.
 
 ## Database
 
@@ -31,6 +53,7 @@ Resumption checks the token verifier, allowance, place, account existence and st
 | File | Responsibility |
 | --- | --- |
 | [`trusteddevice.inc.php`](../../trusteddevice.inc.php) | Configuration, cookies, database records, registration, resumption, revocation and form protection. |
+| [`trusted-request.inc.php`](../../trusted-request.inc.php) | Read-only identity check for a separate PHP entry point. |
 | [`u5admin/trusteddevice.php`](../../u5admin/trusteddevice.php) | Account-specific registration list and management forms. |
 | [`u5admin/usercheck.inc.php`](../../u5admin/usercheck.inc.php) | Backend authentication hook followed by ordinary account checks. |
 | [`login.inc.php`](../../login.inc.php) | Frontend authentication hook followed by ordinary access checks. |

@@ -46,8 +46,27 @@ $limit = u5TrustedDeviceLimit($trustedUser);
 $current = false;
 if (is_array($browsers)) foreach ($browsers as $browser) if (u5TrustedDeviceIsCurrent($browser)) $current = true;
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['check'] ?? '') === '1' && is_array($browsers)) {
-    $message = $current ? 'This browser is now trusted.'
-        : 'The browser did not return a matching trusted cookie. Check the browser profile and its cookie settings.';
+    if ($current) $message = 'This browser is now trusted.';
+}
+// Show only the current request's observation, after the normal editor and account gates.
+if (!$current && $message === '' && $_SERVER['REQUEST_METHOD'] === 'GET' && is_array($browsers)) {
+    switch (u5TrustedDeviceObservation()) {
+        case 'absent':
+            $message = 'This request did not include a trusted cookie. After returning from another site, '
+                . 'open this page again from this site. Check the profile and host before revoking a registration.';
+            break;
+        case 'revoked':
+            $message = 'The matching registration was revoked.';
+            break;
+        case 'unavailable':
+            $message = 'The trusted browser check could not read the registration or account. Try again.';
+            break;
+        default:
+            $message = 'No matching trusted registration was confirmed for this request. The cause is unknown.';
+    }
+}
+if ($current && $message === '' && u5TrustedDeviceObservation() === 'deferred') {
+    $message = 'The check succeeded. Cookie renewal was deferred. Try again on a fresh page.';
 }
 function u5TrustedDevicePageEscape($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML401, 'WINDOWS-1252');
