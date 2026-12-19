@@ -87,16 +87,52 @@ $custom['ops_contact']='desk@example.org';
 $notice=boxArchiveMessage($custom,$job);
 must(str_starts_with($notice['body'],'https://box.example.org/ff.php?archive='.$job['file']."\n\n"),'Wrong archive link');
 must(!str_contains($notice['body'],'{{') && str_contains($notice['body'],$job['sha256']),'Incomplete notice');
-foreach (['{{UNKNOWN}}','{{DOWNLOAD_URL}}'] as $invalid) {
+$default=boxArchiveMessage($cfg,$job);
+must(str_starts_with($default['body'],'https://box.example.org/ff.php?archive='.$job['file']."\n\n")
+    && str_contains($default['body'],$job['sha256']),'English default lacks link or digest');
+$invalidTemplates=[
+    '', false, [], 123, "\xFF", "\xEF\xBB\xBF".$custom['archive_template'],
+    $custom['archive_template'].'{{UNKNOWN}}', $custom['archive_template'].'{{DOWNLOAD_URL}}',
+    str_replace('{{SHA256}}','',$custom['archive_template']),
+    str_replace("{{DOWNLOAD_URL}}\n\n","Before {{DOWNLOAD_URL}}\n\n",$custom['archive_template']),
+    $custom['archive_template']."\x00", $custom['archive_template']."\r"
+];
+foreach ($invalidTemplates as $invalid) {
     $badTemplate=$custom;
-    $badTemplate['archive_template'].=$invalid;
-    try { boxArchiveMessage($badTemplate,$job); throw new LogicException('Bad template accepted'); }
-    catch (RuntimeException $expected) {}
+    $badTemplate['archive_template']=$invalid;
+    must(boxArchiveMessage($badTemplate,$job)===$default,'Invalid template did not use English default');
+}
+foreach (['', [], "\xFF", "desk\n@example.org"] as $invalid) {
+    $badContact=$custom;
+    $badContact['ops_contact']=$invalid;
+    must(boxArchiveMessage($badContact,$job)===$default,'Invalid contact did not use English default');
+}
+$crlf=$custom;
+$crlf['archive_template']=str_replace("\n","\r\n",$custom['archive_template']);
+must(boxArchiveMessage($crlf,$job)===$notice,'Valid CRLF template changed');
+foreach (['origin'=>'wrong.example.org','file'=>'../other.zip','sha256'=>'invalid'] as $field=>$invalid) {
+    $badJob=$job;
+    $badJob[$field]=$invalid;
+    $rejected=false;
+    try { boxArchiveMessage($badTemplate,$badJob); }
+    catch (RuntimeException $expected) { $rejected=true; }
+    must($rejected,'Invalid archive identity reached fallback');
 }
 $z=new ZipArchive();must($z->open($cfg['out'].'/'.$job['file'])===true,'Supplement missing');$z->setPassword($cfg['password']);
 must(count(json_decode($z->getFromName('raw/journal.base64.json'),true)['rows'])===2,'Supplement missing journal row');
 must(json_decode($z->getFromName('provenance.json'),true)['origin']===$cfg['origin'],'Missing origin in provenance');$z->close();
 must($worker->run()['new_archives']===0,'Duplicate journal supplement');
+$badTemplate=$cfg;
+$badTemplate['archive_template']='broken';
+$fallbackWorker=new BoxArchive($badTemplate,$db,$deliver);
+$before=count($calls);
+putMessage($db,$cfg,str_repeat('8',32),'one message for fallback;no-upload');
+must($fallbackWorker->run()['new_archives']===1&&count($calls)===$before+4,'Fallback worker did not deliver once per recipient');
+foreach(array_slice($calls,$before) as $call) {
+    must(str_starts_with($call[2],'https://box.example.org/ff.php?archive='.$call[1]."\n\nDownload the encrypted cumulative archive"),'Fallback transport used wrong text');
+}
+$fallbackWorker->run();
+must(count($calls)===$before+4,'Fallback worker duplicated delivery');
 unset($cfg['verification_keys']);$bad=new BoxArchive($cfg,$db,$deliver);
 putMessage($db,$cfg,str_repeat('9',32),'new signing key');
 try{$bad->run();throw new RuntimeException('Old key silently accepted');}catch(RuntimeException $e){must(str_contains($e->getMessage(),'MAC'),'Unexpected rotation exception');}
