@@ -18,6 +18,10 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
 
     function u5TrustedDeviceLimit($username) {
         global $u5trusteddeviceusers;
+        return u5TrustedDeviceConfiguredLimit($username, $u5trusteddeviceusers);
+    }
+
+    function u5TrustedDeviceConfiguredLimit($username, $u5trusteddeviceusers) {
         if (!is_array($u5trusteddeviceusers)) return 0;
         $candidate = u5TrustedDeviceNormaliseUser($username);
         if ($candidate === '') return 0;
@@ -48,6 +52,10 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
 
     function u5TrustedDeviceInstallationId() {
         global $mymail, $host, $username, $password, $db;
+        return u5TrustedDeviceInstallationKey($mymail, $host, $username, $password, $db);
+    }
+
+    function u5TrustedDeviceInstallationKey($mymail, $host, $username, $password, $db) {
         return substr(hash('sha256', (string)$mymail."\0".(string)$host."\0".(string)$username."\0".(string)$password."\0".(string)$db), 0, 16);
     }
 
@@ -74,7 +82,11 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
     }
 
     function u5TrustedDeviceCookieParts() {
-        $value = (string)($_COOKIE[u5TrustedDeviceCookieName()] ?? '');
+        return u5TrustedDeviceParseCookie($_COOKIE[u5TrustedDeviceCookieName()] ?? '');
+    }
+
+    function u5TrustedDeviceParseCookie($value) {
+        if (!is_string($value)) return false;
         if (!preg_match('/\A([a-f0-9]{32})\.([a-f0-9]{64})\z/D', $value, $match)) return false;
         return array('selector' => $match[1], 'validator' => $match[2], 'value' => $value);
     }
@@ -82,7 +94,8 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
     function u5TrustedDeviceSetCookie($value) {
         if (headers_sent() || !u5TrustedDeviceIsHttps()) return false;
         $ok = setcookie(u5TrustedDeviceCookieName(), (string)$value, array(
-            'expires' => time() + 34560000,
+            // A single absolute expiry. User agents may impose a shorter lifetime.
+            'expires' => PHP_INT_SIZE >= 8 ? 253402300799 : 2147483647,
             'path' => '/',
             'secure' => true,
             'httponly' => true,
@@ -186,24 +199,69 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
         $result = @mysql_query($sql);
         // A failed read cannot establish that the account has been removed.
         if ($result === false) return null;
-        if (@mysql_num_rows($result) !== 1) return false;
-        return mysql_fetch_array($result);
+        $count = @mysql_num_rows($result);
+        if (!is_int($count)) return null;
+        if ($count !== 1) return false;
+        $account = mysql_fetch_array($result);
+        return is_array($account) ? $account : null;
+    }
+
+    // Both consumers use this decision. Only the CMS may restore a session.
+    // A null lookup means that a read failed. False means no unique account.
+    function u5TrustedDeviceDecision($row, $token, $limits, $lookup, &$account) {
+        $account = null;
+        if (!is_array($row) || !isset($row['username'], $row['validator_hash'], $row['revoked_at'], $row['account_hash'])) {
+            return 'unavailable';
+        }
+        if (!hash_equals((string)$row['validator_hash'], hash('sha256', $token['validator']))) return 'unknown';
+        if ((string)$row['revoked_at'] !== '0') return 'revoked';
+        $name = u5TrustedDeviceNormaliseUser($row['username']);
+        $limit = u5TrustedDeviceConfiguredLimit($name, $limits);
+        if ($limit === 0) return 'unknown';
+        $selected = $_COOKIE['u'] ?? '';
+        if (!is_string($selected)) return 'unknown';
+        if (trim($selected) !== '' && u5TrustedDeviceNormaliseUser($selected) !== $name) return 'switched';
+        $slot = (int)($row['slot'] ?? 1);
+        if ($slot < 1 || $slot > $limit) return 'quota';
+        $candidate = $lookup($name);
+        if ($candidate === null) return 'unavailable';
+        if (!$candidate || !hash_equals((string)$row['account_hash'], hash('sha256', (string)$candidate['pw']))) {
+            return 'changed';
+        }
+        if (u5TrustedDeviceNormaliseUser($candidate['email']) !== $name) return 'unknown';
+        $account = $candidate;
+        return 'current';
+    }
+
+    // One request only. Never store a selector, identity or credential here.
+    function u5TrustedDeviceObservation($status = null) {
+        static $last = 'unknown';
+        if ($status !== null) $last = $status;
+        return $last;
     }
 
     function u5TrustedDeviceResume() {
+        global $u5trusteddeviceusers;
+        u5TrustedDeviceObservation('unknown');
         if (!u5TrustedDeviceEnabled() || !u5TrustedDeviceIsHttps()) return false;
         $token = u5TrustedDeviceCookieParts();
-        if ($token === false) return false;
+        if ($token === false) {
+            if (!isset($_COOKIE[u5TrustedDeviceCookieName()])) u5TrustedDeviceObservation('absent');
+            return false;
+        }
         $installation = u5TrustedDeviceInstallationId();
         $sql = "SELECT * FROM u5trusteddevices"
              . " WHERE installation_id='" . mysql_real_escape_string($installation) . "'"
-             . " AND selector='" . mysql_real_escape_string($token['selector']) . "'"
-             . " AND revoked_at=0 LIMIT 1";
+             . " AND selector='" . mysql_real_escape_string($token['selector']) . "' LIMIT 2";
         $result = @mysql_query($sql);
-        $sessionUser = $_COOKIE['u'] ?? '';
-        $hasSessionUser = is_string($sessionUser) && trim($sessionUser) !== '';
-        if ($result === false) {
-            if ($hasSessionUser) {
+        $count = $result === false ? false : @mysql_num_rows($result);
+        $row = $count === 1 ? mysql_fetch_array($result) : null;
+        if (!is_int($count) || ($count === 1 && !is_array($row))) {
+            u5TrustedDeviceObservation('unavailable');
+            $sessionUser = $_COOKIE['u'] ?? '';
+            if (!is_string($sessionUser)) {
+                u5TrustedDeviceClearCookie();
+            } elseif (trim($sessionUser) !== '') {
                 $expected = u5TrustedDeviceOwnerReceipt($sessionUser, $token['value']);
                 $receipt = $_COOKIE['__Host-u5owner-' . $installation] ?? null;
                 if ($expected === false || !is_string($receipt) || !hash_equals($expected, $receipt)) {
@@ -212,43 +270,42 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
             }
             return false;
         }
-        if (@mysql_num_rows($result) !== 1) {
+        if ($count !== 1) {
             u5TrustedDeviceClearCookie();
             return false;
         }
-        $row = mysql_fetch_array($result);
-        if (!hash_equals((string)$row['validator_hash'], hash('sha256', $token['validator']))
-            || !u5TrustedDeviceAllowedUser($row['username'])) {
-            u5TrustedDeviceClearCookie();
-            return false;
-        }
-        // An explicitly selected session account takes precedence. Keeping the
-        // old token would silently restore its identity now or after a restart.
-        if ($hasSessionUser
-            && u5TrustedDeviceNormaliseUser($sessionUser) !== u5TrustedDeviceNormaliseUser($row['username'])) {
+        $decision = u5TrustedDeviceDecision($row, $token, $u5trusteddeviceusers, 'u5TrustedDeviceAccount', $account);
+        u5TrustedDeviceObservation($decision);
+        if ($decision === 'unavailable') return false;
+        if ($decision === 'switched') {
             u5TrustedDeviceRevokeCurrent();
             return false;
         }
-        $slot = (int)($row['slot'] ?? 1);
-        if ($slot < 1 || $slot > u5TrustedDeviceLimit($row['username'])) {
-            u5TrustedDeviceRevoke($row['username'], $row['selector']);
-            u5TrustedDeviceClearCookie();
+        if ($decision !== 'current') {
+            if ($decision === 'quota' || $decision === 'changed') u5TrustedDeviceRevokeCurrent();
+            else u5TrustedDeviceClearCookie();
             return false;
         }
-        $account = u5TrustedDeviceAccount($row['username']);
-        if ($account === null) return false;
-        if ($account === false || !hash_equals((string)$row['account_hash'], hash('sha256', (string)$account['pw']))) {
-            @mysql_query("UPDATE u5trusteddevices SET revoked_at=" . time()
-                . " WHERE installation_id='" . mysql_real_escape_string($installation) . "'"
-                . " AND selector='" . mysql_real_escape_string($token['selector']) . "'");
-            u5TrustedDeviceClearCookie();
-            return false;
-        }
-        if ((int)$row['last_used_at'] < time() - 86400) {
-            @mysql_query("UPDATE u5trusteddevices SET last_used_at=" . time()
-                . " WHERE installation_id='" . mysql_real_escape_string($installation) . "'"
-                . " AND selector='" . mysql_real_escape_string($token['selector']) . "' AND revoked_at=0");
-            u5TrustedDeviceSetCookie($token['value']);
+        $previous = (int)$row['last_used_at'];
+        $now = time();
+        if ($previous <= $now - 86400) {
+            // A late request cannot send headers. Leave renewal due for the next request.
+            if (headers_sent()) {
+                u5TrustedDeviceObservation('deferred');
+            } else {
+                $where = " WHERE installation_id='" . mysql_real_escape_string($installation) . "'"
+                    . " AND selector='" . mysql_real_escape_string($token['selector']) . "' AND revoked_at=0";
+                // Only one concurrent request claims this renewal. Never rotate the token.
+                $claimed = @mysql_query("UPDATE u5trusteddevices SET last_used_at=$now" . $where
+                    . " AND last_used_at=$previous");
+                if ($claimed === false) {
+                    u5TrustedDeviceObservation('deferred');
+                } elseif (mysql_affected_rows() === 1 && !u5TrustedDeviceSetCookie($token['value'])) {
+                    @mysql_query("UPDATE u5trusteddevices SET last_used_at=$previous" . $where
+                        . " AND last_used_at=$now");
+                    u5TrustedDeviceObservation('deferred');
+                }
+            }
         }
         u5TrustedDeviceRememberOwner($account['email'], $token['value']);
         return array(
@@ -338,7 +395,8 @@ if (!function_exists('u5TrustedDeviceEnabled')) {
     function u5TrustedDeviceStatus($username) {
         if (!u5TrustedDeviceEnabled() || !u5TrustedDeviceAllowedUser($username)) return 'disabled';
         $rows = u5TrustedDeviceBrowsers($username);
-        if ($rows === false || !$rows) return 'none';
+        if ($rows === false) return 'unavailable';
+        if (!$rows) return 'none';
         foreach ($rows as $row) if (u5TrustedDeviceIsCurrent($row)) return 'current';
         return 'other';
     }
