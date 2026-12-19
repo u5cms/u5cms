@@ -56,7 +56,9 @@ def compare():
                          'turnstile-browser.cjs', 'editor-save-feedback.cjs', 'rename-web-regression.py']:
                 source = subprocess.check_output(['git', 'show', current + ':tests/' + name], cwd=root)
                 (site / 'tests' / name).write_bytes(source)
+            (site / 'tests/form-web-journeys.py').write_bytes((root / 'tests/form-web-journeys.py').read_bytes())
             trial(site, 'R07', 'python3 tests/form-mail-loopback.py')
+            trial(site, 'R07-browser', 'python3 tests/form-web-journeys.py')
             trial(site, 'R10-reset', 'python3 tests/reset-recovery.py')
             trial(site, 'R10-history', 'python3 tests/trx-view-regression.py')
             trial(site, 'R10-return', 'node tests/backend-saml-return-url.cjs')
