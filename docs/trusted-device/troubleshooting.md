@@ -6,7 +6,15 @@
 
 Identify whether the failure concerns login, eligibility, a full allowance, form protection or a lost profile. Follow the matching check without weakening authentication safeguards.
 
-**For** account holders and installation administrators. **Version** 12.10.2 and the corresponding maintained development lines. **Scope** registration and persistent resumption.
+**For** account holders and installation administrators. **Version** 12.10.50 and the corresponding maintained development lines. **Scope** registration and persistent resumption.
+
+## Check the current request
+
+1. Complete any sign-in required by an upstream service. Its prompt alone tells you nothing about the CMS registration.
+2. Open **Trusted browsers** in the original profile on the registered host. A cross-site return can omit a Strict cookie. Follow a link from the same site or reload the page to check a separate request.
+3. If the second request identifies this browser, keep its registration. If a read failed, retry when the service is available. A confirmed revocation requires a new, deliberate registration. For an unknown result check the host, profile and account before removing a place.
+
+Only eligible signed-in users see these messages. A new browser version or IP address alone does not invalidate the registration. A replaced profile may have lost its stored data. The [technical reference](reference.md) explains renewal and browser limits.
 
 ## The login tab closes or opens the backend home page
 
@@ -50,7 +58,7 @@ Complete a normal login in the intended profile and inspect the management page.
 
 A row marked **(this browser)** means that the current request supplied the credential for that row. A row without that marker identifies an occupied place. Check the host and profile before revoking it. From 12.10.48, registration success is confirmed on a new request. A normal login alone cannot produce that confirmation.
 
-If the registration table is temporarily unavailable, trusted resumption fails for that request. A matching session-only account receipt lets the same profile retry once the table becomes readable. An unknown or different account with a selected session still loses the unverifiable trusted cookie. A missing cookie has to be registered again.
+If the registration table is temporarily unavailable, trusted resumption fails for that request. A matching session-only account receipt lets the same profile retry once the table becomes readable. An unknown or different account with a selected session still loses the unverifiable trusted cookie. A single request without a cookie cannot establish that the profile lost it.
 
 ## The timestamp looks old
 
