@@ -12,7 +12,7 @@ register_shutdown_function(static function () use ($db, $schema) { $db->query("D
 function must(bool $ok, string $why): void { if (!$ok) throw new RuntimeException($why); }
 $dir = sys_get_temp_dir().'/box-archive-test-'.bin2hex(random_bytes(6));
 mkdir($dir,0700); mkdir($dir.'/private',0700); mkdir($dir.'/fileversions',0700); mkdir($dir.'/fileversions/box-archives',0700); mkdir($dir.'/fileversions/useruploads',0700);
-$cfg = ['origin'=>'box.example.org','root'=>$dir,'private'=>$dir.'/private','out'=>$dir.'/fileversions/box-archives','recipients'=>['one@example.org','two@example.org','three@example.org','four@example.org'],'password'=>'Synthetic-Archive-Password-Only','evidence_key'=>str_repeat('synthetic-',8),'max_mail_bytes'=>20971520];
+$cfg = ['origin'=>'box.example.org','root'=>$dir,'private'=>$dir.'/private','out'=>$dir.'/fileversions/box-archives','recipients'=>['one@example.org','two@example.org','three@example.org','four@example.org'],'password'=>'Synthetic-Archive-Password-Only','evidence_key'=>str_repeat('synthetic-',8),'max_mail_bytes'=>1];
 $db->query('CREATE TABLE formdata (id INT AUTO_INCREMENT PRIMARY KEY, formname VARCHAR(200), headcsv MEDIUMBLOB,datacsv MEDIUMBLOB,status INT DEFAULT 1,humantime VARCHAR(50),sender_evidence_json MEDIUMBLOB) ENGINE=MyISAM');
 $db->query('CREATE TABLE form_evidence_mail (evidence_id CHAR(32), attempt_id CHAR(32), event_state VARCHAR(40), created_utc DATETIME, mac CHAR(64))');
 $db->query('CREATE TABLE saml_response_archive (id INT PRIMARY KEY,saml_response_b64 MEDIUMBLOB,saml_response_sha256 CHAR(64))');
@@ -39,7 +39,7 @@ $db->query("INSERT INTO form_evidence_mail VALUES ('".str_repeat('1',32)."','".s
 $calls=[];$fail=false;
 $deliver=function($to,$job,$mail,$path) use (&$calls,&$fail,$cfg):bool {
     must(!str_contains($mail,$cfg['password'])&&!str_contains($mail,$cfg['evidence_key']),'Secret disclosed in email');
-    must(str_contains($mail, $job['sha256']) && hash_file('sha256', $path) === $job['sha256'], 'Attachment digest differs from the retained archive');
+    must(str_contains($mail, $job['sha256']) && hash_file('sha256', $path) === $job['sha256'], 'Link mail digest differs from the retained archive');
     must(is_file($path),'ZIP absent at transport');
     $calls[]=[$to,$job['file'],$mail];
     return !$fail;
@@ -81,6 +81,18 @@ $r=$worker->run();must($r['new_archives']===1 && $r['archives']===$baselineCount
 $state=json_decode(file_get_contents($cfg['private'].'/state.json'),true);$job=end($state['jobs']);
 must(str_starts_with($job['file'],'box.example.org_'),'Filename origin missing');
 must(str_starts_with(boxArchiveSubject('archive.example.org',$job),'archive.example.org '),'Second subject origin missing');
+$custom=$cfg;
+$custom['archive_template']="{{BOX}} {{DATE}}\n\n{{DOWNLOAD_URL}}\n\n{{FILENAME}} {{SHA256}} {{CREATED_AT_TZ}} {{OPS_CONTACT}}";
+$custom['ops_contact']='desk@example.org';
+$notice=boxArchiveMessage($custom,$job);
+must(str_starts_with($notice['body'],'https://box.example.org/ff.php?archive='.$job['file']."\n\n"),'Wrong archive link');
+must(!str_contains($notice['body'],'{{') && str_contains($notice['body'],$job['sha256']),'Incomplete notice');
+foreach (['{{UNKNOWN}}','{{DOWNLOAD_URL}}'] as $invalid) {
+    $badTemplate=$custom;
+    $badTemplate['archive_template'].=$invalid;
+    try { boxArchiveMessage($badTemplate,$job); throw new LogicException('Bad template accepted'); }
+    catch (RuntimeException $expected) {}
+}
 $z=new ZipArchive();must($z->open($cfg['out'].'/'.$job['file'])===true,'Supplement missing');$z->setPassword($cfg['password']);
 must(count(json_decode($z->getFromName('raw/journal.base64.json'),true)['rows'])===2,'Supplement missing journal row');
 must(json_decode($z->getFromName('provenance.json'),true)['origin']===$cfg['origin'],'Missing origin in provenance');$z->close();
