@@ -10,29 +10,39 @@ function boxArchiveMessage(array $cfg, array $job): array
     }
     $url = 'https://'.$host.'/ff.php?archive='.rawurlencode($job['file']);
     $time = new DateTimeImmutable($job['utc']);
-    $template = $cfg['archive_template'] ?? null;
-    if ($template === null) {
-        return ['subject'=>boxArchiveSubject($host, $job),
+    $default = ['subject'=>boxArchiveSubject($host, $job),
             'body'=>$url."\n\nDownload the encrypted cumulative archive and file it with this email.\n"
                 ."Origin: ".$host."\nCreated: ".$time->format('c')."\nFile: ".$job['file']."\nSHA-256: ".$job['sha256']."\n"
                 ."Compare the digest before filing and again after retrieving the filed copy. "
                 ."Use the separately supplied password. Report any discrepancy to the operator.\n"];
-    }
-    $contact = trim($cfg['ops_contact'] ?? '');
+    $template = $cfg['archive_template'] ?? null;
+    if ($template === null) return $default;
+    static $reported = false;
+    $fallback = static function () use ($default, &$reported): array {
+        if (!$reported) {
+            error_log('u5CMS evidence archive: invalid mail template or contact; using English default.');
+            $reported = true;
+        }
+        return $default;
+    };
+    $contact = $cfg['ops_contact'] ?? null;
+    if (!is_string($template) || !is_string($contact)) return $fallback();
+    $contact = trim($contact);
     $template = str_replace("\r\n", "\n", $template);
     $values = ['{{BOX}}'=>$host, '{{DATE}}'=>$time->format('Y-m-d'), '{{CREATED_AT_TZ}}'=>$time->format('c'),
         '{{FILENAME}}'=>$job['file'], '{{SHA256}}'=>$job['sha256'], '{{DOWNLOAD_URL}}'=>$url, '{{OPS_CONTACT}}'=>$contact];
     if (!$contact || preg_match('/[[:cntrl:]]/', $contact) || !str_contains($template, "\n\n")
-        || preg_match('//u', $template) !== 1 || str_contains($template, "\r")) {
-        throw new RuntimeException('Invalid archive template or contact.');
+        || preg_match('//u', $template) !== 1 || preg_match('//u', $contact) !== 1
+        || str_starts_with($template, "\xEF\xBB\xBF") || preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $template)) {
+        return $fallback();
     }
     foreach ($values as $key => $value) {
-        if (!str_contains($template, $key)) throw new RuntimeException('Incomplete archive template.');
+        if (!str_contains($template, $key)) return $fallback();
     }
     [$subject, $body] = explode("\n\n", strtr($template, $values), 2);
     if (!trim($subject) || preg_match('/[[:cntrl:]]/', $subject) || !str_starts_with($body, $url."\n\n")
         || substr_count($subject.$body, $url) !== 1 || str_contains($subject.$body, '{{') || str_contains($subject.$body, '}}')) {
-        throw new RuntimeException('Invalid archive subject or link.');
+        return $fallback();
     }
     return compact('subject', 'body');
 }
