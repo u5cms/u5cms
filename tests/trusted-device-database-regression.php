@@ -95,6 +95,7 @@ $_COOKIE['u'] = ' ALICE@example.test ';
 u5TrustedDbQuery('RENAME TABLE u5trusteddevices TO unavailable');
 try {
     u5TrustedDbAssert(u5TrustedDeviceResume() === false, 'A receipt authorised an unreadable registration.');
+    u5TrustedDbAssert(u5TrustedDeviceObservation()==='unavailable', 'Unavailable table was misreported.');
     u5TrustedDbAssert(($_COOKIE[$cookieName] ?? null) === $first, 'A temporary registration read error discarded the verified account cookie.');
 } finally {
     u5TrustedDbQuery('RENAME TABLE unavailable TO u5trusteddevices');
@@ -202,4 +203,21 @@ u5TrustedDbRace($database,'alice@example.test',2);
 u5TrustedDbQuery('DROP TABLE u5trusteddevices');
 u5TrustedDbQuery("CREATE TABLE u5trusteddevices (installation_id CHAR(16) NOT NULL,username VARCHAR(255) NOT NULL,selector CHAR(32) NOT NULL,validator_hash CHAR(64) NOT NULL,account_hash CHAR(64) NOT NULL,created_at BIGINT UNSIGNED NOT NULL,last_used_at BIGINT UNSIGNED NOT NULL,revoked_at BIGINT UNSIGNED NOT NULL DEFAULT 0,PRIMARY KEY(installation_id,username),UNIQUE KEY u5trusteddevices_selector(installation_id,selector)) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_bin");
 u5TrustedDbRace($database,'alice@example.test',2);
+// Late output must leave the daily renewal available to a fresh request.
+u5TrustedDbQuery('TRUNCATE TABLE u5trusteddevices');
+$lateCookie = u5TrustedDbRegister('alice@example.test');
+$lateSelector = explode('.', $lateCookie)[0];
+u5TrustedDbQuery("UPDATE u5trusteddevices SET last_used_at=1 WHERE selector='$lateSelector'");
+while (ob_get_level()) ob_end_flush();
+echo "Checking a response with committed headers.\n";
+flush();
+u5TrustedDbAssert(headers_sent() && is_array(u5TrustedDbResume($lateCookie)), 'Late request lost the valid identity.');
+u5TrustedDbAssert(u5TrustedDeviceObservation()==='deferred', 'Late renewal was not deferred.');
+$lateRow=mysql_fetch_assoc(u5TrustedDbQuery("SELECT last_used_at FROM u5trusteddevices WHERE selector='$lateSelector'"));
+u5TrustedDbAssert((int)$lateRow['last_used_at']===1, 'Late request consumed the renewal window.');
+unset($_COOKIE[$cookieName]);
+u5TrustedDbAssert(u5TrustedDeviceResume()===false && u5TrustedDeviceObservation()==='absent', 'Missing cookie misreported.');
+u5TrustedDbQuery("UPDATE u5trusteddevices SET revoked_at=1 WHERE selector='$lateSelector'");
+u5TrustedDbAssert(u5TrustedDbResume($lateCookie)===false && u5TrustedDeviceObservation()==='revoked', 'Revocation misreported.');
+require __DIR__ . "/trusted-request-regression.php";
 echo "trusted-device-database-regression: ok (migration, quotas, revocation, account isolation, 36 concurrent registrations)\n";
