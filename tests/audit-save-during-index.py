@@ -91,7 +91,7 @@ if ($argv[2]==='hold') {
                     status,body=request('/u5admin/savepage.php?i=i1',post)
                     elapsed=time.monotonic()-start
                     fields=[row()['content_'+str(n)] for n in range(1,6)]
-                    print(json.dumps({'save_http':status,'elapsed':round(elapsed,3),'five_saved':all(fields[n-1]==post['content_'+str(n)] for n in range(1,6)),'rename_pending':bool(list(state.glob('resource-rename-*.pending.php')))}),flush=True)
+                    print(json.dumps({'save_http':status,'elapsed':round(elapsed,3),'five_saved':all(fields[n-1]==post['content_'+str(n)] for n in range(1,6)),'rename_pending':bool(list(state.glob('_rename.management/resource-rename-*.pending.php')))}),flush=True)
                 finally:(site/'continue-test').touch()
                 with job.result(timeout=15) as response: assert response.status==200
         finally: server2.terminate();server2.wait(timeout=10)
@@ -100,7 +100,7 @@ if ($argv[2]==='hold') {
         expected=int(os.environ.get('U5_AUDIT_EXPECT_HTTP','200'))
         assert status==expected,(status,expected)
         assert all((fields[n-1]==post['content_'+str(n)])==(expected==200) for n in range(1,6))
-        assert not list(state.glob('resource-rename-*.pending.php'))
+        assert not list(state.glob('_rename.management/resource-rename-*.pending.php'))
         if expected==200:
             status,_=request('/indexer.php?n=saveindextest')
             assert status==200

@@ -93,7 +93,7 @@ require 'connect.inc.php';require 'u5admin/resource-rename.inc.php';try{u5Resour
         path=site.root/'interrupt-rename.php';path.write_text('<?php '+interruption)
         result=subprocess.run([PHP,str(path)],cwd=site.root,capture_output=True,text=True)
         assert result.returncode==0 and 'ACTUAL-INTERRUPTION' in result.stdout,result.stdout+result.stderr
-        assert list((site.root/'fileversions').glob('resource-rename-*.pending.php')),'Real interrupted rename did not retain its checkpoint'
+        assert list((site.root/'fileversions').glob('_rename.management/resource-rename-*.pending.php')),'Real interrupted rename did not retain its checkpoint'
         free=changes('free_page',csrf);free['content_1']='SAVED-WITH-IDLE-PLAN'
         response=site.request('u5admin/savepage.php?i=i1',free,user='referenceadmin')
         assert response['status']==200 and site.sql("SELECT content_1 FROM resources WHERE name='free_page'")['rows'][0]['content_1']=='SAVED-WITH-IDLE-PLAN','Interrupted Rename blocked unrelated save'
@@ -105,7 +105,7 @@ require 'connect.inc.php';require 'u5admin/resource-rename.inc.php';try{u5Resour
         assert not site.sql("SELECT name FROM resources WHERE name='lock_source' AND deleted!=1")['rows']
         assert '[lock_renamed]' in site.sql("SELECT content_1 FROM resources WHERE name='lock_parent'")['rows'][0]['content_1']
         assert (site.root/'r/lock_renamed/lock_renamed_de.txt').read_bytes()==original_bytes
-        assert not list((site.root/'fileversions').glob('resource-rename-*.pending.php'))
+        assert not list((site.root/'fileversions').glob('_rename.management/resource-rename-*.pending.php'))
         before=snapshot(site);site.request('u5admin/rename2.php?name=lock_source',payload,user='referenceadmin')
         assert snapshot(site)==before,'Retry changed a completed resource rename'
         stale=site.request('u5admin/savepage.php?i=i1',changes('lock_source',csrf),user='referenceadmin')
