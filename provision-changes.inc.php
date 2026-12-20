@@ -136,7 +136,8 @@ function u5ProvisionRename($root,$plan,$old,$new,$each=null,$checkpoint=null) {
     foreach (array('files','companionFiles') as $key) {
         if (!empty($plan[$key]['archive'])) $targets[]=$plan[$key]['archive'];
     }
-    u5ProvisionTicket($root,array_keys($sources),$targets,false,false,false,$checkpoint===null ? null : basename($checkpoint));
+    u5ProvisionTicket($root,array_keys($sources),$targets,false,false,false,$checkpoint===null ? null :
+        (dirname($checkpoint)===$root.'/fileversions/_rename.management' ? '_rename.management/' : '').basename($checkpoint));
     foreach ($targets as $name) u5ProvisionGuard($root,(string)$name);
 }
 

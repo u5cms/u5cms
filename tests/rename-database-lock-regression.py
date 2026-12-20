@@ -180,7 +180,7 @@ try:
             check(seconds - 0.5 <= elapsed < seconds + 4, "SQL timeout returned within its wait budget: " + str(elapsed))
             check(native("waiters").strip() == "0", "No SQL statement remained waiting after PHP returned")
             check_mutex()
-            pending = list((site / "fileversions").glob("resource-rename-*.pending.php"))
+            pending = list((site / "fileversions").glob("_rename.management/resource-rename-*.pending.php"))
             if kind == "row":
                 check(len(pending) == 1, "Failure after file publication retained its immutable Rename plan")
                 check((site / "r" / new / (new + "_en.txt")).read_bytes() == b"original language bytes",
@@ -212,7 +212,7 @@ try:
         for language in range(1, 6):
             check("[Go to page:" + new + "]" in row["content_" + str(language)], "Retry completes language " + str(language))
         check(after["formdata"][0]["formname"] == new, "Retry completes form ownership")
-        check(not list((site / "fileversions").glob("resource-rename-*.pending.php")), "Completed retry removes the pending writer barrier")
+        check(not list((site / "fileversions").glob("_rename.management/resource-rename-*.pending.php")), "Completed retry removes the pending writer barrier")
         code, body = request("/u5admin/renaming.php")
         check(code == 200 and "No unfinished resource rename is recorded" in body,
               "Recovery overview clears after successful completion")

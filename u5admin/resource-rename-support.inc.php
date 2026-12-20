@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/rename-management.inc.php';
 /* Generic, bounded Rename helpers backported from 12.12.1. No schema or code migration runs here. */
 if (is_file(__DIR__.'/codeassets-migrate.inc.php')) require_once __DIR__.'/codeassets-migrate.inc.php';
 if (!class_exists('U5ResourceBusyException',false)) { class U5ResourceBusyException extends RuntimeException {} }
@@ -224,7 +225,8 @@ function u5RenameStorageQueueChange($root,&$journal,$change) {
 function u5RenameStorageFlushChanges($root,&$journal) {
     if (!$journal['buffer']) return;
     if ($journal['directory']===null) {
-        $journal['directory']='fileversions/codeassets-12.11.1-rows-'.bin2hex(random_bytes(8));
+        u5RenameFolder($root,true);
+        $journal['directory']=U5_RENAME_FOLDER.'/rows-'.bin2hex(random_bytes(8));
         if (!@mkdir($root.'/'.$journal['directory'],0700)) throw new RuntimeException('Cannot create the migration row backup directory.');
     }
     $serialized=serialize($journal['buffer']);
@@ -248,7 +250,7 @@ function u5RenameStorageFinishChanges($root,&$journal) {
 function u5RenameStorageChangesDirectory($root,$journal) {
     $directory=$journal['directory'] ?? null;
     if ($directory===null) return null;
-    if (!preg_match('~^fileversions/codeassets-[0-9]+\.[0-9]+\.[0-9]+-rows-[a-f0-9]{16}$~D',$directory) || is_link($root.'/'.$directory)) throw new RuntimeException('Invalid migration row backup directory.');
+    if (!u5RenameRowPath($root,$directory)) throw new RuntimeException('Invalid migration row backup directory.');
     return $directory;
 }
 
