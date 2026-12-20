@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<title>V-NG page route checks</title>
+<h1>Page route checks</h1>
+<p id="status">Running</p><ol id="results"></ol>
+<iframe id="subject" title="Route checker under test" width="360" height="700"></iframe>
+<script>
+'use strict';
+const frame = document.getElementById('subject');
+const home = 'https://example.org/site/index.php?c=home&l=en';
+const item = id => frame.contentDocument.getElementById(id);
+const text = id => item(id).textContent;
+const anchor = name => '<a href="index.php?c=' + name + '&amp;l=en">Visit</a>';
+let passed = 0, failed = 0;
+
+function equal(actual, expected) {
+  if (actual !== expected) throw new Error('Expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+}
+function enter(id, value, event) {
+  item(id).value = value;
+  item(id).dispatchEvent(new Event(event || 'input', {bubbles: true}));
+}
+function capture(name, content = '', menu = '', extra = '') {
+  return new File(['<html><nav>' + menu + '</nav><main id="content">' + content +
+    '</main>' + extra + '</html>'], name + '.html', {type: 'text/html'});
+}
+function selectFiles(id, files) {
+  const transfer = new DataTransfer();
+  for (const file of files) transfer.items.add(file);
+  item(id).files = transfer.files;
+  item(id).dispatchEvent(new Event('change', {bubbles: true}));
+}
+async function until(predicate, message) {
+  const end = performance.now() + 4000;
+  while (!predicate()) {
+    if (performance.now() > end) throw new Error(message);
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
+async function load(files, status = 'Loaded the published pages.') {
+  item('load-status').textContent = '';
+  item('site').value = home;
+  selectFiles('files', files);
+  item('load').click();
+  await until(() => text('load-status').includes(status), 'Load status: ' + status);
+}
+async function importDraft(file, status) {
+  item('draft-status').textContent = '';
+  selectFiles('draft-file', [file]);
+  await until(() => text('draft-status').includes(status), 'Draft status: ' + status);
+}
+async function test(name, check) {
+  const result = document.createElement('li');
+  document.getElementById('results').append(result);
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Page failed to load')), 4000);
+      frame.onload = () => { clearTimeout(timer); resolve(); };
+      frame.src = '../u5admin/page-routes.html?test=' + (passed + failed);
+    });
+    await check();
+    result.textContent = 'Pass · ' + name;
+    passed++;
+  } catch (e) {
+    result.textContent = 'Fail · ' + name + ' · ' + e.message;
+    failed++;
+  }
+}
+(async () => {
+  await test('The island loses two pages and the menu restores both', () => {
+    equal(text('before'), 'home → walks → maps');
+    enter('links', '');
+    equal(text('lost'), 'Lost their route: maps, walks');
+    equal(text('after'), 'No route in this comparison');
+    enter('menu', 'maps');
+    enter('target', 'walks', 'change');
+    equal(text('changes'), '0 lost · 0 newly reachable');
+    equal(text('after'), 'Menu → maps → walks');
+    item('reset').click();
+    equal(text('after'), 'home → walks');
+  });
+  await test('A duplicate link survives and an existing direct-only page stays quiet', async () => {
+    await load([capture('home', anchor('walks').repeat(2)), capture('walks', anchor('maps')),
+      capture('maps', anchor('walks')), capture('direct')]);
+    equal(item('links').value, 'walks\nwalks');
+    enter('links', 'walks');
+    equal(text('lost'), '');
+    enter('links', '');
+    equal(text('lost'), 'Lost their route: maps, walks');
+    enter('target', 'direct', 'change');
+    equal(text('after'), text('before'));
+    enter('menu', 'maps\ndirect');
+    equal(text('gained'), 'Gained a route: direct');
+    equal(text('after'), 'Menu → direct');
+  });
+  await test('An alternative route survives and edits to two pages accumulate', async () => {
+    await load([capture('home', anchor('walks') + anchor('park')), capture('walks', anchor('maps')),
+      capture('maps'), capture('park', anchor('maps'))]);
+    enter('links', 'park');
+    equal(text('lost'), 'Lost their route: walks');
+    enter('target', 'maps', 'change');
+    equal(text('after'), 'home → park → maps');
+    enter('source', 'park', 'change'); enter('links', '');
+    equal(text('lost'), 'Lost their route: maps, walks');
+    enter('source', 'home', 'change');
+    equal(item('links').value, 'park');
+  });
+  await test('Only same-site links in the selected language and regions count', async () => {
+    const content = 'maps <a href="#maps">jump</a><a href="https://other.example/?c=maps">external</a>' +
+      '<a href="/another/index.php?c=maps">other site</a><a href="?c=maps&amp;l=fr">French</a>' +
+      '<span hidden>' + anchor('maps') + '</span><span style="display:none">' + anchor('maps') +
+      '</span><template>' + anchor('maps') + '</template><a href="?c=walks">Walks</a>';
+    await load([capture('home', content, anchor('park'), '<footer>' + anchor('maps') + '</footer>'),
+      capture('park'), capture('walks'), capture('maps')]);
+    equal(item('links').value, 'walks');
+    equal(item('menu').value, 'park');
+    enter('target', 'maps', 'change');
+    equal(text('before'), 'No route in this comparison');
+    enter('target', 'park', 'change');
+    equal(text('before'), 'Menu → park');
+  });
+  await test('A rendered draft replaces links and a mismatched file preserves the draft', async () => {
+    await load([capture('home', anchor('walks')), capture('walks', anchor('maps')), capture('maps', anchor('walks'))]);
+    await importDraft(capture('home'), 'Applied');
+    equal(text('lost'), 'Lost their route: maps, walks');
+    await importDraft(capture('maps'), 'Choose the HTML file for home');
+    equal(text('lost'), 'Lost their route: maps, walks');
+    await importDraft(capture('home', '', anchor('maps')), 'Applied');
+    enter('target', 'walks', 'change');
+    equal(text('after'), 'Menu → maps → walks');
+    equal(text('before'), 'home → walks');
+  });
+  await test('Missing targets are shown and invalid uploads preserve the comparison', async () => {
+    await load([capture('home', anchor('missing')), capture('known')]);
+    equal(text('coverage').includes('missing'), true);
+    const old = text('dataset');
+    await load([capture('known')], 'home.html');
+    equal(text('dataset'), old);
+    await load([new File(['<p>No main region</p>'], 'home.html')], 'landmark');
+    equal(text('dataset'), old);
+    await load([capture('home'), capture('home')], 'Two files');
+    equal(text('dataset'), old);
+  });
+  await test('A designated direct entry can carry a route to a second page', async () => {
+    await load([capture('home', anchor('spring')), capture('spring', anchor('guide')), capture('guide')]);
+    enter('direct', 'spring');
+    enter('links', '');
+    equal(text('lost'), '');
+    equal(text('entry-changes'), 'Now reached only by direct link: guide, spring.');
+    enter('target', 'guide', 'change');
+    equal(text('before'), 'home → spring → guide');
+    equal(text('after'), 'Direct link → spring → guide');
+    enter('source', 'spring', 'change'); enter('links', '');
+    equal(text('lost'), 'Lost their route: guide');
+    enter('direct', '');
+    equal(text('lost'), 'Lost their route: guide, spring');
+  });
+  await test('10,000 linked pages and a cycle have a bounded traversal', () => {
+    const names = Array.from({length: 10000}, (_, i) => String(i));
+    const pages = new Map(names.map((n, i) => [n, [names[(i + 1) % names.length]]]));
+    pages.set('menu', ['__proto__']); pages.set('__proto__', []);
+    const tool = frame.contentWindow, parents = tool.routes(pages, '0', ['menu']);
+    equal(parents.size, 10002);
+    equal(tool.pathTo(parents, '9999').split(' → ').length, 10000);
+    equal(tool.pathTo(parents, '__proto__'), 'Menu → menu → __proto__');
+  });
+  await test('The narrow view fits and the upload disclosure can be opened', () => {
+    frame.width = '320';
+    const doc = frame.contentDocument;
+    doc.querySelector('summary').click();
+    equal(item('site').getBoundingClientRect().width > 0, true);
+    equal(doc.documentElement.scrollWidth <= frame.contentWindow.innerWidth, true);
+  });
+  document.getElementById('status').textContent = passed + ' passed, ' + failed + ' failed';
+  document.body.dataset.result = failed ? 'fail' : 'pass';
+})();
+</script>
+</html>

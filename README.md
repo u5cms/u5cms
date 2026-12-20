@@ -1,4 +1,8 @@
-# u5CMS 17.0.0 · Responsive renderer
+# u5CMS V-NG
+
+V-NG is an experimental development branch based on the V17 responsive renderer. In the page editor, open **Routes** to see which pages would lose a route if you changed a link or the menu. The first round works with saved visitor HTML in one language.
+
+[Try the island test](docs/page-routes.md) · [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664)
 
 [Bundled evidence box and archive verification](docs/authenticated-messaging/einrichten.md)
 

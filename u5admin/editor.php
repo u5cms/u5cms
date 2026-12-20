@@ -272,6 +272,8 @@ ns<input
 </span>
             </td>
 
+            <td><a href="page-routes.html" target="_blank" rel="noopener" title="Preview changes to page routes">Routes</a></td>
+
             <td>
 <span title="[Ctrl+s] save changes (does save all three languages of the page in this editor area)">
 <button id="savebutton" type="submit">s&nbsp;</button>

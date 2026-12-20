@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Page routes · u5CMS V-NG</title>
+<style>
+  :root { color-scheme: light dark; font: 100%/1.5 system-ui, sans-serif }
+  body { max-width: 54rem; margin: 1.5rem auto; padding: 0 1rem }
+  h1, h2, p { margin: .5rem 0 }
+  h1 { font-size: 2rem }
+  h2 { font-size: 1.25rem }
+  section, details { border-top: 1px solid GrayText; padding: .9rem 0; margin-top: 1rem }
+  label { display: block; font-weight: 600; margin-top: .7rem }
+  input, select, textarea, button { box-sizing: border-box; max-width: 100%; font: inherit }
+  input[type=url], textarea { width: 100%; padding: .35rem }
+  textarea, output { font-family: ui-monospace, monospace }
+  textarea { min-height: 4.5rem; resize: vertical }
+  button, select, summary { cursor: pointer }
+  button { margin: .6rem 0; padding: .25rem .65rem }
+  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px }
+  .columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem }
+  output, .wrap { overflow-wrap: anywhere }
+  dt { font-weight: bold }
+  dd { margin: 0 0 .45rem }
+</style>
+<main>
+  <h1>Page routes</h1>
+  <p>See which pages lose their route from the homepage or menu before you save a change.</p>
+  <p id="dataset"></p>
+  <details>
+    <summary>Load saved visitor pages</summary>
+    <p>Save each public page in one language as <code>object-name.html</code>, including the homepage. Select the files together. The comparison runs in this browser.</p>
+    <label for="site">Homepage address with page and language</label>
+    <input id="site" type="url" placeholder="https://example.org/index.php?c=home&amp;l=en" spellcheck="false">
+    <label for="files">Published HTML files</label>
+    <input id="files" type="file" accept=".htm,.html" multiple>
+    <button id="load" type="button">Load pages</button>
+    <p role="status" id="load-status"></p>
+  </details>
+  <section aria-labelledby="draft-title">
+    <h2 id="draft-title">Try a draft</h2>
+    <p>Keep one target page name per link, on its own line. An empty list removes all links from that list.</p>
+    <label for="source">Page to edit</label>
+    <select id="source"></select>
+    <div class="columns">
+      <div><label for="links">Draft links on this page</label><textarea id="links" spellcheck="false"></textarea></div>
+      <div><label for="menu">Draft menu targets</label><textarea id="menu" spellcheck="false"></textarea></div>
+    </div>
+    <details>
+      <summary>Pages shared by direct link</summary>
+      <label for="direct">Known direct entry pages, one per line</label>
+      <textarea id="direct" spellcheck="false"></textarea>
+      <p>Include pages whose address visitors already have, such as a newsletter landing page. These entry points apply to both sides of this comparison.</p>
+    </details>
+    <details>
+      <summary>Use rendered draft HTML</summary>
+      <label for="draft-file">HTML file for the selected page</label>
+      <input id="draft-file" type="file" accept=".htm,.html">
+      <p>A homepage draft also supplies the draft menu. Name the file after the page object, as for the published copy.</p>
+      <p role="status" id="draft-status"></p>
+    </details>
+    <button type="button" id="reset">Reset draft</button>
+  </section>
+  <section aria-labelledby="routes-title">
+    <h2 id="routes-title">Route changes</h2>
+    <p id="changes" role="status"></p>
+    <p id="lost" class="wrap"></p>
+    <p id="gained" class="wrap"></p>
+    <p id="entry-changes" class="wrap"></p>
+    <p id="coverage" class="wrap"></p>
+    <label for="target">Show route to</label>
+    <select id="target"></select>
+    <dl>
+      <dt>Published</dt><dd><output id="before"></output></dd>
+      <dt>Draft</dt><dd><output id="after"></output></dd>
+    </dl>
+  </section>
+</main>
+<script>
+'use strict';
+const field = id => document.getElementById(id);
+const objectName = /^[A-Za-z0-9_-]+$/;
+const menuRoot = Symbol('menu');
+const directRoot = Symbol('direct link');
+const menuSelector = 'nav, [role="navigation"], #navigation';
+let site, draft, publishedRoutes, draftRoutes;
+let publishedDirectRoutes, draftDirectRoutes;
+let siteVersion = 0, draftVersion = 0;
+
+function siteAddress(raw) {
+  const url = new URL(raw);
+  const home = url.searchParams.get('c'), language = url.searchParams.get('l');
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+      !/\/(?:index\.php)?$/.test(url.pathname) || !home || !objectName.test(home) || !language) {
+    throw new Error('Use the visitor homepage address with ?c=page&l=language.');
+  }
+  return {url, home, language, directory: new URL('./', url)};
+}
+
+function targetOf(href, base, address) {
+  if (!href.trim() || href.trim().startsWith('#')) return null;
+  let url;
+  try { url = new URL(href, base); } catch { return null; }
+  if (url.origin !== address.url.origin ||
+      ![address.directory.pathname, address.directory.pathname + 'index.php'].includes(url.pathname) ||
+      (url.searchParams.has('l') && url.searchParams.get('l') !== address.language)) return null;
+  const page = url.searchParams.get('c');
+  if (!page && [...url.searchParams.keys()].every(key => key === 'l' || key === 'c')) return address.home;
+  return page && objectName.test(page) ? page : null;
+}
+
+function readPage(html, name, address) {
+  // A template has an inert document. Only read attributes, never attach imported nodes.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const root = template.content;
+  const content = root.querySelector('#content') || root.querySelector('main, [role="main"]');
+  if (!content) throw new Error(name + ' has no #content or main landmark.');
+  const pageURL = new URL(address.url);
+  pageURL.searchParams.set('c', name);
+  const baseTag = root.querySelector('base[href]');
+  const base = baseTag ? new URL(baseTag.getAttribute('href'), pageURL) : pageURL;
+  const links = [], menu = [];
+  for (const anchor of root.querySelectorAll('a[href]')) {
+    if (anchor.closest('[hidden], [inert], [aria-hidden="true"]')) continue;
+    let hidden = false;
+    for (let node = anchor; node; node = node.parentElement) {
+      if (node.style && (node.style.display === 'none' || node.style.visibility === 'hidden')) { hidden = true; break; }
+    }
+    if (hidden) continue;
+    const target = targetOf(anchor.getAttribute('href'), base, address);
+    if (!target) continue;
+    if (anchor.closest(menuSelector)) menu.push(target);
+    else if (content.contains(anchor)) links.push(target);
+  }
+  return {links, menu};
+}
+
+function fileName(file) {
+  const match = /^([A-Za-z0-9_-]+)\.html?$/i.exec(file.name);
+  if (!match) throw new Error('Name each file after its page object, for example walks.html.');
+  return match[1];
+}
+
+function routes(pages, home, entries, root = menuRoot) {
+  const parents = new Map(), queue = [];
+  function visit(name, parent) {
+    if (!pages.has(name) || parents.has(name)) return;
+    parents.set(name, parent);
+    queue.push(name);
+  }
+  if (home !== null) visit(home, null);
+  for (const name of entries) visit(name, root);
+  for (let i = 0; i < queue.length; i++) {
+    for (const target of pages.get(queue[i])) visit(target, queue[i]);
+  }
+  return parents;
+}
+
+function pathTo(parents, name) {
+  if (!parents.has(name)) return 'No route in this comparison';
+  const path = [];
+  while (parents.has(name)) {
+    path.push(name);
+    name = parents.get(name);
+  }
+  if (name === menuRoot) path.push('Menu');
+  if (name === directRoot) path.push('Direct link');
+  return path.reverse().join(' → ');
+}
+
+function showPaths() {
+  const target = field('target').value;
+  field('before').textContent = pathTo(publishedRoutes.has(target) ? publishedRoutes : publishedDirectRoutes, target);
+  field('after').textContent = pathTo(draftRoutes.has(target) ? draftRoutes : draftDirectRoutes, target);
+}
+
+function refresh() {
+  draftRoutes = routes(draft.pages, site.home, draft.menu);
+  const direct = namesFrom(field('direct').value);
+  publishedDirectRoutes = routes(site.pages, null, direct, directRoot);
+  draftDirectRoutes = routes(draft.pages, null, direct, directRoot);
+  const lost = [], gained = [], nowDirectOnly = [], nowPublic = [], missing = new Set();
+  for (const page of site.names) {
+    const wasPublic = publishedRoutes.has(page), isPublic = draftRoutes.has(page);
+    const wasReachable = wasPublic || publishedDirectRoutes.has(page);
+    const isReachable = isPublic || draftDirectRoutes.has(page);
+    if (wasReachable && !isReachable) lost.push(page);
+    if (!wasReachable && isReachable) gained.push(page);
+    if (wasPublic && !isPublic && isReachable) nowDirectOnly.push(page);
+    if (wasReachable && !wasPublic && isPublic) nowPublic.push(page);
+    for (const group of [site.pages.get(page), draft.pages.get(page)]) {
+      for (const link of group) if (!site.pages.has(link)) missing.add(link);
+    }
+  }
+  for (const link of site.menu.concat(draft.menu, direct)) if (!site.pages.has(link)) missing.add(link);
+  const summary = [lost.length + ' lost', gained.length + ' newly reachable'];
+  if (nowDirectOnly.length) summary.push(nowDirectOnly.length + ' now direct-link only');
+  if (nowPublic.length) summary.push(nowPublic.length + ' gained a homepage or menu route');
+  field('changes').textContent = summary.join(' · ');
+  field('lost').textContent = lost.length ? 'Lost their route: ' + lost.join(', ') : '';
+  field('gained').textContent = gained.length ? 'Gained a route: ' + gained.join(', ') : '';
+  field('entry-changes').textContent = [
+    nowDirectOnly.length ? 'Now reached only by direct link: ' + nowDirectOnly.join(', ') + '.' : '',
+    nowPublic.length ? 'Now reached from the homepage or menu: ' + nowPublic.join(', ') + '.' : ''
+  ].filter(Boolean).join(' ');
+  field('coverage').textContent = missing.size ?
+    'Incomplete comparison. These targets have no loaded page: ' + [...missing].sort().join(', ') + '. They may provide other routes.' : '';
+  showPaths();
+}
+
+function namesFrom(text) { return text.split(/\r?\n/).map(line => line.trim()).filter(Boolean); }
+
+function showSource() {
+  field('links').value = draft.pages.get(field('source').value).join('\n');
+  field('draft-file').value = '';
+  field('draft-status').textContent = '';
+}
+
+function resetDraft() {
+  draftVersion++;
+  draft = {pages: new Map(site.pages), menu: site.menu.slice()};
+  field('menu').value = draft.menu.join('\n');
+  showSource();
+  refresh();
+}
+
+function useSite(address, pages, menu, label) {
+  if (!pages.has(address.home)) throw new Error('Include the homepage file ' + address.home + '.html.');
+  site = {...address, pages, menu, names: [...pages.keys()].sort()};
+  field('dataset').textContent = label + ' · ' + pages.size + ' pages · ' + address.language;
+  for (const id of ['source', 'target']) {
+    field(id).replaceChildren(...site.names.map(name => new Option(name, name)));
+    field(id).value = address.home;
+  }
+  publishedRoutes = routes(pages, address.home, menu);
+  field('direct').value = '';
+  resetDraft();
+}
+
+field('load').addEventListener('click', async () => {
+  const version = ++siteVersion;
+  try {
+    const address = siteAddress(field('site').value), files = [...field('files').files];
+    if (!files.length) throw new Error('Choose the published HTML files.');
+    const pages = new Map();
+    let menu = [];
+    for (const file of files) {
+      const name = fileName(file);
+      if (pages.has(name)) throw new Error('Two files have the page name ' + name + '.');
+      const page = readPage(await file.text(), name, address);
+      if (version !== siteVersion) return;
+      pages.set(name, page.links);
+      if (name === address.home) menu = page.menu;
+    }
+    useSite(address, pages, menu, address.url.host + address.directory.pathname);
+    field('load-status').textContent = 'Loaded the published pages.';
+  } catch (error) {
+    if (version === siteVersion) field('load-status').textContent = 'Could not load these pages. ' + error.message;
+  }
+});
+
+field('draft-file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const version = ++draftVersion, name = field('source').value;
+  try {
+    if (fileName(file) !== name) throw new Error('Choose the HTML file for ' + name + '.');
+    const page = readPage(await file.text(), name, site);
+    if (version !== draftVersion) return;
+    draft.pages.set(name, page.links);
+    if (name === site.home) {
+      draft.menu = page.menu;
+      field('menu').value = draft.menu.join('\n');
+    }
+    field('links').value = page.links.join('\n');
+    field('draft-status').textContent = 'Applied the rendered draft to this comparison.';
+    refresh();
+  } catch (error) {
+    if (version === draftVersion) field('draft-status').textContent = error.message;
+  }
+});
+
+field('links').addEventListener('input', () => {
+  draftVersion++;
+  draft.pages.set(field('source').value, namesFrom(field('links').value));
+  refresh();
+});
+field('menu').addEventListener('input', () => {
+  draftVersion++;
+  draft.menu = namesFrom(field('menu').value);
+  refresh();
+});
+field('source').addEventListener('change', () => { draftVersion++; showSource(); });
+field('target').addEventListener('change', showPaths);
+field('direct').addEventListener('input', refresh);
+field('reset').addEventListener('click', resetDraft);
+
+const example = siteAddress('https://example.org/index.php?c=home&l=en');
+useSite(example, new Map([['home', ['walks']], ['walks', ['maps']], ['maps', ['walks']]]), [], 'Island example');
+field('target').value = 'maps';
+showPaths();
+</script>
+</html>
