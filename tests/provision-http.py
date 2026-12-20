@@ -253,6 +253,59 @@ echo json_encode($c->query("SELECT name,content_5,title_5 FROM resources WHERE n
                 assert_image('private image after concurrent edits',(401,401),'aclprivate')
                 save('','[aclsecond]',page='aclshared')
                 save('','[aclimage]')
+                # The other public page remains a live source when this page
+                # changes its audience or removes a reference. Pause exactly
+                # between preparing access and writing the page.
+                save('','[aclimage] [aclsecond]',page='aclshared')
+                for rights,body in [('?reader:example;','[aclimage]'),('','[aclimage]'),('','')]:
+                    pause.touch()
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        saving=pool.submit(save,rights,body)
+                        try:
+                            deadline=time.monotonic()+8
+                            while not ready.exists() and not saving.done() and time.monotonic()<deadline:
+                                time.sleep(.02)
+                            check(ready.exists(),'shared image edit reached the publication boundary')
+                            assert_image('independent page still public during edit',(200,200))
+                            assert_image('unrelated private image during edit',(401,401),'aclprivate')
+                        finally:
+                            pause.unlink()
+                        saving.result()
+                    ready.unlink()
+                    assert_image('independent page still public after edit',(200,200))
+                save('','[aclimage]')
+                save('','[aclsecond]',page='aclshared')
+                # A sole public reference survives an ordinary page Rename.
+                # Hold the operation after guard selection, before publishing.
+                rename=site/'u5admin/resource-rename.inc.php'
+                source=rename.read_text()
+                planned="u5CodeMigrationCheckpoint('rename:planned');"
+                assert source.count(planned)==1
+                rename.write_text(source.replace(planned,planned+"""
+        if (is_file($root.'/fixture-pause')) {
+            touch($root.'/fixture-pause.ready');
+            $until=microtime(true)+12;
+            while (is_file($root.'/fixture-pause') && microtime(true)<$until) {usleep(10000);clearstatcache();}
+        }"""))
+                try:
+                    for old,new in [('aclpage','aclrenamed'),('aclrenamed','aclpage')]:
+                        pause.touch()
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            moving=pool.submit(post,'/u5admin/rename2.php?name='+old,{'name':new,'ulinks':'yes'})
+                            try:
+                                deadline=time.monotonic()+8
+                                while not ready.exists() and not moving.done() and time.monotonic()<deadline:
+                                    time.sleep(.02)
+                                check(ready.exists(),'Rename reached its plan checkpoint')
+                                assert_image('public image during page Rename',(200,200))
+                                assert_image('private image during page Rename',(401,401),'aclprivate')
+                            finally:
+                                pause.unlink()
+                            moving.result()
+                        ready.unlink()
+                        assert_image('public image after page Rename',(200,200))
+                finally:
+                    rename.write_text(source)
                 for acl,content,label,during,after in [
                     ('','[aclimage] [aclsecond] [aclprivate] [Intégration:aclpage]','adding a second image and an accented link label',(200,200),(200,200)),
                     ('?reader:example;','[aclimage] [aclsecond] [aclprivate] [Intégration:aclpage]','restricting the last public page',(503,403),(401,401)),
