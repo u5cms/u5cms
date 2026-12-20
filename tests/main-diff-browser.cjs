@@ -126,7 +126,12 @@ const {launchBrowser}=require('./browser-runtime.cjs');
   equal(listing.status,0,'generated ZIP is readable');
   const names=JSON.parse(listing.stdout);
   verify(names.includes('fileversions/codeassets-12.11.0.done.php'),'backup includes active layout/role mapping');
-  verify(names.some(name=>/fileversions\/codeassets-[0-9.]+-rows-/.test(name)),'backup includes guarded migration/rename rows');
+  const renameManifest=names.find(name=>/^fileversions\/_rename\.management\/rows-[a-f0-9]{16}\/manifest\.php$/.test(name));
+  verify(renameManifest && names.includes(renameManifest.replace('manifest.php','000000.php')),'backup includes the Rename manifest and its guarded row block');
+  const migrationRows=fs.readdirSync(path.join(site,'fileversions')).filter(name=>/^codeassets-[0-9.]+-rows-/.test(name));
+  for(const dir of migrationRows) for(const file of fs.readdirSync(path.join(site,'fileversions',dir))) {
+   verify(names.includes('fileversions/'+dir+'/'+file),'backup includes the existing migration journal');
+  }
   verify(names.includes('r/audit-site!layout.html') && names.includes('r/audit-site!layout!html.tpl'),'backup includes renamed active/reset layouts');
   const restoreRoot=fs.mkdtempSync(path.join(os.tmpdir(),'u5-restore-proof-'));
   try {

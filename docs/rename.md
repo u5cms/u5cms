@@ -122,7 +122,7 @@ use the same inode throughout a rename.
    If a source row was edited outside the coordinated writer paths, reconcile
    that row against its saved before/after versions first. The retry will never
    overwrite a different concurrent row merely to obtain success.
-4. Keep `fileversions/resource-rename-*.pending.php` while unfinished. Completed
+4. Keep all `*.pending.php` Rename checkpoints while unfinished. Completed
    plans are retained as guarded `.done.php` backups, including an immutable
    per-operation token, and refer to the existing compressed guarded row
    journals. These files contain site data and are PHP-exit guarded.
@@ -136,6 +136,42 @@ The former `rename3.php` history-only GET entry point now returns HTTP 410 after
 backend authentication. There are no remaining internal callers; history runs
 inside the CSRF-protected Rename request. The old status page is read-only and
 never infers success just because the old row is gone.
+
+## Manage Rename backups
+
+From 12.10.52, editors can open **Rename → Recovery and Rename backups**.
+The overview lists the storage location, status, age in full days and size in
+bytes. A live operation takes precedence over the inventory. Pending plans keep
+their **Retry rename** action. An unassigned directory has no confirmed owner.
+Review it against a matching backup. Its age alone never authorises removal.
+
+New plans and row blocks live in `fileversions/_rename.management/`. Older
+checkpoints and `codeassets-*-rows-*` directories stay at their original paths.
+A file backup includes both locations. Keep them protected alongside the
+matching database. The plans may contain private data. Never run them as PHP.
+
+1. Keep the existing `mailingcron.php` schedule. The maintenance pass runs at
+   shutdown and checks at most once an hour after a successful scan.
+2. On installations without a scheduled mail queue, run
+   `php mailingcron.php --rename-only` daily from the site directory. This
+   CLI mode exits before loading the mail application. It reports a count or
+   exits with status 2 when another job owns the lock or inspection is needed.
+3. Check the overview again after the next successful pass. A completed backup
+   becomes eligible 30 × 24 hours after the recorded completion in UTC. A
+   directory modification time cannot trigger removal. The job checks ownership,
+   receipt identity, the manifest, member list and block digests before moving
+   all members aside together. A newer use of the same name pair keeps its own
+   receipt. A shared directory, conflicting record or unknown reference requires
+   review. If a move is interrupted, inspect the reported staging directory
+   against a matching backup before proceeding.
+
+For an upgrade or rollback, finish pending work with the version that created
+it first. Earlier versions cannot discover the new subdirectory. Keep the
+matching database and file backup together. Migration state, normal file
+versions and pre-existing destination files remain outside this retention rule.
+
+Run `php tests/rename-retention.php` to check expiry, contention, interruption,
+data integrity, ZIP inclusion and the isolated CLI path using disposable data.
 
 ## Reproduce the checks
 
