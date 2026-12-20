@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/rename-management.inc.php';
 @set_time_limit(3600);
 ob_start();
 require('connect.inc.php');
@@ -61,6 +62,8 @@ if (file_exists(U5ROOT_PATH . DIRECTORY_SEPARATOR . 'fileversions/configBACKUPED
 
 foreach (glob(U5ROOT_PATH.'/fileversions/resource-rename-*.php') as $u5RenameBackup) $zip->addFile($u5RenameBackup);
 foreach (glob(U5ROOT_PATH.'/fileversions/codeassets-*-rows-*',GLOB_ONLYDIR) as $u5RenameBackup) $zip->addFolder($u5RenameBackup);
+foreach (glob(U5ROOT_PATH.'/fileversions/codeasset-rename-*.php') as $state) $zip->addFile($state);
+u5RenameBackupFiles($zip,U5ROOT_PATH);
 $zip->write();
 u5ResourceBackupFinish(U5ROOT_PATH,$u5BackupGeneration);
 u5ResourceBackupPublish($u5BackupStaged,$targetfile);
