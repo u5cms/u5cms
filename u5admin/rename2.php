@@ -12,10 +12,11 @@ require_once('t2.php');
 require_once('resource-rename.inc.php');
 require_once('resourceupdate.inc.php');
 $old=$u5RawRenameOld;$new=$u5RawRenameNew;$updateLinks=($_POST['ulinks'] ?? '')==='yes';
-$pending=u5RenameBase(dirname(__DIR__),$old,$new).'.pending.php';
-$codeCheckpoint=dirname(__DIR__).'/fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php';
+$pending=$codeCheckpoint='';
 $u5RenameError=null;$u5RenamePlan=null;
 try {
+    $pending=u5RenameBase(dirname(__DIR__),$old,$new).'.pending.php';
+    $codeCheckpoint=u5RenamePlanBase(dirname(__DIR__),'codeasset-rename',$old,$new).'.pending.php';
     u5RenameName($old,true);
     if (!is_string($new) || strlen($new)<4 || $old===$new) throw new RuntimeException('Choose a different valid resource name.');
     $source=u5CodeMigrationRows('SELECT typ,deleted FROM resources WHERE BINARY name='.u5CodeMigrationValue($old).' AND deleted!=1 LIMIT 1');

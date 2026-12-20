@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/rename-management.inc.php';
 @set_time_limit(3600);
 require('connect.inc.php');
 
@@ -33,7 +34,7 @@ foreach (glob(U5ROOT_PATH.'/fileversions/codeassets-*') as $state) {
     if (substr($state,-9)==='.lock.php') continue;
     if (is_dir($state)) $zip->addFolder($state);else $zip->addFile($state);
 }
-foreach (glob(U5ROOT_PATH.'/fileversions/codeasset-rename-*.pending.php') as $state) $zip->addFile($state);
+foreach (glob(U5ROOT_PATH.'/fileversions/codeasset-rename-*.php') as $state) $zip->addFile($state);
 foreach (glob(U5ROOT_PATH.'/fileversions/resource-rename-*.php') as $state) $zip->addFile($state);
 
 // write a backup config and add it to the zip
@@ -44,6 +45,7 @@ if (file_exists(U5ROOT_PATH . DIRECTORY_SEPARATOR . 'fileversions/configBACKUPED
     $zip->addFile(U5ROOT_PATH . DIRECTORY_SEPARATOR . 'config.php');
 }
 
+u5RenameBackupFiles($zip,U5ROOT_PATH);
 $zip->write();
 u5ResourceBackupFinish(U5ROOT_PATH,$u5BackupGeneration);
 u5ResourceBackupPublish($u5BackupStaged,$targetfile);

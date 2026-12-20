@@ -63,6 +63,7 @@ for ($i=0;$i<600;$i++) {
     renameSame(u5RenameText($before,$old,$new,$options),$after,'mixed randomized reference corpus');
 }
 echo "Rename core checks: $checks passed.\n";
+(static function() { require __DIR__.'/rename-retention.php'; })();
 if (!getenv('U5CMS_TEST_PORT')) exit;
 require_once dirname(__DIR__).'/mysql.php';
 ini_set('mysqli.default_port',(string)(int)getenv('U5CMS_TEST_PORT'));
@@ -227,6 +228,20 @@ try {
         u5ResourceRename($root,'demo','newdemo',$options);
         renameSame(renameOne('resources')['name'],'newdemo','SIGKILL ownership resumes '.$phase);renameSame(renameOne('resources')['operator'],'R original','SIGKILL does not increment revision twice '.$phase);renameSame(renameOne('resources_log')['name'],'newdemo','SIGKILL history resumes '.$phase);renameSame(file_get_contents($root.'/r/newdemo/newdemo_en.jpg'),'original file','SIGKILL file bytes preserved '.$phase);
     }
+    $root=renameFixture('retention');renameInsert('resources',renameRow('demo','p',0,'[demo]'));
+    $fault='rename:planned';
+    try { u5ResourceRename($root,'demo','newdemo',$options); } catch (RuntimeException $error) {
+        renameCheck(str_contains($error->getMessage(),'TEST INTERRUPTION'),'saved real interrupted plan');
+    }
+    $managed=u5RenameBase($root,'demo','newdemo').'.pending.php';
+    renameCheck(is_file($managed) && dirname($managed)===$root.'/fileversions/_rename.management','managed checkpoint location');
+    $legacy=$root.'/fileversions/'.basename($managed);
+    rename($managed,$legacy);
+    u5ResourceRename($root,'demo','newdemo',$options);
+    renameSame(renameOne('resources')['name'],'newdemo','retry opens a top-level checkpoint');
+    renameCheck(!is_file($legacy) && is_file(u5RenameReceipt($root,u5RenameBase($root,'demo','newdemo'))),'legacy completion remains visible');
+    renameSame(u5RenameMaintenance($root,time()+31*86400),1,'expired real operation removed');
+    renameSame(renameOne('resources')['name'],'newdemo','expiry leaves current content unchanged');
     echo "Rename database checks: $checks total passed.\n";
 } finally {
     u5CodeMigrationQuery('DROP DATABASE `'.$database.'`');foreach ($roots as $root) renameTreeRemove($root);
