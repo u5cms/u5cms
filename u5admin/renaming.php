@@ -12,7 +12,7 @@ try {
             throw new RuntimeException('Cannot read the fileversions directory to list recovery plans.');
         }
         foreach (array('resource-rename','codeasset-rename') as $kind) {
-            $paths=glob($root.'/fileversions/'.$kind.'-*.pending.php');
+            $paths=u5RenamePendingPaths($root,$kind);
             if ($paths===false) {
                 $recoveryErrors[]='Cannot list '.$kind.' checkpoints in fileversions.';
                 continue;
@@ -38,8 +38,8 @@ try {
     } else {
     u5RenameName($old,true);u5RenameName($new,true);
     $base=u5RenameBase(dirname(__DIR__),$old,$new);
-    $pending=is_file($base.'.pending.php') || is_file('../fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php');
-    $complete=!$pending && is_file($base.'.done.php');
+    $pending=is_file($base.'.pending.php') || is_file(u5RenamePlanBase(dirname(__DIR__),'codeasset-rename',$old,$new).'.pending.php');
+    $complete=!$pending && is_file(u5RenameReceipt(dirname(__DIR__),$base));
     }
 } catch (Throwable $error) {http_response_code(400);$recoveryErrors[]=$error->getMessage();}
 ?><!doctype html><html lang="en"><head>
@@ -70,7 +70,8 @@ try {
 <?php } ?>
 <?php require('t1.php'); ?><button type="submit">Retry rename</button>
 </form>
-<?php } } ?>
+<?php } }
+if (!$active) u5RenameBackupOverview(dirname(__DIR__)); ?>
 <?php } else { ?>
 <p><?php echo htmlXspecialchars($old).' to '.htmlXspecialchars($new); ?></p>
 <?php if ($pending) { ?>

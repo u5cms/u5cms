@@ -80,14 +80,14 @@ $c=new mysqli($host,$username,$password,$db);$c->set_charset('utf8mb4');$r=$c->q
         path.write_bytes(original.replace(b'<?php',b'<?php'+injection,1))
         code,body=rename('packetold','packetnew')
         check(code==500 and 'changed during migration' in body,'large snapshot guard refuses a later one-byte edit')
-        check(bool(list((site/'fileversions').glob('resource-rename-*.pending.php'))),'failed large Rename retains its recovery plan')
+        check(bool(list((site/'fileversions').glob('_rename.management/resource-rename-*.pending.php'))),'failed large Rename retains its recovery plan')
         check(sql("SELECT RIGHT(content_1,1) AS tail FROM resources WHERE name='packetref'")[0]['tail']=='!','uncoordinated source edit is not overwritten')
         flag.unlink();path.write_bytes(original)
         sql("UPDATE resources SET content_1=LEFT(content_1,CHAR_LENGTH(content_1)-1) WHERE name='packetref'")
         code,body=rename('packetold','packetnew')
         check(code==200 and 'has not completed' not in body,'exact large Rename resumes after explicit source reconciliation')
         conserved('packetnew')
-        check(not list((site/'fileversions').glob('resource-rename-*.pending.php')),'completed large retry leaves no pending recovery plan')
+        check(not list((site/'fileversions').glob('_rename.management/resource-rename-*.pending.php')),'completed large retry leaves no pending recovery plan')
         print('Rename packet checks:',checks,'passed (4 MiB SQL packets, five large languages, history, round trip, one-byte conflict and exact recovery).')
     except Exception:
         log.flush();print((tmp/'server.log').read_text()[-2500:]);raise
