@@ -23,6 +23,68 @@ function u5ProvisionExpandTargets($root,$targets,$media) {
     return array_keys($seen);
 }
 
+// Register the writer first. Two editors withdrawing different references
+// must never each rely on the page that the other is about to restrict.
+// Only omit a *new* denial. Never remove a rule, grant access or skip the
+// subsequent publication pass. A forced restriction always takes priority.
+function u5ProvisionImageGuards($root,$targets,$media,$retained=array()) {
+    if (!$targets) return $targets;
+    $state=u5ProvisionDir($root);
+    $changing=$pending=$reverse=$ambiguous=array();
+    $jobs=glob($state.'/job-*.php');
+    if (!$jobs) return $targets;
+    try {
+        foreach ($jobs as $path) {
+            $job=u5ProvisionRead($path);
+            if (!isset($job['sources']) || $job['full']) return $targets;
+            foreach ($job['sources'] as $source) {
+                $pending[]=(string)$source;
+                $changing[strtolower((string)$source)]=true;
+            }
+        }
+    } catch (RuntimeException $error) {return $targets;}
+    // Use the existing reference index to narrow the authoritative SQL
+    // check. Include pending sources even if the catalogue predates an edit.
+    $indexed=false;
+    if (is_file($state.'/references.php')) {
+        try {
+            $map=u5ProvisionRead($state.'/references.php');
+            foreach ($map as $source=>$summary) {
+                if ($summary['fallback']) $ambiguous[]=(string)$source;
+                foreach ($summary['names'] as $token) $reverse[$token][]=(string)$source;
+            }
+            $indexed=true;
+        } catch (RuntimeException $error) {return $targets;}
+    }
+    // Rename owns the exclusive activity lock. A previous pending job may
+    // still exist, so rely on the plan itself only when it is the sole job.
+    if (count($jobs)!==1) $retained=array();
+    $guards=array();
+    foreach ($targets as $target) {
+        $name=(string)$target;
+        $dir=u5ProvisionMediaDir($root,$name);
+        if (($media[$name] ?? '')!=='i' || !preg_match('/^[a-z0-9!]+$/iD',$name)
+            || ($name[0]==='v' && ($media[substr($name,1)] ?? '')==='v')
+            || !is_dir($dir) || is_file($dir.'/.u5-provision.php') || u5ProvisionWasPrivate($root,$name)) {
+            $guards[]=$target;continue;
+        }
+        $public=false;
+        $candidates=$indexed ? array_unique(array_merge($reverse[strtolower($name)] ?? array(),$pending,$ambiguous)) : null;
+        foreach (u5ProvisionUses($name,$candidates) as $row) {
+            // Dependencies, forced access and video posters need the full
+            // policy computation. A page name alone is never a grant.
+            if ($row['typ']!=='p' || (int)$row['hidden']===2) {$public=false;break;}
+            $source=(string)$row['name'];
+            if (!preg_match('/^[a-z0-9]+$/iD',$source) || trim((string)$row['logins'])!==''
+                || !in_array((int)$row['hidden'],array(0,-1),true)) continue;
+            if (!isset($changing[strtolower($source)]) || isset($retained[$source][strtolower($name)])) $public=true;
+        }
+        if (!$public) $guards[]=$target;
+    }
+    return $guards;
+}
+
+
 // Called after the editor has validated the request, before the source write.
 function u5ProvisionPrepare($root,$name,$changes=null,$copyFrom=null,$createDir=false) {
     $before=u5ProvisionFetchSources(array($name));
@@ -67,6 +129,11 @@ function u5ProvisionPrepare($root,$name,$changes=null,$copyFrom=null,$createDir=
         ? u5ProvisionExpandTargets($root,u5ProvisionCandidates(array(),$media),$media)
         : $targets;
     u5ProvisionTicket($root,array($name),$targets);
+    if (!$createDir && $copyFrom===null && ($old['type'] ?? '')==='p'
+        && ($changes===null || (($changes['typ'] ?? '')==='p'
+            && in_array((string)($changes['hidden'] ?? ''),array('0','-1','1'),true)))) {
+        $guards=u5ProvisionImageGuards($root,$guards,$media);
+    }
     $targets=$guards;
     foreach ($targets as $target) u5ProvisionGuard($root,(string)$target,$createDir && ($target===$name || $target==='v'.$name));
 }
@@ -97,6 +164,7 @@ function u5ProvisionIdentityChange($root,$accountsChanged,$grantOnly=false) {
     $targets=u5ProvisionExpandTargets($root,$targets,$media);
     u5ProvisionTicket($root,$sources,$targets,false,true,$grantOnly);
     if ($grantOnly) return;
+    $targets=u5ProvisionImageGuards($root,$targets,$media);
     foreach ($targets as $target) u5ProvisionGuard($root,(string)$target);
     if ($accountsChanged) {
         $dir=$root.'/fileversions';
@@ -121,12 +189,20 @@ function u5ProvisionRename($root,$plan,$old,$new,$each=null,$checkpoint=null) {
     $sources=array();
     foreach (array($old,$new) as $name) if ($name!=='') $sources[$name]=true;
     $summaries=array();
-    $each($root,$plan['updates'],function($change) use (&$sources,&$summaries) {
+    $retained=array();
+    $plain=($plan['typ'] ?? '')==='p' && preg_match('/^[a-z0-9]+$/iD',$old) && preg_match('/^[a-z0-9]+$/iD',$new);
+    $each($root,$plan['updates'],function($change) use (&$sources,&$summaries,&$plain,&$retained) {
         if ($change['table']!=='resources') return;
         foreach (array('before','after') as $side) {
             $row=$change[$side];$sources[$row['name']]=true;
-            $summaries[]=u5ProvisionTokens($row);
+            $summaries[]=$tokens[$side]=u5ProvisionTokens($row);
+            if ($plain && $row['deleted']!=1 && ($row['typ']!=='p' || (int)$row['hidden']===2)) $plain=false;
         }
+        $before=$change['before'];$after=$change['after'];
+        if (!$plain || !empty($change['delete']) || $before['deleted']!=0 || $after['deleted']!=0
+            || trim((string)$after['logins'])!=='' || !in_array((int)$after['hidden'],array(0,-1),true)
+            || !preg_match('/^[a-z0-9]+$/iD',$after['name']) || $tokens['before']['fallback'] || $tokens['after']['fallback']) return;
+        $retained[$before['name']]=array_fill_keys(array_intersect($tokens['before']['names'],$tokens['after']['names']),true);
     });
     $media=u5ProvisionMedia();
     $targets=u5ProvisionCandidates($summaries,$media);
@@ -138,6 +214,7 @@ function u5ProvisionRename($root,$plan,$old,$new,$each=null,$checkpoint=null) {
     }
     u5ProvisionTicket($root,array_keys($sources),$targets,false,false,false,$checkpoint===null ? null :
         (dirname($checkpoint)===$root.'/fileversions/_rename.management' ? '_rename.management/' : '').basename($checkpoint));
+    if ($plain) $targets=u5ProvisionImageGuards($root,$targets,$media,$retained);
     foreach ($targets as $name) u5ProvisionGuard($root,(string)$name);
 }
 
