@@ -279,7 +279,7 @@ echo json_encode($c->query("SELECT name,content_5,title_5 FROM resources WHERE n
                 # Hold the operation after guard selection, before publishing.
                 rename=site/'u5admin/resource-rename.inc.php'
                 source=rename.read_text()
-                planned="u5RenameStorageCheckpoint('rename:planned');"
+                planned="u5CodeMigrationCheckpoint('rename:planned');"
                 assert source.count(planned)==1
                 rename.write_text(source.replace(planned,planned+"""
         if (is_file($root.'/fixture-pause')) {
