@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/rename-management.inc.php';
 /* Ordinary resources: one candidate scan per table, immutable guarded checkpoints. */
 require_once __DIR__.'/resource-rename-support.inc.php';
 
@@ -12,7 +13,7 @@ function u5RenameName($name,$source=false) {
 }
 
 function u5RenameBase($root,$old,$new) {
-    return $root.'/fileversions/resource-rename-'.sha1($old."\0".$new);
+    return u5RenamePlanBase($root,'resource-rename',$old,$new);
 }
 
 function u5RenameOptions($updateLinks=true) {
@@ -311,7 +312,8 @@ function u5ResourceRename($root,$old,$new,$options=null) {
             $plan=u5RenameStorageReadGuarded($pending);
             if (($plan['version'] ?? '')!=='12.9.5.2' || $plan['old']!==$old || $plan['new']!==$new) throw new RuntimeException('Invalid resource rename checkpoint.');
         } else {
-            if (is_file($base.'.done.php') && !u5RenameStorageRows('SELECT name FROM resources WHERE BINARY name='.u5RenameStorageValue($old).' AND deleted!=1')) return u5RenameStorageReadGuarded($base.'.done.php');
+            if (is_file(u5RenameReceipt($root,$base)) && !u5RenameStorageRows('SELECT name FROM resources WHERE BINARY name='.u5RenameStorageValue($old).' AND deleted!=1')) return u5RenameStorageReadGuarded(u5RenameReceipt($root,$base));
+            u5RenameFolder($root,true);
             $plan=u5RenameBuildPlan($root,$old,$new,$options);
             u5RenameSyntaxAtomicWrite($pending,u5RenameStorageEncodeJournal($plan));
         }
