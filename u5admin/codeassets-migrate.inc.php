@@ -873,7 +873,7 @@ function u5CodeRenameRecoveryInfo($root, $path, $plan) {
     }
     u5CodeAssetFilename($info['old']);
     u5CodeAssetFilename($info['new']);
-    $expected = $root.'/fileversions/codeasset-rename-'.sha1($info['old']."\0".$info['new']).'.pending.php';
+    $expected = u5RenamePlanBase($root,'codeasset-rename',$info['old'],$info['new']).'.pending.php';
     if ($path !== $expected) throw new RuntimeException('Code rename details do not match the checkpoint name.');
     return $info;
 }
@@ -888,7 +888,7 @@ function u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks=true) {
     u5CodeAssetFilename($old); u5CodeAssetFilename($new);
     u5CodeMigrationHistorySchema();
     if ($old===$new) throw new RuntimeException('The new code name must be different.');
-    $pending=$root.'/fileversions/codeasset-rename-'.sha1($old."\0".$new).'.pending.php';
+    $pending=u5RenamePlanBase($root,'codeasset-rename',$old,$new).'.pending.php';
     if (is_file($pending)) {
         $plan=u5CodeMigrationReadJournal($pending);
         if (array_key_exists('rename',$plan)) {
@@ -904,7 +904,8 @@ function u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks=true) {
             if ($row['name']===$old && strtolower((string)$row['typ'])==='c' && (int)$row['deleted']!==1) $found=true;
         }
         if (!$found) throw new RuntimeException('The code object to rename is missing.');
-        $changes=u5CodeMigrationStartChanges();$afterResources=array();
+        u5RenameFolder($root,true);
+        $changes=u5CodeMigrationStartChanges();$changes['rename']=true;$afterResources=array();
         try {
         foreach (u5CodeMigrationRows('SHOW FULL TABLES') as $tableRow) {
             $values=array_values($tableRow);if (($values[1] ?? '')!=='BASE TABLE') continue;
@@ -932,7 +933,7 @@ function u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks=true) {
         }
         unset($row);
         $changes=u5CodeMigrationFinishChanges($root,$changes);
-        $plan=array('version'=>'12.11.0','rename'=>array('old'=>$old,'new'=>$new,'links'=>(bool)$updateLinks),
+        $plan=array('version'=>'12.11.0','created'=>time(),'renameToken'=>bin2hex(random_bytes(8)),'rename'=>array('old'=>$old,'new'=>$new,'links'=>(bool)$updateLinks),
             'updates'=>$changes,'files'=>u5CodeAssetRowsToFiles($afterResources,time()),
             'templates'=>u5CodeMigrationRenameTemplates($root,$old,$new,$updateLinks));
         u5CodeAssetAtomicWrite($pending,u5CodeMigrationEncodeJournal($plan));
@@ -973,6 +974,14 @@ function u5CodeAssetsRenameLocked($root,$old,$new,$updateLinks=true) {
     }
     u5CodeMigrationCleanupTemplates($root,$plan['templates']);
     u5IndexRenameDirty($root);
+    if (!empty($plan['updates']['directory'])) {
+        // A legacy pending plan may predate recorded names or a token.
+        $plan+=array('created'=>time(),'renameToken'=>bin2hex(random_bytes(8)),
+            'rename'=>array('old'=>$old,'new'=>$new,'links'=>(bool)$updateLinks));
+        if (!preg_match('/^[a-f0-9]{16}$/D',$plan['renameToken'])) throw new RuntimeException('Invalid code Rename token.');
+        $done=substr($pending,0,-strlen('.pending.php')).'-'.$plan['renameToken'].'.done.php';
+        u5CodeAssetAtomicWrite($done,u5CodeMigrationEncodeJournal($plan+array('completed'=>time())));
+    }
     if (!@unlink($pending)) throw new RuntimeException('Cannot finalize code rename.');
 }
 

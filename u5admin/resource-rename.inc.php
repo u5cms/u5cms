@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/rename-management.inc.php';
 /* Ordinary resources: one candidate scan per table, immutable guarded checkpoints. */
 require_once __DIR__.'/codeassets-migrate.inc.php';
 require_once dirname(__DIR__).'/resource-activity.inc.php';
@@ -13,7 +14,7 @@ function u5RenameName($name,$source=false) {
 }
 
 function u5RenameBase($root,$old,$new) {
-    return $root.'/fileversions/resource-rename-'.sha1($old."\0".$new);
+    return u5RenamePlanBase($root,'resource-rename',$old,$new);
 }
 
 function u5RenameOptions($updateLinks=true) {
@@ -199,7 +200,7 @@ function u5RenameBuildPlan($root,$old,$new,$options) {
     $target=u5CodeMigrationRows('SELECT CAST(name AS BINARY) AS name,deleted FROM resources WHERE '.implode(' OR ',$targetTerms));
     foreach ($target as $row) if ((int)$row['deleted']!==1) throw new RuntimeException('The target resource already exists.');
     $token=bin2hex(random_bytes(8));$files=u5RenameFiles($root,$old,$new,$options['languages'],$token);
-    $changes=u5CodeMigrationStartChanges();
+    $changes=u5CodeMigrationStartChanges();$changes['rename']=true;
     try {
         foreach (array('resources','resources_log','loginglobals','formdata') as $table) {
             $columns=u5CodeMigrationColumns($table);$tail=u5RenameCandidates($table,$columns,$old,$options);
@@ -302,7 +303,8 @@ function u5ResourceRename($root,$old,$new,$options=null) {
             $plan=u5CodeMigrationReadGuarded($pending);
             if (($plan['version'] ?? '')!=='12.12.1' || $plan['old']!==$old || $plan['new']!==$new) throw new RuntimeException('Invalid resource rename checkpoint.');
         } else {
-            if (is_file($base.'.done.php') && !u5CodeMigrationRows('SELECT name FROM resources WHERE BINARY name='.u5CodeMigrationValue($old).' AND deleted!=1')) return u5CodeMigrationReadGuarded($base.'.done.php');
+            if (is_file(u5RenameReceipt($root,$base)) && !u5CodeMigrationRows('SELECT name FROM resources WHERE BINARY name='.u5CodeMigrationValue($old).' AND deleted!=1')) return u5CodeMigrationReadGuarded(u5RenameReceipt($root,$base));
+            u5RenameFolder($root,true);
             $plan=u5RenameBuildPlan($root,$old,$new,$options);
             u5CodeAssetAtomicWrite($pending,u5CodeMigrationEncodeJournal($plan));
         }

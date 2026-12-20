@@ -237,7 +237,7 @@ return false;
                 wait_for(replacement_ready,'replacement HTTP fixture after SIGKILL')
             code,body=request('/u5admin/renaming.php')
             check('Rename in progress' not in body,'finished or killed process cannot appear as live Rename')
-            plans=list(state.glob('resource-rename-*.pending.php'))
+            plans=list(state.glob('_rename.management/resource-rename-*.pending.php'))
             hashes={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in plans}
             check(bool(plans)==crash,'only interrupted Rename retains recovery plan')
             code,body,elapsed=save('AFTER_RENAME_'+mode)
@@ -247,7 +247,7 @@ return false;
                 check('These are recovery plans, not locks' in body or 'saved activitypage' in body,'save result available with recovery plan')
                 code,body=request('/u5admin/rename2.php?name='+old,{'name':new,'ulinks':'yes','u5scrtytknfrfrms':token})
                 check(code==200 and 'Files, references and history have completed' in body,'killed Rename resumes exact plan and finishes')
-                check(not list(state.glob('resource-rename-*.pending.php')),'successful recovery finalizes plan')
+                check(not list(state.glob('_rename.management/resource-rename-*.pending.php')),'successful recovery finalizes plan')
         print('Resource activity checks:',checks,'passed (real concurrent writers, background locks, live Rename, SIGKILL, status and exact recovery).')
     except Exception:
         log.flush();print((tmp/'server.log').read_text()[-2500:]);raise
