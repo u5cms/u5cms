@@ -275,6 +275,63 @@ echo json_encode($c->query("SELECT name,content_5,title_5 FROM resources WHERE n
                     assert_image('independent page still public after edit',(200,200))
                 save('','[aclimage]')
                 save('','[aclsecond]',page='aclshared')
+                # Compare direct and mediated responses while a real editor
+                # holds a ticket. Use distinct bytes to detect a wrong fallback.
+                assets = [
+                    ('aclmark', 'f', 'svg', b'<svg xmlns="http://www.w3.org/2000/svg"><title>Mark</title></svg>'),
+                    ('aclguide', 'd', 'pdf', b'%PDF-1.4\n% Synthetic guide\n%%EOF\n'),
+                    ('aclsound', 'v', 'mp3', b'ID3\x04\x00\x00\x00\x00\x00\x00'),
+                    ('aclmovie', 'v', 'mp4', b'\x00\x00\x00\x14ftypisom\x00\x00\x00\x00isom'),
+                    ('vaclmovie', 'i', 'png', png),
+                ]
+                for name,kind,extension,payload in assets:
+                    post('/u5admin/new2.php?typ='+kind,{'name':name})
+                    directory=site/'r'/name
+                    directory.mkdir(exist_ok=True)
+                    (directory/(name+'_de.'+extension)).write_bytes(payload)
+                for page_name in ('aclmediaentry','aclnotice'):
+                    post('/u5admin/new2.php?typ=p',{'name':page_name})
+                # The poster inherits from the video without a page of its own.
+                links='r/aclmark/aclmark_de.svg [aclguide] [aclsound] [aclmovie]'
+                save('',links,page='aclmediaentry')
+
+                def check_media(label,expected):
+                    errors=[]
+                    for name,kind,extension,payload in assets:
+                        path='/r/'+name+'/'+name+'_de.'+extension
+                        for url,code in zip(('/f.php?f='+path[1:]+'?t=123',path),expected):
+                            status,body,_=fetch(apache_port,url)
+                            if status!=code or (body!=payload if code==200 else payload in body):
+                                errors.append((url,code,status,len(body)))
+                    check(not errors,label+' '+str(errors))
+
+                def check_save_boundary(page_name,rights,content,label,during,after):
+                    pause.touch()
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        saving=pool.submit(save,rights,content,page=page_name)
+                        try:
+                            deadline=time.monotonic()+8
+                            while not ready.exists() and not saving.done() and time.monotonic()<deadline:
+                                time.sleep(.02)
+                            check(ready.exists() and not saving.done(),label+' reached the write boundary')
+                            check_media(label+' during save',during)
+                        finally:
+                            pause.unlink()
+                        saving.result()
+                    ready.unlink()
+                    check_media(label+' after save',after)
+
+                check_media('public files before editing',(200,200))
+                question='Editorial note: déjà terminé?'
+                check_save_boundary('aclnotice','?reader:example;',question,
+                                    'unrelated multilingual prose',(200,200),(200,200))
+                check_save_boundary('aclnotice','?reader:example;',question+' '+links,
+                                    'private references alongside a public source',(200,200),(200,200))
+                check_save_boundary('aclmediaentry','',links+' '+question,
+                                    'retained references in the edited page',(200,200),(200,200))
+                check_save_boundary('aclmediaentry','?reader:example;',links+' '+question,
+                                    'last public source becomes private',(503,403),(401,401))
+
                 # A sole public reference survives an ordinary page Rename.
                 # Hold the operation after guard selection, before publishing.
                 rename=site/'u5admin/resource-rename.inc.php'

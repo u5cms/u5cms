@@ -12,6 +12,11 @@ expectReference('[aclimage] [aclsecond] [Int'.chr(233).'gration:aclpage]',array(
 expectReference('[aclimage] [Intégration:aclpage]',array('aclimage','aclpage'),false);
 expectReference('[Équipe:aclpage?view=1]',array('aclpage'),false);
 expectReference('Texte accentué / [aclimage]',array('aclimage'),false);
+expectReference('Question: déjà terminé? [guide]',array('guide'),false);
+expectReference('Titel: Geh'.chr(246).'rt das dazu?',array(),false);
+expectReference('Question: détails r/café/fiche.pdf?',array(),true);
+expectReference('Question: [café] ?',array(),true);
+expectReference('Question: lien r/example/file.svg?',array('example'),false);
 expectReference('[café]',array(),true);
 expectReference('[caf'.chr(233).'?view=1]',array(),true);
 expectReference('[Label:café]',array(),true);
