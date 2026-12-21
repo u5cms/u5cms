@@ -207,3 +207,44 @@ verify(!u5ProvisionFinish($root) && microtime(true)-$start<2,'writer proceeds du
 fclose($owner);
 verify(u5ProvisionRun($root),'pending edit resumes');
 verify(hasUser('manual','test'),'competing edit persisted');
+
+// The grant can come from a layout or a page and propagate through shared
+// or cyclic media. A poster does not need its own database row.
+foreach (array('mark!wide'=>'f','handout'=>'d','recording'=>'v','loopa'=>'f','loopb'=>'f') as $item=>$type) {
+    mkdir($root.'/r/'.$item);
+    putRow(rowData($item,$type,array('loopa'=>'[loopb]','loopb'=>'[loopa]')[$item] ?? ''));
+}
+mkdir($root.'/r/vrecording');
+$layout=rowData('layout','c','r/mark!wide/mark!wide_en.svg');
+$entry=rowData('entry','p','[handout] [recording] [loopa]');
+$extra=rowData('extra','p','[handout] [recording] [loopa] [mark!wide]');
+foreach (array($layout,$entry,$extra) as $initial) putRow($initial);
+u5ProvisionQuery("UPDATE resources SET deleted=2 WHERE name='mark!wide'");
+verify(u5ProvisionRun($root,true),'initial publication of mixed media');
+$restrict=$extra;$restrict['logins']='?member:test;';
+u5ProvisionPrepare($root,'extra',$restrict);
+foreach (array('mark!wide','handout','recording','vrecording','loopa','loopb') as $item) {
+    verify(!is_file(pwFile($item)) && !is_file($root.'/r/'.$item.'/.u5-provision.php'),'independent grant for '.$item);
+}
+$withdraw=$entry;$withdraw['logins']='?member:test;';
+u5ProvisionPrepare($root,'entry',$withdraw);
+foreach (array('handout','recording','vrecording','loopa','loopb') as $item) {
+    verify(is_file(pwFile($item)) && file_get_contents(pwFile($item))==='','concurrent last withdrawal for '.$item);
+}
+putRow($restrict);putRow($withdraw);finishWork();
+foreach (array('handout','recording','vrecording','loopa','loopb') as $item) {
+    verify(hasUser($item,'member'),'limited audience after publication for '.$item);
+}
+editRow($entry);
+$poster=rowData('posterpage','p');
+putRow($poster);
+$poster['content_1']='[vrecording]';$poster['logins']='?poster:test;';
+u5ProvisionPrepare($root,'posterpage',$poster);
+verify(is_file(pwFile('vrecording')) && !is_file(pwFile('recording')),'first private poster use guarded before commit');
+putRow($poster);finishWork();
+verify(hasUser('vrecording','poster') && !is_file(pwFile('recording')),'poster remains independently restricted');
+$forced=$restrict;$forced['hidden']='2';
+u5ProvisionPrepare($root,'extra',$forced);
+verify(is_file(pwFile('mark!wide')) && is_file(pwFile('handout')),'forced protection overrides layout and page');
+putRow($forced);finishWork();
+verify(hasUser('handout','member') && !hasUser('vrecording','member'),'poster and video audiences intersect');
