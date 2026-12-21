@@ -6,6 +6,7 @@ The stable default branch is [main](https://github.com/u5cms/u5cms/tree/main). T
 
 | Line | Scope |
 | --- | --- |
+| [12.10.54](docs/release-12.10.54.md) | Keep shared media available while editors save pages and update access. |
 | [12.10.53](docs/release-12.10.53.md) | Keep public images available during page renames and shared access changes. |
 | [12.10.52](docs/release-12.10.52.md) | Manage Rename backups and retire verified completions after 30 days. |
 | [12.10.46](docs/release-12.10.46.md) | Guard local recovery and send the intranet search login challenge before output. |
