@@ -33,7 +33,13 @@ function u5ProvisionTokens($row) {
         if ($rawCount) {
             foreach ($raw as $piece) {
                 $word=$piece[1]!=='' ? $piece[1] : ($piece[2] ?? '');
-                if (preg_match('/[\x80-\xff]/',$word)) $fallback=true;
+                // A colon followed by a space and a question is common in
+                // prose. The space cannot match a simple name in SQL LIKE.
+                // Keep looking for embedded paths and keep the legacy digest
+                // for names containing whitespace or wildcard characters.
+                $prose=$piece[0][0]===':' && preg_match('/^[ \t\r\n]/',$word)
+                    && stripos($word,'r/')===false;
+                if (!$prose && preg_match('/[\x80-\xff]/',$word)) $fallback=true;
                 if (!preg_match('/^[A-Za-z0-9!]+$/D',$word)) $unusual[$word]=true;
             }
         }

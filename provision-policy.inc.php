@@ -37,7 +37,10 @@ function u5ProvisionWasPrivate($root,$name) {
     return is_file($dir.'/.htpasswd') || (is_file($dir.'/.htaccess') && u5ProvisionIndexOptions($dir)===null);
 }
 
-function u5ProvisionPolicies($root,$selected,$reverse,$ambiguous,$partial,$posters) {
+// With a proof context, compute a lower bound for an in-flight edit.
+// Pending sources still contribute restrictions. Only an unchanged public
+// use can contribute a grant. Publication always uses the full policy.
+function u5ProvisionPolicies($root,$selected,$reverse,$ambiguous,$partial,$posters,$proof=null) {
     $refs=array();$edges=array();
     // Resolve upstream media as well. An admin-only orphan has an empty DB
     // login list, so a child's permissions cannot be inferred from that row alone.
@@ -70,18 +73,34 @@ function u5ProvisionPolicies($root,$selected,$reverse,$ambiguous,$partial,$poste
                 $row['restricted']=!$inherited['public'];
                 $row['logins']=$inherited['logins'];
                 $row['hidden']=$inherited['hidden'] ?? $row['hidden'];
+            } elseif ($proof!==null) {
+                $changing=isset($proof['changing'][strtolower((string)$parent)]);
+                if (!preg_match('/^[a-z0-9]+$/iD',(string)$parent)
+                    || !in_array((int)$row['hidden'],array(0,-1),true)
+                    || ($changing && !isset($proof['retained'][$parent][strtolower((string)$name)]))) {
+                    $row['restricted']=true;
+                }
             }
             $uses[]=$row;
         }
         $policy=u5ProvisionPolicy($uses);
-        if (!$uses) {
+        if (!$uses && $proof===null) {
             $policy['public']=true;
             foreach ($group as $name) if (u5ProvisionWasPrivate($root,$name)) $policy['public']=false;
             if (count($group)>1) $policy['used']=true;
         }
         foreach ($group as $name) if (isset($posters[$name])) {
             $video=$posters[$name];
+            // A first reference directly to the poster can narrow its
+            // audience even if the associated video stays public.
+            if ($proof!==null && !$uses && isset($proof['direct'][$name])) $policy['used']=true;
             if ($membership[$video]!==$id) $policy=u5ProvisionPosterPolicy($policies[$video],$policy);
+        }
+        if ($proof!==null) foreach ($group as $name) {
+            if (!preg_match('/^[a-z0-9!]+$/iD',(string)$name)
+                || isset($proof['changing'][strtolower((string)$name)])
+                || is_file(u5ProvisionMediaDir($root,(string)$name).'/.u5-provision.php')
+                || u5ProvisionWasPrivate($root,$name)) $policy['public']=false;
         }
         foreach ($group as $name) $policies[$name]=$policy;
     }
