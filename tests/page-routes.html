@@ -165,6 +165,121 @@ async function test(name, check) {
     equal(tool.pathTo(parents, '9999').split(' → ').length, 10000);
     equal(tool.pathTo(parents, '__proto__'), 'Menu → menu → __proto__');
   });
+  function rename(name) {
+    enter('new-name', name);
+    item('try-name').click();
+  }
+  function contains(id, part) {
+    if (!text(id).includes(part)) throw new Error(id + ': expected ' + part + ', got ' + text(id));
+  }
+  await test('The rename lists both sources and keeps the ordinary draft intact', () => {
+    item('rename').open = true;
+    enter('links', 'maps');
+    rename('trails');
+    contains('outcome', 'Links now pointing to trails: home × 1, maps × 1');
+    equal(text('bookmarks'), 'walks → trails');
+    equal(text('arrival'), 'One hop · https://example.org/index.php?c=trails&l=en');
+    equal(item('links').value, 'maps');
+    equal(text('before'), 'home → walks → maps');
+    item('reset').click();
+    equal(text('bookmarks'), 'walks → trails');
+  });
+  await test('A second rename and a return never need a chain', () => {
+    rename('trails');
+    rename('paths');
+    equal(text('bookmarks'), 'walks → paths · trails → paths');
+    rename('walks');
+    equal(text('bookmarks'), 'trails → walks · paths → walks');
+    contains('arrival', 'Direct · ');
+    enter('bookmark', 'https://example.org/?l=en&c=trails');
+    equal(text('arrival'), 'One hop · https://example.org/?l=en&c=walks');
+  });
+  await test('An offline replacement takes over only at publication', () => {
+    rename('trails');
+    rename('walks');
+    enter('bookmark', 'https://example.org/?c=trails&l=en');
+    enter('new-name', 'trails');
+    contains('impact', 'trails currently leads to walks');
+    equal(item('try-publish').disabled, true);
+    item('try-draft').click();
+    contains('impact', 'Publishing it will send existing bookmarks to the new page');
+    contains('arrival', 'One hop · https://example.org/?c=walks');
+    equal(item('try-name').disabled, true);
+    item('try-publish').click();
+    equal(text('arrival'), 'Direct · https://example.org/?c=trails&l=en');
+    contains('impact', 'home × 1, maps × 1');
+    enter('old-name', 'trails', 'change');
+    contains('impact', 'no recognised incoming links');
+    equal(item('try-publish').disabled, true);
+  });
+  await test('A draft survives a further rename of the original page', () => {
+    rename('trails');
+    enter('new-name', 'walks');
+    item('try-draft').click();
+    rename('paths');
+    equal(text('bookmarks'), 'walks → paths (replacement offline) · trails → paths');
+    enter('new-name', 'walks');
+    item('try-publish').click();
+    equal(text('bookmarks'), 'trails → paths');
+    item('undo-name').click();
+    equal(text('bookmarks'), 'No forwarding needed.');
+    equal(item('old-name').options.length, 3);
+  });
+  await test('Reject conflicts, invalid names and unintended requests', () => {
+    for (const name of ['maps', 'to', 'a-bb', 'Search', 'Walks', 'a'.repeat(21), '<img>']) {
+      rename(name);
+      equal(item('try-name').disabled, true);
+      equal(text('bookmarks'), 'No forwarding needed.');
+    }
+    rename('trails');
+    enter('old-name', 'maps', 'change');
+    rename('walks');
+    contains('impact', 'Rename blocked');
+    equal(text('bookmarks'), 'walks → trails');
+    for (const url of ['bad', 'https://example.org/?c=walks&c=home', 'https://example.org/?c=walks&l=fr',
+        'https://other.example/?c=walks', 'https://example.org/other/?c=walks', 'https://example.org/?c=']) {
+      enter('bookmark', url);
+      contains('arrival', 'Use a full address');
+    }
+  });
+  await test('Keep encoded values, repeated keys and fragments on imported pages', async () => {
+    rename('paths');
+    await load([capture('home', anchor('walks') + anchor('walks'), anchor('walks')), capture('walks')]);
+    equal(text('bookmarks'), 'No forwarding needed.');
+    const url = 'https://example.org/site/?x=a%20b&%63=walks&x=b+c&l=en#hill';
+    enter('bookmark', url);
+    rename('trails');
+    equal(text('arrival'), 'One hop · ' + url.replace('%63=walks', 'c=trails'));
+    contains('outcome', 'Menu, home × 2');
+    item('rename').open = true;
+    frame.width = '320';
+    equal(frame.contentDocument.documentElement.scrollWidth <= frame.contentWindow.innerWidth, true);
+  });
+  await test('Check fresh captures for stale links, missing sources and menu counts', async () => {
+    await load([capture('home', anchor('walks'), anchor('walks')), capture('walks'), capture('maps', anchor('walks'))]);
+    rename('trails');
+    async function compare(files) {
+      selectFiles('checked-pages', files);
+      item('check-links').click();
+      await until(() => text('checked') && text('checked') !== 'Reading pages…', 'Link comparison');
+    }
+    await compare([capture('home', anchor('walks'))]);
+    contains('checked', 'home body still links to walks');
+    contains('checked', 'home menu: expected 1 to trails, found 0');
+    contains('checked', 'Missing captures: maps');
+    await compare([capture('home'), capture('home')]);
+    contains('checked', 'Check incomplete');
+    await compare([capture('home', anchor('trails'), anchor('trails')), capture('maps', anchor('trails'))]);
+    equal(text('checked'), 'Sources checked for trails: 2. Link counts match.');
+    enter('new-name', 'walks');
+    item('try-draft').click();
+    item('try-publish').click();
+    await compare([capture('maps', anchor('walks') + anchor('trails'))]);
+    contains('checked', 'maps body still links to walks');
+    enter('old-name', 'home', 'change');
+    equal(text('checked'), '');
+    equal(text('bookmarks'), 'No forwarding needed.');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

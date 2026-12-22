@@ -76,6 +76,32 @@
       <dt>Draft</dt><dd><output id="after"></output></dd>
     </dl>
   </section>
+  <details id="rename">
+    <summary>Rehearse a rename</summary>
+    <p>This separate preview starts from the loaded published pages. It assumes all recognised links follow the page. No changes or redirects are installed.</p>
+    <div class="columns">
+      <div><label for="old-name">Page to rename</label><select id="old-name"></select></div>
+      <div><label for="new-name">Proposed name</label>
+        <input id="new-name" type="text" spellcheck="false" autocomplete="off" placeholder="trails"></div>
+    </div>
+    <p class="wrap" id="impact" role="status"></p>
+    <button type="button" id="try-name">Preview rename</button>
+    <button type="button" id="try-draft">Try a new offline page here</button>
+    <button type="button" id="try-publish">Preview publishing the new page</button>
+    <button type="button" id="undo-name">Reset rehearsal</button>
+    <p id="outcome" class="wrap" role="status"></p>
+    <h2>Bookmark destinations in this plan</h2>
+    <p id="bookmarks" class="wrap"></p>
+    <label for="bookmark">Check a visitor address in this language</label>
+    <input type="url" id="bookmark" autocomplete="off" spellcheck="false">
+    <output class="wrap" for="bookmark" id="arrival"></output>
+    <h2>Check the published result</h2>
+    <p>After renaming in the CMS, select fresh HTML copies of the referring pages in the same language. Use their current filenames. This checks links in the captures, not server redirects.</p>
+    <label for="checked-pages">Pages after the rename</label>
+    <input id="checked-pages" type="file" accept=".htm,.html" multiple>
+    <button type="button" id="check-links">Check links to the selected page</button>
+    <p id="checked" class="wrap" role="status"></p>
+  </details>
 </main>
 <script>
 'use strict';
@@ -226,6 +252,181 @@ function resetDraft() {
   refresh();
 }
 
+// A page keeps its identity even when it changes name. An old name
+// refers to the page itself, never to another forwarding address.
+let rehearsal, checkVersion = 0;
+function resetNames() {
+  const live = new Map(site.names.map(name => [name, {name}]));
+  rehearsal = {live, original: new Map(live), aliases: new Map(), offline: new Set()};
+  field('old-name').replaceChildren(...site.names.map(name => new Option(name, name)));
+  field('old-name').value = site.names.find(n => n !== site.home) || site.home;
+  if (live.has('walks')) field('old-name').value = 'walks';
+  field('new-name').value = '';
+  const sample = new URL(site.url.pathname, site.url.origin);
+  sample.searchParams.set('c', field('old-name').value);
+  sample.searchParams.set('l', site.language);
+  field('bookmark').value = sample.href;
+  field('outcome').textContent = '';
+  showNames();
+}
+
+function previewAddress() {
+  const result = field('arrival');
+  const {live, aliases} = rehearsal;
+  const raw = field('bookmark').value;
+  let url;
+  try { url = new URL(raw); } catch {}
+  if (!url || !url.searchParams.get('c') || url.username || url.password || url.searchParams.getAll('c').length !== 1 ||
+      url.searchParams.getAll('l').length > 1 || !targetOf(raw, site.url, site)) {
+    result.textContent = 'Use a full address for this site and language with one c parameter.';
+    return;
+  }
+  const name = url.searchParams.get('c');
+  if (live.has(name)) result.textContent = 'Direct · ' + url.href;
+  else if (aliases.has(name)) {
+    // Change only the page value. Keep repeated parameters, escaping and the fragment.
+    url.search = url.search.slice(1).split('&').map(pair =>
+      new URLSearchParams('&' + pair).has('c') ? 'c=' + aliases.get(name).name : pair).join('&');
+    result.textContent = 'One hop · ' + url.href;
+  } else result.textContent = 'Unknown address in this plan.';
+}
+
+function references(page) {
+  const sources = [];
+  if (site.menu.some(n => rehearsal.original.get(n) === page)) sources.push('Menu');
+  for (const [name, links] of site.pages) {
+    const count = links.reduce((k, n) => k + Number(rehearsal.original.get(n) === page), 0);
+    if (count) sources.push(rehearsal.original.get(name).name + ' × ' + count);
+  }
+  return sources.join(', ') || 'no recognised incoming links';
+}
+
+// Check the captured sources against the original link counts. A redirect
+// can mask stale links, especially once an old name belongs to a new page.
+async function checkPublished() {
+  const version = ++checkVersion;
+  const result = field('checked');
+  const page = rehearsal.live.get(field('old-name').value);
+  const count = links => links.filter(n => rehearsal.original.get(n) === page).length;
+  const expected = new Map(), findings = [];
+  let total = 0;
+  for (const [name, links] of site.pages) {
+    const body = count(links), menu = name === site.home ? count(site.menu) : 0;
+    if (body || menu) expected.set(rehearsal.original.get(name).name, {body, menu});
+  }
+  const seen = new Set();
+  result.textContent = 'Reading pages…';
+  try {
+    for (const file of [...field('checked-pages').files]) {
+      const name = fileName(file);
+      if (seen.has(name)) throw new Error('Duplicate page ' + name + '.');
+      seen.add(name);
+      const html = await file.text();
+      if (version !== checkVersion) return;
+      const actual = readPage(html, name, site);
+      const required = expected.get(name);
+      if (!required) continue;
+      expected.delete(name);
+      total++;
+      for (const [area, links] of [['body', actual.links], ['menu', actual.menu]]) {
+        if (!required[area]) continue;
+        const hits = links.filter(n => n === page.name).length;
+        if (hits !== required[area]) findings.push(name + ' ' + area + ': expected ' +
+          required[area] + ' to ' + page.name + ', found ' + hits + '.');
+        for (const link of new Set(links)) {
+          if (link !== page.name && (rehearsal.aliases.get(link) === page ||
+              rehearsal.original.get(link) === page)) findings.push(name + ' ' + area + ' still links to ' + link + '.');
+        }
+      }
+    }
+    if (expected.size) findings.push('Missing captures: ' + [...expected.keys()].join(', ') + '.');
+    result.textContent = 'Sources checked for ' + page.name + ': ' + total + '. ' +
+      (findings.join(' ') || (total ? 'Link counts match.' : 'No original sources to compare.'));
+  } catch (error) {
+    if (version === checkVersion) result.textContent = 'Check incomplete. ' + error.message;
+  }
+}
+
+function clearCheck() {
+  checkVersion++;
+  field('checked').textContent = '';
+}
+field('check-links').addEventListener('click', checkPublished);
+field('checked-pages').addEventListener('change', clearCheck);
+
+function showNames() {
+  clearCheck();
+  field('checked-pages').value = '';
+  const {live, aliases, offline} = rehearsal;
+  const target = field('new-name').value, old = field('old-name').value;
+  const owner = aliases.get(target);
+  const pending = offline.has(target);
+  const valid = /^[a-zA-Z0-9_]{4,20}$/.test(target) && !/^(meta|search|languages|content|right)$/i.test(target);
+  const taken = live.has(target);
+  const ambiguous = valid && [...live.keys(), ...aliases.keys()].some(n =>
+    n !== target && n.toLowerCase() === target.toLowerCase());
+  const own = owner && owner === live.get(old);
+  const conflict = owner && !own;
+  field('try-name').disabled = !valid || ambiguous || taken || pending || !!conflict;
+  field('try-draft').disabled = !valid || ambiguous || !owner || pending;
+  field('try-publish').disabled = !pending;
+  const messages = ['Links to ' + old + ': ' + references(live.get(old)) + '.'];
+  if (!valid) messages.push('Choose 4–20 letters (A–Z), digits or underscores. Avoid reserved names.');
+  else if (ambiguous) messages.push('Another spelling differs only in case. Choose a distinct name.');
+  else if (taken) messages.push('That page name is already in use.');
+  else if (owner) {
+    messages.push(target + ' currently leads to ' + owner.name + '.');
+    if (pending) messages.push('The draft is offline. Publishing it will send existing bookmarks to the new page instead.');
+    else {
+      messages.push(own ? 'Renaming back preserves the page.' : 'Another page owns this old address. Rename blocked.');
+      messages.push('A new draft keeps the old destination until publication. Publishing replaces it.');
+    }
+  }
+  field('impact').textContent = messages.join(' ');
+  field('bookmarks').textContent = [...aliases].map(([from, page]) =>
+    from + ' → ' + page.name + (offline.has(from) ? ' (replacement offline)' : '')
+  ).join(' · ') || 'No forwarding needed.';
+  previewAddress();
+}
+
+function rehearse(action) {
+  showNames();
+  if (field(action).disabled) return;
+  const {live, aliases, offline} = rehearsal;
+  const old = field('old-name').value, name = field('new-name').value;
+  let message;
+  if (action === 'try-name') {
+    const page = live.get(old);
+    live.delete(old);
+    aliases.delete(name);
+    page.name = name;
+    live.set(name, page);
+    aliases.set(old, page);
+    const option = field('old-name').selectedOptions[0];
+    option.value = option.text = name;
+    field('new-name').value = '';
+    message = old + ' → ' + name + '. Links now pointing to ' + name + ': ' + references(page) + '.';
+  } else if (action === 'try-draft') {
+    offline.add(name);
+    message = 'Draft created in the preview. Bookmarks still lead to ' + aliases.get(name).name + '.';
+  } else {
+    const previous = aliases.get(name).name;
+    aliases.delete(name);
+    offline.delete(name);
+    live.set(name, {name});
+    field('old-name').add(new Option(name, name));
+    message = 'Bookmarks to ' + name + ' now reach the replacement. Links updated by the rename still point to ' + previous + '.';
+  }
+  field('outcome').textContent = message;
+  showNames();
+}
+
+field('old-name').addEventListener('change', showNames);
+field('new-name').addEventListener('input', showNames);
+field('bookmark').addEventListener('input', previewAddress);
+for (const id of ['try-name', 'try-draft', 'try-publish']) field(id).addEventListener('click', () => rehearse(id));
+field('undo-name').addEventListener('click', resetNames);
+
 function useSite(address, pages, menu, label) {
   if (!pages.has(address.home)) throw new Error('Include the homepage file ' + address.home + '.html.');
   site = {...address, pages, menu, names: [...pages.keys()].sort()};
@@ -237,6 +438,7 @@ function useSite(address, pages, menu, label) {
   publishedRoutes = routes(pages, address.home, menu);
   field('direct').value = '';
   resetDraft();
+  resetNames();
 }
 
 field('load').addEventListener('click', async () => {

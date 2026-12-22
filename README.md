@@ -1,6 +1,6 @@
 # u5CMS V-NG
 
-V-NG is an experimental development branch based on the V17 responsive renderer. In the page editor, open **Routes** to see which pages would lose a route if you changed a link or the menu. The first round works with saved visitor HTML in one language.
+V-NG is an experimental development branch based on the V17 responsive renderer. In the page editor, open **Routes** to see which pages would lose a route if you changed a link or the menu. With saved visitor HTML in one language you can also [rehearse a rename](docs/page-routes.md#rehearse-a-rename), preview old bookmark destinations and check fresh captures for stale links. The preview does not install redirects.
 
 [Try the island test](docs/page-routes.md) · [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664)
 
