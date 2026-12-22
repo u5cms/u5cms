@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, second round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, third round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -42,7 +42,19 @@ Keep the rehearsal open. After a [rename in a practice installation](renaming.md
 | Missing captures | Add the named sources to the selection. The homepage supplies the menu. |
 | A source still links to the old name | Inspect that page even if a redirect makes the link appear to work. Reusing the address could send visitors elsewhere. |
 | Counts differ | Compare the links in the named area with the original capture. Check manual links and intentional edits. |
-| Counts match | Open the real destination and test the old bookmark separately. Matching totals cannot prove which individual links changed. |
+| Query or fragment warning | In the named area, count only recognised links to the selected page, starting at 1. Inspect the first unmatched link in the fresh capture. |
+| Ambiguous address | Check for repeated page (`c`) or language (`l`) parameters. Use one of each. |
+| Counts and details match | Open the actual destination and test the old bookmark separately. Matching addresses cannot prove what the labels promise. |
+
+#### Try a missing filter
+
+1. Save `<main><a href="?c=walks&amp;l=en&amp;tag=red&amp;tag=blue#hill">Hill</a></main>` as `home.html` and `<main>Walks</main>` as `walks.html`. Load both with the example homepage address above.
+2. Preview renaming `walks` to `trails`. In a separate folder make a fresh `home.html` with the same link, changing `walks` to `trails` and dropping `&amp;tag=red`.
+3. Check this fresh file. The count is still one. The report says **home body: check the query of fresh link 1**. Restore the missing tag in its original position, select the updated file and check again. The details now match. Remove only `#hill` and repeat to see a fragment warning.
+
+Each body and the homepage menu are checked separately. When the counts agree, the checker pairs each original query and fragment with one fresh occurrence. Moving whole links is fine. Changing the order of repeated values within a link can change its meaning. If several links have changed, the report gives their number and the first unmatched position. It cannot identify the author's intended pairing.
+
+The comparison ignores the position and value of the page parameter after checking the target. It compares all other decoded query pairs in order, including blank values and explicit languages. For example, `+` and `%20` both mean a space in a query. Fragments use the browser's URL spelling. A difference is a reason to review the link. The tool cannot check whether the server interprets two filters alike or whether the fragment exists. The built-in island example has no source HTML and checks counts only.
 
 Only originally referring pages and their originally referring regions count. The check flags references to the original name and current forwarding names in those regions. It cannot infer intent after reuse. Use one language and one installation throughout. Page names are matched exactly. The preview accepts new names of 4–20 ASCII letters, digits or underscores, excluding reserved template names. It blocks case variants and taking another page's forwarding name through a rename. It cannot check names outside the inventory.
 
@@ -54,8 +66,8 @@ The checker reads anchor destinations in `#content` or the main landmark. The ho
 
 The report covers the supplied pages and recognised links. Text mentions, other languages, external addresses and same-page fragments add no route. Elements marked hidden or inert, including inline hidden submenus, are skipped. Stylesheet visibility, scripted links, search, redirects, custom URL rewrites, other template regions and menus that appear only after interaction require a separate check. Only include captures the intended visitor can open. If the site uses custom navigation, review the proposed menu against the visitor view.
 
-The checker reads the selected files locally and retains only their link lists for comparison. It makes no site requests. A large site can have several equally short paths to one page. **Show route to** displays one of them.
+The checker reads the selected files locally and holds their link lists, including query pairs and fragments, in memory for comparison. Use only public examples without private data. The comparison report omits parameter values and fragments. Reload to discard the captures. It makes no site requests. A large site can have several equally short paths to one page. **Show route to** displays one of them.
 
 ## Repeat the checks
 
-Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. All 16 cases passed in WebKitGTK 2.54.3 with invented data on loopback. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.

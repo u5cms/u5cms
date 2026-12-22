@@ -270,7 +270,7 @@ async function test(name, check) {
     await compare([capture('home'), capture('home')]);
     contains('checked', 'Check incomplete');
     await compare([capture('home', anchor('trails'), anchor('trails')), capture('maps', anchor('trails'))]);
-    equal(text('checked'), 'Sources checked for trails: 2. Link counts match.');
+    equal(text('checked'), 'Sources checked for trails: 2. Link counts match. Queries and fragments match.');
     enter('new-name', 'walks');
     item('try-draft').click();
     item('try-publish').click();
@@ -279,6 +279,86 @@ async function test(name, check) {
     enter('old-name', 'home', 'change');
     equal(text('checked'), '');
     equal(text('bookmarks'), 'No forwarding needed.');
+  });
+  function deep(name, suffix) {
+    return '<a href="?c=' + name + '&amp;l=en' + suffix + '">Visit</a>';
+  }
+  async function inspectLinks(...files) {
+    selectFiles('checked-pages', files);
+    item('check-links').click();
+    await until(() => text('checked') && text('checked') !== 'Reading pages…', 'Link details');
+  }
+  const tags = '&amp;tag=red&amp;tag=blue#hill';
+  await test('A dropped filter is visible even when the link count is unchanged', async () => {
+    await load([capture('home', deep('walks', tags)), capture('walks')]);
+    rename('trails');
+    await inspectLinks(capture('home', deep('trails', '&amp;tag=blue#hill')));
+    contains('checked', 'home body: check the query of fresh link 1');
+    equal(text('checked').includes('blue'), false);
+    equal(text('checked').includes('Link counts match'), false);
+  });
+  await test('Preserve duplicates and their order within a link, regardless of anchor order', async () => {
+    const a = deep('walks', tags), b = deep('walks', '#lake');
+    await load([capture('home', a + b + b), capture('walks')]);
+    rename('trails');
+    const first = deep('trails', tags), second = deep('trails', '#lake');
+    await inspectLinks(capture('home', second + first + second));
+    contains('checked', 'Link counts match.');
+    await inspectLinks(capture('home', second + deep('trails', '&amp;tag=blue&amp;tag=red#hill') + second));
+    contains('checked', 'query');
+    await inspectLinks(capture('home', second + first + first));
+    contains('checked', 'fresh link 3');
+    equal(text('checked').includes('lake'), false);
+  });
+  await test('Keep query and fragment paired and report the right region', async () => {
+    const link = (name, x, y) => deep(name, '&amp;view=' + x + '#' + y);
+    await load([capture('home', anchor('walks'), link('walks', 1, 'hill') + link('walks', 2, 'park')), capture('walks')]);
+    rename('trails');
+    await inspectLinks(capture('home', anchor('trails'), link('trails', 1, 'park') + link('trails', 2, 'hill')));
+    contains('checked', 'home menu');
+    contains('checked', 'fragment');
+    equal(text('checked').includes('home body'), false);
+  });
+  await test('Compare decoded query pairs after renaming both source and destination', async () => {
+    await load([capture('home', deep('walks', '&amp;q=a%20b#top')), capture('walks')]);
+    rename('trails');
+    enter('old-name', 'home', 'change');
+    rename('start');
+    enter('old-name', 'trails', 'change');
+    await inspectLinks(capture('start', '<a href="?l=en&amp;q=a+b&amp;%63=trails#top">Path</a>'));
+    contains('checked', 'Link counts match.');
+    await inspectLinks(capture('start', deep('trails', '&amp;q=a+b')));
+    contains('checked', 'start body: check the fragment of fresh link 1');
+  });
+  await test('Ambiguous routing parameters cannot produce a clean comparison', async () => {
+    await load([capture('home', anchor('walks')), capture('walks')]);
+    rename('trails');
+    for (const extra of ['&amp;c=maps', '&amp;l=fr']) {
+      await inspectLinks(capture('home', deep('trails', extra)));
+      contains('checked', 'ambiguous');
+    }
+    await inspectLinks(capture('home', anchor('trails')));
+    contains('checked', 'Link counts match.');
+  });
+  await test('An unchanged capture remains comparable after a failed import and a reset', async () => {
+    await load([capture('home', deep('walks', tags)), capture('walks')]);
+    rename('trails');
+    await load([capture('other')], 'home.html');
+    await inspectLinks(capture('home', anchor('trails')));
+    contains('checked', 'query');
+    item('undo-name').click();
+    equal(text('checked'), '');
+    await inspectLinks(capture('home', deep('walks', tags)));
+    contains('checked', 'Link counts match.');
+  });
+  await test('One altered destination among 10,000 identical links is counted once', () => {
+    const tool = frame.contentWindow;
+    const knot = {key: JSON.stringify([[['tag', 'red']], '#lake'])};
+    const original = Array(10000).fill(knot), fresh = original.slice();
+    equal(tool.compareDetails(original, fresh), '');
+    fresh[9999] = {key: JSON.stringify([[['tag', 'blue']], '#hill'])};
+    equal(tool.compareDetails(original, fresh),
+      'check the query and fragment of fresh link 10000 to this page (1 of 10000 unmatched).');
   });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
