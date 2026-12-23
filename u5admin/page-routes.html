@@ -95,6 +95,10 @@
     <label for="bookmark">Check a visitor address in this language</label>
     <input type="url" id="bookmark" autocomplete="off" spellcheck="false">
     <output class="wrap" for="bookmark" id="arrival"></output>
+    <label for="observed">Final address from the visitor’s browser (optional)</label>
+    <p>Open the old public bookmark in a separate tab and paste the address after it loads. Use invented or public data only. This checks the address locally. Check the heading on the page too.</p>
+    <input type="url" id="observed" autocomplete="off" spellcheck="false" aria-describedby="comparison">
+    <output class="wrap" for="observed bookmark" id="comparison"></output>
     <h2>Check the published result</h2>
     <p>After renaming in the CMS, select fresh HTML copies of the referring pages in the same language. Use their current filenames. Compare link counts, query parameters and fragments in the saved pages. This does not test server redirects.</p>
     <label for="checked-pages">Pages after the rename</label>
@@ -274,12 +278,15 @@ function resetNames() {
   const sample = new URL(site.url.pathname, site.url.origin);
   sample.searchParams.set('c', field('old-name').value);
   sample.searchParams.set('l', site.language);
+  field('observed').value = '';
   field('bookmark').value = sample.href;
   field('outcome').textContent = '';
   showNames();
 }
 
 function previewAddress() {
+  const comparison = field('comparison');
+  comparison.textContent = '';
   const result = field('arrival');
   const {live, aliases} = rehearsal;
   const raw = field('bookmark').value;
@@ -297,7 +304,27 @@ function previewAddress() {
     url.search = url.search.slice(1).split('&').map(pair =>
       new URLSearchParams('&' + pair).has('c') ? 'c=' + aliases.get(name).name : pair).join('&');
     result.textContent = 'One hop · ' + url.href;
-  } else result.textContent = 'Unknown address in this plan.';
+  } else {
+    result.textContent = 'Unknown address in this plan.';
+    return;
+  }
+
+  const pasted = field('observed').value;
+  if (!pasted) return;
+  let actual;
+  try { actual = new URL(pasted); } catch {}
+  if (!actual || actual.username || actual.password || !['http:', 'https:'].includes(actual.protocol)) {
+    comparison.textContent = 'Use a full public HTTP or HTTPS address without credentials.';
+    return;
+  }
+  const differences = [];
+  if (actual.origin !== url.origin || actual.pathname !== url.pathname) differences.push('site or path');
+  if (JSON.stringify(actual.searchParams.getAll('c')) !== JSON.stringify(url.searchParams.getAll('c'))) differences.push('page');
+  const filters = address => JSON.stringify([...address.searchParams].filter(([key]) => key !== 'c'));
+  if (filters(actual) !== filters(url)) differences.push('other query parameters or their order');
+  if (actual.hash !== url.hash) differences.push('fragment');
+  comparison.textContent = differences.length ? 'Check: ' + differences.join(', ') + '.' :
+    'Address matches the preview. Check the page and heading in the visitor’s tab.';
 }
 
 function references(page) {
@@ -469,7 +496,11 @@ function rehearse(action) {
 
 field('old-name').addEventListener('change', showNames);
 field('new-name').addEventListener('input', showNames);
-field('bookmark').addEventListener('input', previewAddress);
+field('bookmark').addEventListener('input', () => {
+  field('observed').value = '';
+  previewAddress();
+});
+field('observed').addEventListener('input', previewAddress);
 for (const id of ['try-name', 'try-draft', 'try-publish']) field(id).addEventListener('click', () => rehearse(id));
 field('undo-name').addEventListener('click', resetNames);
 

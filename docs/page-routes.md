@@ -33,6 +33,14 @@ Use **Routes → Rehearse a rename** before changing a page name. This works on 
 3. Enter `trails` again. Read the warning before choosing **Try a new offline page here**. Check `https://example.org/?c=trails&l=en`. This bookmark still goes to `walks`. Select **Preview publishing the new page**. The same bookmark now goes directly to the replacement. Links updated during the earlier rename still point to `walks`.
 4. **Reset rehearsal** discards all proposed names and replacements. Loading a new published set or reloading the tool also clears the plan. No installation or configuration change is needed.
 
+### Check where an old bookmark lands
+
+1. In **Rehearse a rename**, preview `walks` to `trails` and enter `https://example.org/index.php?c=walks&l=en&tag=red&tag=blue#hill` as the visitor address.
+2. In **Final address from the visitor’s browser**, paste `https://example.org/index.php?c=trails&l=en&tag=red&tag=blue#hill`. The address matches. Remove `&tag=red` to see a query warning. Replace `#hill` with `#lake` to see both differences.
+3. For a real check, use a public bookmark on your own site in a separate visitor tab. Paste the final address and check the actual heading and content there. Never paste private links. Changing the bookmark or resetting the rehearsal clears the pasted address.
+
+The comparison checks origin and path, the page parameter, the ordered list of all other decoded query pairs and the browser’s fragment string. Moving the page parameter alone is harmless. A different path may be intentional. A matching address cannot establish how many redirects occurred, the response status or whether the heading exists. The checker never opens the pasted address.
+
 ### Check the links after a real rename
 
 Keep the rehearsal open. After a [rename in a practice installation](renaming.md), capture the published referring pages again using their **current** filenames. Select the renamed page under **Page to rename**, choose the fresh files under **Pages after the rename** and select **Check links to the selected page**. This second file picker leaves the original captures in place.
@@ -71,3 +79,9 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the browser journey
+
+With Python 3, Playwright for Python and its Chromium installed, run `python3 tests/page-routes-http.py` from the repository root. Set `CHROMIUM` to a compatible executable path to use an existing browser. The test serves only the checker, the browser suite and invented visitor responses on a temporary loopback port. It needs no CMS, database or configuration change.
+
+Round four passed all 25 browser checks and four visitor journeys with Python 3.12.16 and Chromium 158.0.8127.0. Each journey observed one HTTP 301 followed by a 200. The browser kept the original heading when the redirect omitted a fragment, including when a filter was lost. An explicit replacement fragment selected a different heading. The final repeat restored the match. The checker fitted a 320-pixel viewport. These are controlled HTTP responses, independent of either CMS router. Revert this change on V-NG to remove the optional field and its tests. No stored pages change.

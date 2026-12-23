@@ -165,6 +165,36 @@ async function test(name, check) {
     equal(tool.pathTo(parents, '9999').split(' → ').length, 10000);
     equal(tool.pathTo(parents, '__proto__'), 'Menu → menu → __proto__');
   });
+  await test('Compare the final address locally without echoing unexpected values', () => {
+    rename('trails');
+    const base = 'https://example.org/index.php?c=';
+    enter('bookmark', base + 'walks&l=en&tag=a&tag=b#hill');
+    enter('observed', base + 'trails&l=en&tag=a&tag=b#hill');
+    contains('comparison', 'Address matches');
+    for (const query of ['&tag=b', '&tag=b&tag=a', '&tag=a&tag=private']) {
+      enter('observed', base + 'trails&l=en' + query + '#lake');
+      equal(text('comparison'), 'Check: other query parameters or their order, fragment.');
+    }
+    enter('observed', 'https://example.net/?c=trails&c=walks&l=en&tag=a&tag=b#hill');
+    equal(text('comparison'), 'Check: site or path, page.');
+    enter('observed', 'broken');
+    contains('comparison', 'Use a full public');
+    enter('observed', 'https://user@example.org/');
+    contains('comparison', 'without credentials');
+    enter('bookmark', base + 'walks&l=en');
+    equal(item('observed').value, '');
+    equal(text('comparison'), '');
+  });
+  await test('Reset discards the pasted address after a change of plan', () => {
+    rename('trails');
+    enter('observed', 'https://example.org/index.php?c=trails&l=en');
+    contains('comparison', 'Address matches');
+    rename('paths');
+    equal(text('comparison'), 'Check: page.');
+    item('undo-name').click();
+    equal(item('observed').value, '');
+    equal(text('comparison'), '');
+  });
   function rename(name) {
     enter('new-name', name);
     item('try-name').click();
