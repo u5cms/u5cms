@@ -43,7 +43,7 @@ The [example source catalogue](examples/README.md) links the named objects and s
 | Write headings, link pages or reuse a passage in several places | [Editing and formatting](editing.md) |
 | Recover a passage after an edit or a save conflict | [Compare text versions and recover a passage](editing.md#recover-text-from-an-earlier-version) |
 | Put a page on the menu, choose the homepage or change visibility | [Pages, navigation and the homepage](navigation.md) |
-| Check which pages would lose a route after a link edit on V-NG | [Preview page routes](page-routes.md) |
+| Preview lost routes and check open forms before a rename on V-NG | [Preview page routes](page-routes.md) |
 | Add an accessible picture, link a PDF or replace a shared file | [Images and documents](media.md) |
 | Change the object name used in existing links | [Rename a resource](renaming.md) |
 | Give ChatGPT an editorial task with a clear result | [Using ChatGPT with u5CMS](using-chatgpt.md) |

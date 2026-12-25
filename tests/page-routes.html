@@ -390,6 +390,46 @@ async function test(name, check) {
     equal(tool.compareDetails(original, fresh),
       'check the query and fragment of fresh link 10000 to this page (1 of 10000 unmatched).');
   });
+  await test('An open form keeps its original target across renames and reuse', () => {
+    contains('open-forms', 'still match');
+    rename('trails');
+    contains('arrival', 'One hop');
+    contains('open-forms', 'walks × 1 → walks. The original is now trails.');
+    contains('open-forms', 'missing name');
+    rename('paths');
+    contains('open-forms', 'original is now paths');
+    rename('walks');
+    contains('open-forms', 'still match');
+    rename('trails');
+    enter('new-name', 'walks');
+    item('try-draft').click();
+    contains('open-forms', 'offline replacement');
+    item('try-publish').click();
+    contains('arrival', 'Direct');
+    contains('open-forms', 'replacement now owns');
+    item('undo-name').click();
+    contains('open-forms', 'still match');
+  });
+  await test('Count original POST actions without exposing answers or query values', async () => {
+    const form = '<form method="POST" action="formsave.php?n=walks&amp;l=en&amp;extra=private">' +
+      '<input name="person" value="fictional"></form>';
+    await load([capture('home', form + form), capture('walks', form)]);
+    rename('trails');
+    contains('open-forms', 'home × 2, walks × 1 → walks.');
+    equal(/private|fictional/.test(text('open-forms')), false);
+    await load([capture('home', form)]);
+    contains('open-forms', 'No matching page');
+    await load([capture('home'), capture('walks')]);
+    contains('open-forms', 'No matching POST');
+  });
+  await test('Use the captured base and reject ambiguous or unrelated actions', async () => {
+    const post = query => '<form method="post" action="formsave.php?' + query + '"></form>';
+    await load([capture('home', post('n=walks'), '', '<base href="https://elsewhere.example/">')]);
+    contains('open-forms', 'No matching POST');
+    await load([capture('home', post('n=walks&amp;n=maps') + post('n=walks&amp;l=de') +
+      post('n=walks&amp;n[]=maps') + post('n=walks').replace('post', 'get'))]);
+    contains('open-forms', 'No matching POST');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

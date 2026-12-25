@@ -99,6 +99,9 @@
     <p>Open the old public bookmark in a separate tab and paste the address after it loads. Use invented or public data only. This checks the address locally. Check the heading on the page too.</p>
     <input type="url" id="observed" autocomplete="off" spellcheck="false" aria-describedby="comparison">
     <output class="wrap" for="observed bookmark" id="comparison"></output>
+    <h2>Forms already open</h2>
+    <p>Preview a rename to check forms in the original tabs. A bookmark can move while the form still sends to the old name. Each count is for a saved page, not a count of visitors.</p>
+    <p id="open-forms" class="wrap" role="status"></p>
     <h2>Check the published result</h2>
     <p>After renaming in the CMS, select fresh HTML copies of the referring pages in the same language. Use their current filenames. Compare link counts, query parameters and fragments in the saved pages. This does not test server redirects.</p>
     <label for="checked-pages">Pages after the rename</label>
@@ -144,6 +147,52 @@ function visitorLink(href, base, address) {
   return {target, ambiguous, key: JSON.stringify([query, url.hash])};
 }
 
+// A tab opened before a rename retains the original POST address.
+// Record only the form name. A bookmark alias cannot reroute a submission.
+function formTarget(form, base, address) {
+  if ((form.getAttribute('method') || '').toLowerCase() !== 'post') return null;
+  let url;
+  try { url = new URL(form.getAttribute('action'), base); } catch { return null; }
+  if (url.origin !== address.url.origin || url.username || url.password ||
+      url.pathname !== address.directory.pathname + 'formsave.php') return null;
+  const names = url.searchParams.getAll('n'), languages = url.searchParams.getAll('l');
+  if ([...url.searchParams.keys()].some(key => /^(n|l)\[/.test(key))) return null;
+  if (names.length !== 1 || !objectName.test(names[0]) || languages.length > 1 ||
+      (languages.length && languages[0] !== address.language)) return null;
+  return names[0];
+}
+
+function openForms(details) {
+  const forms = new Map();
+  for (const [source, page] of details) {
+    for (const name of page.posts) {
+      if (!forms.has(name)) forms.set(name, new Map());
+      const sources = forms.get(name);
+      sources.set(source, (sources.get(source) || 0) + 1);
+    }
+  }
+  return forms;
+}
+
+function formRisk(forms, plan) {
+  const warnings = [];
+  for (const [name, sources] of forms) {
+    const page = plan.original.get(name);
+    if (page && plan.live.get(name) === page) continue;
+    const where = [...sources].map(([source, count]) => source + ' × ' + count).join(', ');
+    let reason;
+    if (!page) reason = 'No matching page in the captures.';
+    else if (plan.live.has(name)) reason = 'A replacement now owns this name.';
+    else if (plan.offline.has(name)) reason = 'An offline replacement may already match the form lookup.';
+    else reason = 'With the standard source check, a missing name stops the save.';
+    const moved = page ? ' The original is now ' + page.name + '.' : '';
+    warnings.push(where + ' → ' + name + '.' + moved + ' ' + reason);
+  }
+  if (!forms.size) return 'No matching POST forms found in these captures.';
+  if (!warnings.length) return 'All recognised form names still match their original pages in this plan.';
+  return warnings.join(' ') + ' Check the record under the intended form on a test site before proceeding.';
+}
+
 function readPage(html, name, address) {
   // A template has an inert document. Only read attributes, never attach imported nodes.
   const template = document.createElement('template');
@@ -155,7 +204,11 @@ function readPage(html, name, address) {
   pageURL.searchParams.set('c', name);
   const baseTag = root.querySelector('base[href]');
   const base = baseTag ? new URL(baseTag.getAttribute('href'), pageURL) : pageURL;
-  const links = [], menu = [], details = {body: [], menu: []};
+  const links = [], menu = [], details = {body: [], menu: [], posts: []};
+  for (const form of root.querySelectorAll('form[action]')) {
+    const target = formTarget(form, base, address);
+    if (target) details.posts.push(target);
+  }
   for (const anchor of root.querySelectorAll('a[href]')) {
     if (anchor.closest('[hidden], [inert], [aria-hidden="true"]')) continue;
     let hidden = false;
@@ -455,6 +508,7 @@ function showNames() {
       messages.push('A new draft keeps the old destination until publication. Publishing replaces it.');
     }
   }
+  field('open-forms').textContent = formRisk(site.forms, rehearsal);
   field('impact').textContent = messages.join(' ');
   field('bookmarks').textContent = [...aliases].map(([from, page]) =>
     from + ' → ' + page.name + (offline.has(from) ? ' (replacement offline)' : '')
@@ -504,9 +558,9 @@ field('observed').addEventListener('input', previewAddress);
 for (const id of ['try-name', 'try-draft', 'try-publish']) field(id).addEventListener('click', () => rehearse(id));
 field('undo-name').addEventListener('click', resetNames);
 
-function useSite(address, pages, menu, label, details = null) {
+function useSite(address, pages, menu, label, details = null, posts = details || []) {
   if (!pages.has(address.home)) throw new Error('Include the homepage file ' + address.home + '.html.');
-  site = {...address, pages, menu, details, names: [...pages.keys()].sort()};
+  site = {...address, pages, menu, details, forms: openForms(posts), names: [...pages.keys()].sort()};
   field('dataset').textContent = label + ' · ' + pages.size + ' pages · ' + address.language;
   for (const id of ['source', 'target']) {
     field(id).replaceChildren(...site.names.map(name => new Option(name, name)));
@@ -578,7 +632,8 @@ field('direct').addEventListener('input', refresh);
 field('reset').addEventListener('click', resetDraft);
 
 const example = siteAddress('https://example.org/index.php?c=home&l=en');
-useSite(example, new Map([['home', ['walks']], ['walks', ['maps']], ['maps', ['walks']]]), [], 'Island example');
+useSite(example, new Map([['home', ['walks']], ['walks', ['maps']], ['maps', ['walks']]]), [], 'Island example',
+  null, [['walks', {posts: ['walks']}]]);
 field('target').value = 'maps';
 showPaths();
 </script>

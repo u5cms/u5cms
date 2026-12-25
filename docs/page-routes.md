@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, third round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, fifth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -32,6 +32,19 @@ Use **Routes → Rehearse a rename** before changing a page name. This works on 
 2. With `trails` selected, enter `walks` and preview the return. The original address is direct again. The forwarding list now contains only `trails → walks`. Each old name refers to the page itself, so a further rename cannot add another hop.
 3. Enter `trails` again. Read the warning before choosing **Try a new offline page here**. Check `https://example.org/?c=trails&l=en`. This bookmark still goes to `walks`. Select **Preview publishing the new page**. The same bookmark now goes directly to the replacement. Links updated during the earlier rename still point to `walks`.
 4. **Reset rehearsal** discards all proposed names and replacements. Loading a new published set or reloading the tool also clears the plan. No installation or configuration change is needed.
+
+### Forms already open
+
+A visitor starts filling in a form on `walks`. You rename the page to `trails`. Where will the answer go? Try [Claude’s open-form exercise](https://github.com/u5cms/u5cms/issues/664#issuecomment-8054781783) in **Rehearse a rename**. No test account or submission is needed.
+
+1. In the island example preview `walks` → `trails`. The bookmark shows one hop. Under **Forms already open**, `walks × 1 → walks` means one form in the original **walks** capture still sends to the name **walks**. If that name is missing, the standard source check stops the save. The editor would find no new answer under **trails**.
+2. Rename `trails` to `paths`. The message follows the original page to `paths`, while the open tab still names `walks`. Rename it back to `walks` to clear the warning.
+3. Repeat the first rename. Enter `walks` as the proposed name and choose **Try a new offline page here**. The bookmark still leads to `trails`, but the form lookup can already match the draft. Choose **Preview publishing the new page**. The spelling now matches a different page. The warning stays.
+4. Choose **Reset rehearsal** to restore the original names. To check your own site, load public captures taken **before** the rename. If a target is missing from the captures, include its page before drawing conclusions. A missing capture alone tells you nothing about the database.
+
+The [rename operation](../u5admin/resource-rename.inc.php) moves existing form records. A form already in a tab keeps its original action. In [the V-NG save handler](../formsave.php), the source lookup uses the submitted name and excludes deleted resources. It does not require the source to be public. Disabling the source check, using a custom writer or requiring sign-in can change the outcome. A name match alone cannot confirm acceptance. On an isolated installation with mail disabled, use an invented answer and check **Form data** for the intended page before relying on the change.
+
+The checker counts default POST actions such as `formsave.php?n=walks&l=en` anywhere in each captured document, including hidden forms. It resolves a supplied base address and checks the site, directory, name and language. It ignores other endpoints, ambiguous names and other languages. Only the target name is kept for each recognised action. It never reads field values to make the comparison. Counts describe markup, not live tabs. Scripted submissions, button overrides, uploaded files and replies from the server are outside the preview. Forms do not add navigation routes.
 
 ### Check where an old bookmark lands
 
@@ -85,3 +98,7 @@ Serve a V-NG checkout as static files on the loopback address, for example with 
 With Python 3, Playwright for Python and its Chromium installed, run `python3 tests/page-routes-http.py` from the repository root. Set `CHROMIUM` to a compatible executable path to use an existing browser. The test serves only the checker, the browser suite and invented visitor responses on a temporary loopback port. It needs no CMS, database or configuration change.
 
 Round four passed all 25 browser checks and four visitor journeys with Python 3.12.16 and Chromium 158.0.8127.0. Each journey observed one HTTP 301 followed by a 200. The browser kept the original heading when the redirect omitted a fragment, including when a filter was lost. An explicit replacement fragment selected a different heading. The final repeat restored the match. The checker fitted a 320-pixel viewport. These are controlled HTTP responses, independent of either CMS router. Revert this change on V-NG to remove the optional field and its tests. No stored pages change.
+
+### Repeat the open-form checks
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. The [three tests](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0. They use the checker script with stand-ins for the controls and cover renaming twice, returning, reusing a name, rejecting ambiguous targets and counting 10,000 forms on one source page. The HTML suite adds three cases for the example, imported forms and excluded actions. Browser layout, a real submission and database storage remain unverified in this round. No settings or database changes are required. Revert the round-five commit to remove the preview and checks.
