@@ -103,11 +103,14 @@
     <p>Preview a rename to check forms in the original tabs. A bookmark can move while the form still sends to the old name. Each count is for a saved page, not a count of visitors.</p>
     <p id="open-forms" class="wrap" role="status"></p>
     <h2>Check the published result</h2>
-    <p>After renaming in the CMS, select fresh HTML copies of the referring pages in the same language. Use their current filenames. Compare link counts, query parameters and fragments in the saved pages. This does not test server redirects.</p>
+    <p>After renaming in the CMS, select fresh HTML copies of the referring pages in the same language. Use their current filenames. Include pages with forms that send to the selected page, even if they have no link to it. Compare links and form targets separately. This does not test server redirects.</p>
     <label for="checked-pages">Pages after the rename</label>
     <input id="checked-pages" type="file" accept=".htm,.html" multiple>
-    <button type="button" id="check-links">Check links to the selected page</button>
+    <button type="button" id="check-links">Check links and forms for the selected page</button>
+    <h3>Links</h3>
     <p id="checked" class="wrap" role="status"></p>
+    <h3>Forms in fresh pages</h3>
+    <p id="fresh-forms" class="wrap" role="status"></p>
   </details>
 </main>
 <script>
@@ -322,7 +325,7 @@ function resetDraft() {
 // refers to the page itself, never to another forwarding address.
 let rehearsal, checkVersion = 0;
 function resetNames() {
-  const live = new Map(site.names.map(name => [name, {name}]));
+  const live = new Map(site.names.map(name => [name, {name, first: name, former: new Set()}]));
   rehearsal = {live, original: new Map(live), aliases: new Map(), offline: new Set()};
   field('old-name').replaceChildren(...site.names.map(name => new Option(name, name)));
   field('old-name').value = site.names.find(n => n !== site.home) || site.home;
@@ -420,11 +423,45 @@ function compareDetails(before, after) {
     ' to this page (' + changed + ' of ' + after.length + ' unmatched).';
 }
 
+// Follow the original form and its source independently. A former name
+// still deserves review after a replacement has taken over its bookmark.
+function compareForms(page, fresh, forms, plan) {
+  if (!page.first) return 'The replacement has no original capture to compare.';
+  const sources = forms.get(page.first);
+  if (!sources) return 'No original forms recognised for ' + page.first + '.';
+  const missing = [], findings = [];
+  for (const [source, expected] of sources) {
+    const name = plan.original.get(source).name;
+    const posts = fresh.get(name);
+    if (!posts) {
+      missing.push(name);
+      continue;
+    }
+    let hits = 0;
+    const former = new Map();
+    for (const target of posts) {
+      if (target === page.name) hits++;
+      if (page.former.has(target)) former.set(target, (former.get(target) || 0) + 1);
+    }
+    if (hits !== expected) findings.push(name + ' expected ' + expected + ' to ' + page.name + ', found ' + hits + '.');
+    for (const [target, count] of former) {
+      const reason = plan.live.has(target) ? 'another page now owns this name' :
+        plan.offline.has(target) ? 'an offline replacement exists' : 'former name';
+      findings.push(name + ' × ' + count + ' → ' + target + ' (' + reason + '). Check the intended form.');
+    }
+  }
+  if (missing.length) findings.push('Missing form captures: ' + missing.join(', ') + '.');
+  return findings.join(' ') || 'Form target counts match for ' + page.name + ' across ' +
+    sources.size + (sources.size === 1 ? ' source page.' : ' source pages.') + ' No answers were sent.';
+}
+
 // Check the captured sources against the original link counts. A redirect
 // can mask stale links, especially once an old name belongs to a new page.
 async function checkPublished() {
   const version = ++checkVersion;
   const result = field('checked');
+  const formResult = field('fresh-forms'), fresh = new Map();
+  formResult.textContent = '';
   const page = rehearsal.live.get(field('old-name').value);
   const count = links => links.filter(n => rehearsal.original.get(n) === page).length;
   const expected = new Map(), findings = [];
@@ -443,6 +480,7 @@ async function checkPublished() {
       const html = await file.text();
       if (version !== checkVersion) return;
       const actual = readPage(html, name, site);
+      fresh.set(name, actual.details.posts);
       const required = expected.get(name);
       if (!required) continue;
       expected.delete(name);
@@ -465,6 +503,7 @@ async function checkPublished() {
       }
     }
     if (expected.size) findings.push('Missing captures: ' + [...expected.keys()].join(', ') + '.');
+    formResult.textContent = compareForms(page, fresh, site.forms, rehearsal);
     const match = site.details ? 'Link counts match. Queries and fragments match.' : 'Link counts match. The example checks counts only.';
     result.textContent = 'Sources checked for ' + page.name + ': ' + total + '. ' +
       (findings.join(' ') || (total ? match : 'No original sources to compare.'));
@@ -476,6 +515,7 @@ async function checkPublished() {
 function clearCheck() {
   checkVersion++;
   field('checked').textContent = '';
+  field('fresh-forms').textContent = '';
 }
 field('check-links').addEventListener('click', checkPublished);
 field('checked-pages').addEventListener('change', clearCheck);
@@ -526,6 +566,8 @@ function rehearse(action) {
     const page = live.get(old);
     live.delete(old);
     aliases.delete(name);
+    page.former.add(old);
+    page.former.delete(name);
     page.name = name;
     live.set(name, page);
     aliases.set(old, page);
@@ -540,7 +582,7 @@ function rehearse(action) {
     const previous = aliases.get(name).name;
     aliases.delete(name);
     offline.delete(name);
-    live.set(name, {name});
+    live.set(name, {name, former: new Set()});
     field('old-name').add(new Option(name, name));
     message = 'Bookmarks to ' + name + ' now reach the replacement. Links updated by the rename still point to ' + previous + '.';
   }

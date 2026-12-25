@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, fifth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, sixth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -46,6 +46,22 @@ The [rename operation](../u5admin/resource-rename.inc.php) moves existing form r
 
 The checker counts default POST actions such as `formsave.php?n=walks&l=en` anywhere in each captured document, including hidden forms. It resolves a supplied base address and checks the site, directory, name and language. It ignores other endpoints, ambiguous names and other languages. Only the target name is kept for each recognised action. It never reads field values to make the comparison. Counts describe markup, not live tabs. Scripted submissions, button overrides, uploaded files and replies from the server are outside the preview. Forms do not add navigation routes.
 
+### Check fresh forms
+
+Can a visitor who opens the site *after* a rename still send to the wrong page? Try this variation on [Claude’s test](https://github.com/u5cms/u5cmsng/blob/5394b97abe8bf8d59ea208c87fc664b5ef2f0046/tests/ng-rename-form-open.py). It uses invented public files only.
+
+1. Load three original captures for `https://example.org/index.php?c=home&l=en`. Put `<main><a href="?c=walks">Walks</a></main>` in **home.html**, `<main>Walks</main>` in **walks.html** and the following in **maps.html**.
+
+   ```html
+   <main><form method="post" action="formsave.php?n=walks"></form></main>
+   ```
+
+2. Preview `walks` → `trails`. Create and publish a replacement called `walks` in the rehearsal. Keep `trails` selected. In a fresh copy of **home.html**, change the link to `?c=trails`.
+3. Under **Pages after the rename**, choose the new **home.html** and the unchanged **maps.html**. Select **Check links and forms for the selected page**. The links match. **Forms in fresh pages** flags `maps × 1 → walks` because another page now owns that name.
+4. Change the action in **maps.html** to `formsave.php?n=trails`. Select both files again and repeat the check. The form target counts now match. **Forms already open** still warns about the original tab.
+
+Include every original form source under its current filename. A missing file leaves a gap. The checker compares the number of recognised actions on each original source page separately. It also lists actions to former names, including intermediate names, even when the expected count matches. Review these manually because a new form might intentionally use a replacement. Newly added sources and changes to individual fields are outside the comparison. Matching counts cannot establish which form owns an answer. No form is sent.
+
 ### Check where an old bookmark lands
 
 1. In **Rehearse a rename**, preview `walks` to `trails` and enter `https://example.org/index.php?c=walks&l=en&tag=red&tag=blue#hill` as the visitor address.
@@ -56,7 +72,7 @@ The comparison checks origin and path, the page parameter, the ordered list of a
 
 ### Check the links after a real rename
 
-Keep the rehearsal open. After a [rename in a practice installation](renaming.md), capture the published referring pages again using their **current** filenames. Select the renamed page under **Page to rename**, choose the fresh files under **Pages after the rename** and select **Check links to the selected page**. This second file picker leaves the original captures in place.
+Keep the rehearsal open. After a [rename in a practice installation](renaming.md), capture the published referring pages again using their **current** filenames. Select the renamed page under **Page to rename**, choose the fresh files under **Pages after the rename** and select **Check links and forms for the selected page**. This second file picker leaves the original captures in place.
 
 | Finding | Next step |
 | --- | --- |
@@ -102,3 +118,7 @@ Round four passed all 25 browser checks and four visitor journeys with Python 3.
 ### Repeat the open-form checks
 
 Run `node --test tests/page-routes-forms.cjs` at the repository root. The [three tests](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0. They use the checker script with stand-ins for the controls and cover renaming twice, returning, reusing a name, rejecting ambiguous targets and counting 10,000 forms on one source page. The HTML suite adds three cases for the example, imported forms and excluded actions. Browser layout, a real submission and database storage remain unverified in this round. No settings or database changes are required. Revert the round-five commit to remove the preview and checks.
+
+### Repeat the fresh-form checks
+
+Run `node --test tests/page-routes-forms.cjs`. All six tests passed on Node.js 24.24.0, including a missing source, duplicate files, a reset during import, reuse of an intermediate name and a changed target among 10,000 forms. The new handler tests supply parsed targets. The [HTML suite](../tests/page-routes.html) also contains the exercise above with real HTML fixtures. In round six, 28 cases passed with simulated controls and an offline HTML parser, excluding layout checks. Browser rendering, submissions and database ownership remain unverified. No configuration or stored data changes are needed. Revert the round-six commit to remove this comparison.

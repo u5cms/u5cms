@@ -91,3 +91,72 @@ test('count by source and report a target missing from the captures separately',
   assert.match(result, /walks × 1 → unknown\. No matching page/);
   assert.match(context.formRisk(new Map(), plan), /No matching POST/);
 });
+
+function freshChecker() {
+  const tool = checker();
+  const {context, get} = tool;
+  // Supply only the recognised form targets. The HTML suite checks parsing.
+  context.readPage = posts => ({links: [], menu: [], details: {posts}});
+  function check(...files) {
+    get('checked-pages').files = files.map(([name, posts]) => ({name: name + '.html', text: async () => posts}));
+    get('checked-pages').events.change();
+    return get('check-links').events.click();
+  }
+  return {...tool, check, fresh: () => get('fresh-forms').textContent};
+}
+
+test('follow a renamed source, separate a fresh correction from an open tab and clear stale results', async () => {
+  const {click, check, get, fresh, report} = freshChecker();
+  click('try-name', 'trails');
+  await check(['walks', ['walks']]);
+  assert.match(fresh(), /Missing form captures: trails/);
+  await check(['trails', []]);
+  assert.match(fresh(), /trails expected 1 to trails, found 0/);
+  await check(['trails', ['trails']]);
+  assert.match(fresh(), /Form target counts match/);
+  assert.match(report(), /missing name/);
+  await check(['trails', []], ['trails', []]);
+  assert.match(get('checked').textContent, /Duplicate page/);
+  assert.equal(fresh(), '');
+  const pending = check(['trails', ['trails']]);
+  click('undo-name');
+  await pending;
+  assert.equal(fresh(), '');
+});
+
+test('keep intermediate names visible when a replacement takes over', async () => {
+  const {click, check, get, fresh} = freshChecker();
+  click('try-name', 'trails');
+  click('try-name', 'paths');
+  const sample = ['paths', ['paths', 'trails', 'walks', 'walks']];
+  await check(sample);
+  assert.match(fresh(), /paths × 2 → walks \(former name\)/);
+  click('try-draft', 'trails');
+  await check(sample);
+  assert.match(fresh(), /trails \(an offline replacement exists\)/);
+  click('try-publish');
+  await check(sample);
+  assert.match(fresh(), /trails \(another page now owns this name\)/);
+  assert.doesNotMatch(fresh(), /counts match/);
+  get('old-name').value = 'trails';
+  get('old-name').events.change();
+  await check(sample);
+  assert.match(fresh(), /no original capture/);
+});
+
+test('check each form source even without links and keep counts separate on large pages', () => {
+  const {context} = checker();
+  const page = {first: 'walks', name: 'trails', former: new Set(['walks'])};
+  const plan = {original: new Map([['home', {name: 'start'}], ['maps', {name: 'maps'}]]),
+    live: new Map(), offline: new Set()};
+  const forms = new Map([['walks', new Map([['home', 10000], ['maps', 1]])]]);
+  const posts = Array(10000).fill('trails');
+  const fresh = new Map([['start', posts], ['maps', ['trails']]]);
+  const compare = () => context.compareForms(page, fresh, forms, plan);
+  assert.match(compare(), /2 source pages/);
+  posts.pop();
+  fresh.get('maps').push('trails');
+  assert.match(compare(), /start expected 10000 to trails, found 9999.*maps expected 1 to trails, found 2/);
+  posts.push('walks');
+  assert.match(compare(), /start × 1 → walks/);
+});

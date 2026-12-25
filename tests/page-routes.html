@@ -430,6 +430,27 @@ async function test(name, check) {
       post('n=walks&amp;n[]=maps') + post('n=walks').replace('post', 'get'))]);
     contains('open-forms', 'No matching POST');
   });
+  await test('A correct link can sit beside a form that still sends to a reused name', async () => {
+    const post = name => '<form method="post" action="formsave.php?n=' + name +
+      '&amp;l=en&amp;extra=private"><input value="fictional"></form>';
+    await load([capture('home', anchor('walks')), capture('maps', post('walks')), capture('walks')]);
+    rename('trails');
+    enter('new-name', 'walks');
+    item('try-draft').click();
+    item('try-publish').click();
+    const homePage = capture('home', anchor('trails'));
+    await inspectLinks(homePage);
+    contains('checked', 'Link counts match');
+    contains('fresh-forms', 'Missing form captures: maps');
+    await inspectLinks(homePage, capture('maps', post('trails') + post('walks')));
+    contains('fresh-forms', 'maps × 1 → walks (another page now owns this name)');
+    equal(/private|fictional/.test(text('fresh-forms')), false);
+    await inspectLinks(homePage, capture('maps', post('trails')));
+    contains('fresh-forms', 'Form target counts match');
+    contains('open-forms', 'replacement now owns');
+    item('undo-name').click();
+    equal(text('fresh-forms'), '');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;
