@@ -1,8 +1,13 @@
 # u5CMS V-NG
 
-V-NG is an experimental development branch based on the V17 responsive renderer. In the page editor, open **Routes** to see which pages would lose a route if you changed a link or the menu. With saved visitor HTML in one language you can also [rehearse a rename](docs/page-routes.md#rehearse-a-rename), preview old bookmark destinations and check fresh captures for stale links. [Check filters and fragments](docs/page-routes.md#try-a-missing-filter) even when the number of links stays the same. You can [compare the final browser address](docs/page-routes.md#check-where-an-old-bookmark-lands) with the preview. [Forms already open](docs/page-routes.md#forms-already-open) warns when a visitor could send an answer to a missing or reused name. [Check fresh forms](docs/page-routes.md#check-fresh-forms) after a rename to find pages that still send to the old name, even when every link looks right. The tool makes no visitor requests and installs no redirects.
+V-NG is an experimental branch based on the V17 responsive renderer. Open **Routes** in the page editor to try changes against saved public HTML in one language. The checker works locally. It sends no requests and installs no redirects.
 
-[Try the island test](docs/page-routes.md) · [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664)
+[Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
+
+**New in round seven.** [Recheck a preview before renaming](docs/page-routes.md#recheck-a-preview-before-renaming). If another editor moves a link from `home` to `maps`, the total stays the same. The checker names both pages and shows what changed. It also flags new form actions, missing captures and a page that has taken the proposed name. It cannot lock the site or verify a save.
+
+- [Rehearse a rename](docs/page-routes.md#rehearse-a-rename) and check how it could affect [forms already open](docs/page-routes.md#forms-already-open).
+- After renaming, check fresh copies for [stale form actions](docs/page-routes.md#check-fresh-forms) and [lost filters or fragments](docs/page-routes.md#try-a-missing-filter). Compare the [final bookmark address](docs/page-routes.md#check-where-an-old-bookmark-lands) with the preview.
 
 [Bundled evidence box and archive verification](docs/authenticated-messaging/einrichten.md)
 

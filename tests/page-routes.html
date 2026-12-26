@@ -451,6 +451,61 @@ async function test(name, check) {
     item('undo-name').click();
     equal(text('fresh-forms'), '');
   });
+  async function recheck(...files) {
+    selectFiles('before-pages', files);
+    item('recheck-name').click();
+    await until(() => text('rechecked') && text('rechecked') !== 'Reading pages…', 'Recheck the preview');
+  }
+  await test('A second editor moves a link and adds a form before the rename', async () => {
+    const form = thanks => '<form method="post" action="formsave.php?n=walks&amp;l=en">' +
+      '<input name="place" value="fictional"><input type="hidden" name="thanks" value="' + thanks + '"></form>';
+    const walks = capture('walks', form('tourthanks'));
+    const pages = [capture('home', anchor('walks')), capture('maps'), walks];
+    await load(pages);
+    equal(item('recheck-name').disabled, true);
+    rename('trails');
+    const preview = text('outcome');
+    await recheck(capture('home'), capture('maps', anchor('walks') + form('boatthanks')), walks);
+    contains('rechecked', 'home body links to walks: 1 → 0');
+    contains('rechecked', 'maps body links to walks: 0 → 1');
+    contains('rechecked', 'maps forms to walks: 0 → 1');
+    equal(/fictional|tourthanks|boatthanks/.test(text('rechecked')), false);
+    equal(text('outcome'), preview);
+    await recheck(...pages);
+    contains('rechecked', 'No change');
+    enter('new-name', 'walks');
+    item('try-draft').click();
+    item('try-publish').click();
+    equal(item('recheck-name').disabled, true);
+    equal(text('rechecked'), '');
+    contains('open-forms', 'thanks page');
+    contains('open-forms', 'both sets of records');
+  });
+  await test('Recheck a changed menu and a new source without displaying filter values', async () => {
+    const walks = capture('walks');
+    const page = capture('home', '', deep('walks', tags));
+    await load([page, walks]);
+    rename('trails');
+    await recheck(capture('home', '', deep('walks', '&amp;tag=blue#hill')), walks,
+      capture('guides', anchor('walks')));
+    contains('rechecked', 'home menu: check the query');
+    contains('rechecked', 'guides body links to walks: no baseline → 1');
+    equal(/blue|hill/.test(text('rechecked')), false);
+    await recheck(page, walks, capture('trails'));
+    contains('rechecked', 'trails conflicts with the proposed name trails');
+    await recheck(page);
+    contains('rechecked', 'Missing captures: walks');
+    await recheck(page, walks, walks);
+    contains('rechecked', 'Duplicate page walks');
+    await recheck(page, walks);
+    contains('rechecked', 'No change');
+    await load([capture('other')], 'home.html');
+    equal(text('rechecked'), '');
+    await recheck(page, walks);
+    contains('rechecked', 'No change');
+    item('undo-name').click();
+    equal(text('rechecked'), '');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

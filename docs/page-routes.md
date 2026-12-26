@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, sixth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, seventh round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -33,6 +33,27 @@ Use **Routes → Rehearse a rename** before changing a page name. This works on 
 3. Enter `trails` again. Read the warning before choosing **Try a new offline page here**. Check `https://example.org/?c=trails&l=en`. This bookmark still goes to `walks`. Select **Preview publishing the new page**. The same bookmark now goes directly to the replacement. Links updated during the earlier rename still point to `walks`.
 4. **Reset rehearsal** discards all proposed names and replacements. Loading a new published set or reloading the tool also clears the plan. No installation or configuration change is needed.
 
+### Recheck a preview before renaming
+
+[Claude asked](https://github.com/u5cms/u5cms/issues/664#issuecomment-8074886583) what should happen if another editor adds a link after you preview a rename. Compare fresh captures with the original set before you go ahead. If the work has changed, review it and preview again.
+
+1. Load three files with the homepage address `https://example.org/index.php?c=home&l=en`. Save `<main><a href="?c=walks">Walks</a></main>` as **home.html**, `<main>Maps</main>` as **maps.html** and `<main>Walks</main>` as **walks.html**. Preview `walks` → `trails` once. Only `home` links to `walks`.
+2. In a fresh set of files, leave **walks.html** alone. Replace **home.html** with `<main>Home</main>`. Put the following in **maps.html**.
+
+   ```html
+   <main>
+     <a href="?c=walks">Walks</a>
+     <form method="post" action="formsave.php?n=walks"></form>
+   </main>
+   ```
+
+3. Under **Fresh pages before the rename**, select all three fresh files. Choose **Recheck the preview**. The total is still one link. The report shows `home` going from 1 to 0 and `maps` from 0 to 1. It also shows a new form on `maps` that sends to `walks`. The original preview stays in place.
+4. Omit **maps.html** and repeat. You should see **Missing captures**. Add a **trails.html** containing `<main>Trails</main>` to the complete set to see a name conflict. If the change is intentional, load the full current set under **Load saved visitor pages** and make a new plan.
+
+Use the original filenames, in one language, including pages that had no links to the object. Include any new pages too. **No baseline** means a newly supplied page refers to the object. The checker cannot tell when the reference first appeared. It compares body links, the homepage menu and recognised form counts separately. For equal link counts it also checks query pairs and fragments. The built-in example has counts only.
+
+This check covers one proposed rename. Reset a longer rehearsal to try the first step alone. A match covers recognised references in the supplied files only. Captures cannot show every CMS dependency, identify the form behind a name, detect all edits or prevent later changes. [NG’s rehearsal](https://github.com/u5cms/u5cmsng/pull/5) reads the site’s own rows. V-NG reads saved visitor pages and never runs the rename.
+
 ### Forms already open
 
 A visitor starts filling in a form on `walks`. You rename the page to `trails`. Where will the answer go? Try [Claude’s open-form exercise](https://github.com/u5cms/u5cms/issues/664#issuecomment-8054781783) in **Rehearse a rename**. No test account or submission is needed.
@@ -43,6 +64,8 @@ A visitor starts filling in a form on `walks`. You rename the page to `trails`. 
 4. Choose **Reset rehearsal** to restore the original names. To check your own site, load public captures taken **before** the rename. If a target is missing from the captures, include its page before drawing conclusions. A missing capture alone tells you nothing about the database.
 
 The [rename operation](../u5admin/resource-rename.inc.php) moves existing form records. A form already in a tab keeps its original action. In [the V-NG save handler](../formsave.php), the source lookup uses the submitted name and excludes deleted resources. It does not require the source to be public. Disabling the source check, using a custom writer or requiring sign-in can change the outcome. A name match alone cannot confirm acceptance. On an isolated installation with mail disabled, use an invented answer and check **Form data** for the intended page before relying on the change.
+
+**Check both sets of records as well as the thanks page.** Suppose a walking tour moves from `walks` to `trails`. A boat booking takes over `walks`. Both forms have the same field names. An old tab still sends to `walks`. The V-NG handler [looks up that name](https://github.com/u5cms/u5cms/blob/37ab3dec84caac63ed5d10b9f5f614d5f60a527c/formsave.php#L31-L37) and [checks the submitted keys](https://github.com/u5cms/u5cms/blob/37ab3dec84caac63ed5d10b9f5f614d5f60a527c/formsave.php#L65-L72). If validation passes, the [ordinary insert](https://github.com/u5cms/u5cms/blob/37ab3dec84caac63ed5d10b9f5f614d5f60a527c/formsave.php#L163-L171) uses `n` from the action. The handler reads [`thanks` from the submitted form](https://github.com/u5cms/u5cms/blob/37ab3dec84caac63ed5d10b9f5f614d5f60a527c/formsave.php#L114-L129) and [uses it for the next page](https://github.com/u5cms/u5cms/blob/37ab3dec84caac63ed5d10b9f5f614d5f60a527c/formsave.php#L270-L277). The visitor could see the walking tour’s thanks page while the booking receives the answer. This is a reading of the ordinary save path. [NG tests the two records and the two destinations](https://github.com/u5cms/u5cmsng/blob/5d32d4b5ee6ea50b49e1a32e9cb0a974462c321c/tests/ng-rename-form-open.py) on its old-addresses branch. V-NG warns about the risk and leaves the handler unchanged.
 
 The checker counts default POST actions such as `formsave.php?n=walks&l=en` anywhere in each captured document, including hidden forms. It resolves a supplied base address and checks the site, directory, name and language. It ignores other endpoints, ambiguous names and other languages. Only the target name is kept for each recognised action. It never reads field values to make the comparison. Counts describe markup, not live tabs. Scripted submissions, button overrides, uploaded files and replies from the server are outside the preview. Forms do not add navigation routes.
 
@@ -108,6 +131,12 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the preview checks
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. All ten [Node.js checks](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0 in round seven. The four new cases exercise the controls with parsed examples. They cover a moved link and form, changed filters and fragments, name conflicts, incomplete or overlapping imports and one new form on the last of 10,000 pages.
+
+In a separate offline run, all 30 [HTML cases](../tests/page-routes.html) passed with simulated controls on Node.js 24.24.0 and lxml 6.1.1 for HTML parsing. That run excluded layout checks. Browser rendering, PHP submission and CMS database storage remain unverified in this round. No settings or stored pages change. Revert the round-seven commit to remove the recheck.
 
 ### Repeat the browser journey
 

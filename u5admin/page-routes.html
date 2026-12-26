@@ -21,6 +21,7 @@
   :focus-visible { outline: 3px solid Highlight; outline-offset: 2px }
   .columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem }
   output, .wrap { overflow-wrap: anywhere }
+  #rechecked { white-space: pre-line }
   dt { font-weight: bold }
   dd { margin: 0 0 .45rem }
 </style>
@@ -90,6 +91,12 @@
     <button type="button" id="try-publish">Preview publishing the new page</button>
     <button type="button" id="undo-name">Reset rehearsal</button>
     <p id="outcome" class="wrap" role="status"></p>
+    <h2>Check for changes before renaming</h2>
+    <p id="recheck-plan" class="wrap"></p>
+    <label for="before-pages">Fresh pages before the rename</label>
+    <input id="before-pages" type="file" accept=".htm,.html" multiple aria-describedby="recheck-plan">
+    <button type="button" id="recheck-name">Recheck the preview</button>
+    <p id="rechecked" class="wrap" role="status"></p>
     <h2>Bookmark destinations in this plan</h2>
     <p id="bookmarks" class="wrap"></p>
     <label for="bookmark">Check a visitor address in this language</label>
@@ -185,7 +192,8 @@ function formRisk(forms, plan) {
     const where = [...sources].map(([source, count]) => source + ' × ' + count).join(', ');
     let reason;
     if (!page) reason = 'No matching page in the captures.';
-    else if (plan.live.has(name)) reason = 'A replacement now owns this name.';
+    else if (plan.live.has(name)) reason = 'A replacement now owns this name. ' +
+      'A visitor could see the original thanks page even if the replacement receives the answer. Check both sets of records.';
     else if (plan.offline.has(name)) reason = 'An offline replacement may already match the form lookup.';
     else reason = 'With the standard source check, a missing name stops the save.';
     const moved = page ? ' The original is now ' + page.name + '.' : '';
@@ -326,7 +334,7 @@ function resetDraft() {
 let rehearsal, checkVersion = 0;
 function resetNames() {
   const live = new Map(site.names.map(name => [name, {name, first: name, former: new Set()}]));
-  rehearsal = {live, original: new Map(live), aliases: new Map(), offline: new Set()};
+  rehearsal = {live, original: new Map(live), aliases: new Map(), offline: new Set(), steps: 0};
   field('old-name').replaceChildren(...site.names.map(name => new Option(name, name)));
   field('old-name').value = site.names.find(n => n !== site.home) || site.home;
   if (live.has('walks')) field('old-name').value = 'walks';
@@ -422,6 +430,87 @@ function compareDetails(before, after) {
   return 'check the ' + part + ' of fresh link ' + first +
     ' to this page (' + changed + ' of ' + after.length + ' unmatched).';
 }
+
+// Before a real rename the files still have their original names. Compare
+// every source, including those with no links or forms in the first capture.
+function reviewSource(name, current, from) {
+  const changes = [], known = site.pages.has(name);
+  const label = (kind, before, after) => name + ' ' + kind + ' to ' + from + ': ' +
+    (known ? before : 'no baseline') + ' → ' + after + '.';
+  const count = names => names.filter(target => target === from).length;
+  for (const area of name === site.home ? ['body', 'menu'] : ['body']) {
+    const original = area === 'menu' ? site.menu : site.pages.get(name) || [];
+    const before = count(original), after = count(area === 'menu' ? current.menu : current.links);
+    if (before !== after) changes.push(label(area + ' links', before, after));
+    else if (before && site.details) {
+      const toPage = link => link.target === from;
+      const detail = compareDetails(site.details.get(name)[area].filter(toPage), current.details[area].filter(toPage));
+      if (detail) changes.push(name + ' ' + area + ': ' + detail);
+    }
+  }
+  const before = site.forms.get(from)?.get(name) || 0;
+  const after = count(current.details.posts);
+  if (before !== after) changes.push(label('forms', before, after));
+  return changes;
+}
+
+let recheckVersion = 0, loadingPages = false;
+function clearRecheck() {
+  recheckVersion++;
+  field('rechecked').textContent = '';
+}
+
+function showRecheck() {
+  clearRecheck();
+  field('before-pages').value = '';
+  const single = rehearsal.steps === 1;
+  field('recheck-name').disabled = field('before-pages').disabled = !single || loadingPages;
+  const plan = field('recheck-plan');
+  if (loadingPages) plan.textContent = 'Reading the published pages…';
+  else if (single) plan.textContent = 'For ' + rehearsal.renamed.first + ' → ' + rehearsal.renamed.name +
+    ', capture all the original pages again in the same language. Include any new pages. ' +
+    'This compares public copies only and cannot lock the site.';
+  else plan.textContent = 'Preview one rename to check whether another editor has changed the links or forms since your first capture. ' +
+    'For a longer plan, reset the rehearsal and preview the first step on its own.';
+}
+
+async function recheckName() {
+  if (field('recheck-name').disabled) return;
+  const version = ++recheckVersion, result = field('rechecked');
+  const {first: from, name: to} = rehearsal.renamed;
+  const seen = new Set(), findings = [];
+  result.textContent = 'Reading pages…';
+  try {
+    const files = [...field('before-pages').files];
+    if (!files.length) throw new Error('Choose fresh copies of all the original pages.');
+    for (const file of files) {
+      const name = fileName(file);
+      if (seen.has(name)) throw new Error('Duplicate page ' + name + '.');
+      seen.add(name);
+      const html = await file.text();
+      if (version !== recheckVersion) return;
+      const current = readPage(html, name, site);
+      if (name.toLowerCase() === to.toLowerCase()) {
+        findings.push(name + ' conflicts with the proposed name ' + to + '.');
+      }
+      findings.push(...reviewSource(name, current, from));
+    }
+    const missing = site.names.filter(name => !seen.has(name));
+    if (missing.length) findings.unshift('Recheck incomplete. Missing captures: ' + missing.join(', ') + '.');
+    if (findings.length) {
+      findings.push('Review these pages. Load the full current set and preview again before renaming.');
+    } else {
+      findings.push('No change to recognised links or form counts for ' + from + ' across ' +
+        seen.size + (seen.size === 1 ? ' page.' : ' pages.'));
+      if (!site.details) findings.push('The example checks counts only.');
+    }
+    result.textContent = findings.join('\n');
+  } catch (error) {
+    if (version === recheckVersion) result.textContent = 'Recheck incomplete. ' + error.message;
+  }
+}
+field('before-pages').addEventListener('change', clearRecheck);
+field('recheck-name').addEventListener('click', recheckName);
 
 // Follow the original form and its source independently. A former name
 // still deserves review after a replacement has taken over its bookmark.
@@ -523,6 +612,7 @@ field('checked-pages').addEventListener('change', clearCheck);
 function showNames() {
   clearCheck();
   field('checked-pages').value = '';
+  showRecheck();
   const {live, aliases, offline} = rehearsal;
   const target = field('new-name').value, old = field('old-name').value;
   const owner = aliases.get(target);
@@ -559,11 +649,13 @@ function showNames() {
 function rehearse(action) {
   showNames();
   if (field(action).disabled) return;
+  rehearsal.steps++;
   const {live, aliases, offline} = rehearsal;
   const old = field('old-name').value, name = field('new-name').value;
   let message;
   if (action === 'try-name') {
     const page = live.get(old);
+    rehearsal.renamed = page;
     live.delete(old);
     aliases.delete(name);
     page.former.add(old);
@@ -616,6 +708,9 @@ function useSite(address, pages, menu, label, details = null, posts = details ||
 
 field('load').addEventListener('click', async () => {
   const version = ++siteVersion;
+  loadingPages = true;
+  showRecheck();
+  clearCheck();
   try {
     const address = siteAddress(field('site').value), files = [...field('files').files];
     if (!files.length) throw new Error('Choose the published HTML files.');
@@ -630,10 +725,15 @@ field('load').addEventListener('click', async () => {
       details.set(name, page.details);
       if (name === address.home) menu = page.menu;
     }
+    loadingPages = false;
     useSite(address, pages, menu, address.url.host + address.directory.pathname, details);
     field('load-status').textContent = 'Loaded the published pages.';
   } catch (error) {
-    if (version === siteVersion) field('load-status').textContent = 'Could not load these pages. ' + error.message;
+    if (version === siteVersion) {
+      loadingPages = false;
+      showRecheck();
+      field('load-status').textContent = 'Could not load these pages. ' + error.message;
+    }
   }
 });
 

@@ -54,6 +54,7 @@ test('the original name follows a different path from the bookmark', () => {
   click('try-publish');
   assert.match(get('arrival').textContent, /Direct/);
   assert.match(report(), /replacement now owns/);
+  assert.match(report(), /thanks page.*both sets of records/);
   click('undo-name');
   assert.match(report(), /still match/);
   assert.equal(get('before').textContent, 'home → walks → maps');
@@ -159,4 +160,128 @@ test('check each form source even without links and keep counts separate on larg
   assert.match(compare(), /start expected 10000 to trails, found 9999.*maps expected 1 to trails, found 2/);
   posts.push('walks');
   assert.match(compare(), /start × 1 → walks/);
+});
+
+// Run both file pickers with the same parsed-page fixtures. The HTML suite
+// exercises readPage with actual markup, including two forms with the same field.
+function rehearsalChecker() {
+  const tool = checker();
+  const {context, get} = tool;
+  const address = 'https://example.org/index.php?c=home&l=en';
+  const site = context.siteAddress(address);
+  context.readPage = page => page;
+  function file(name, links = [], posts = [], menu = []) {
+    const parse = target => context.visitorLink('?c=' + target, site.url, site);
+    const details = {body: links.map(parse), menu: menu.map(parse), posts};
+    const targets = rows => rows.map(row => row.target);
+    return {name: name + '.html', text: async () =>
+      ({details, links: targets(details.body), menu: targets(details.menu)})};
+  }
+  function load(...files) {
+    get('site').value = address;
+    get('files').files = files;
+    return get('load').events.click();
+  }
+  function check(...files) {
+    get('before-pages').files = files;
+    get('before-pages').events.change();
+    return get('recheck-name').events.click();
+  }
+  return {...tool, file, load, check, result: () => get('rechecked').textContent};
+}
+
+test('find new sources and offsetting edits without replacing the preview', async () => {
+  const {click, file, load, check, result, get, report} = rehearsalChecker();
+  const walks = file('walks');
+  const baseline = [file('home', ['walks'], ['walks']), walks, file('maps')];
+  await load(...baseline);
+  assert.equal(get('recheck-name').disabled, true);
+  click('try-name', 'trails');
+  const preview = get('outcome').textContent, forms = report();
+  await check(file('home'), walks, file('maps', ['walks'], ['walks']));
+  assert.match(result(), /home body links to walks: 1 → 0/);
+  assert.match(result(), /maps body links to walks: 0 → 1/);
+  assert.match(result(), /home forms to walks: 1 → 0/);
+  assert.match(result(), /maps forms to walks: 0 → 1/);
+  await check(...baseline, file('guides', ['walks'], ['walks']));
+  assert.match(result(), /guides body links to walks: no baseline → 1/);
+  assert.match(result(), /guides forms to walks: no baseline → 1/);
+  assert.equal(get('outcome').textContent, preview);
+  assert.equal(report(), forms);
+  await check(...baseline);
+  assert.match(result(), /No change.*3 pages/);
+  click('try-name', 'paths');
+  assert.equal(result(), '');
+  assert.equal(get('recheck-name').disabled, true);
+});
+
+test('compare menu and body details, omit values and flag a newly occupied name', async () => {
+  const {click, file, load, check, result} = rehearsalChecker();
+  const walks = file('walks'), tag = 'walks&tag=red&tag=blue#hill';
+  const home = file('home', [tag, 'walks'], [], [tag]);
+  await load(home, walks);
+  click('try-name', 'trails');
+  await check(walks, file('home', ['walks', tag], [], [tag]));
+  assert.match(result(), /No change/);
+  await check(walks, file('home', ['walks', 'walks&tag=blue#hill'], [], [tag.replace('hill', 'lake')]));
+  assert.match(result(), /home body.*query of fresh link 2/);
+  assert.match(result(), /home menu.*fragment of fresh link 1/);
+  assert.doesNotMatch(result(), /blue|red|hill|lake/);
+  await check(walks, file('home', [tag, 'walks&c=other']));
+  assert.match(result(), /ambiguous address/);
+  assert.match(result(), /home menu links to walks: 1 → 0/);
+  await check(walks, home, file('Trails'));
+  assert.match(result(), /Trails.*conflicts with the proposed name trails/);
+  assert.doesNotMatch(result(), /No change/);
+});
+
+test('reject incomplete or duplicate captures and discard late reads', async () => {
+  const {click, file, load, check, get, result} = rehearsalChecker();
+  const home = file('home'), walks = file('walks');
+  await load(home, walks);
+  click('try-name', 'trails');
+  await check(home);
+  assert.match(result(), /Missing captures: walks/);
+  await check(home, walks, walks);
+  assert.match(result(), /Duplicate page walks/);
+  await check(home, walks, file('bad name'));
+  assert.match(result(), /Name each file/);
+  await check({name: 'home.html', text: async () => { throw new Error('Read failed'); }}, walks);
+  assert.match(result(), /incomplete.*Read failed/);
+  const pending = check(file('home', ['walks']), walks);
+  await check(home, walks);
+  await pending;
+  assert.match(result(), /No change/);
+  const late = check(home, walks);
+  click('undo-name');
+  await late;
+  assert.equal(result(), '');
+  assert.equal(get('before-pages').disabled, true);
+  click('try-name', 'paths');
+  await check(home, walks);
+  get('before-pages').events.change();
+  assert.equal(result(), '');
+  await check(home, walks);
+  const invalid = load(walks);
+  assert.equal(result(), '');
+  await invalid;
+  assert.match(get('load-status').textContent, /Could not load/);
+  assert.equal(result(), '');
+  const obsolete = check(home, walks);
+  await load(walks);
+  await obsolete;
+  assert.equal(result(), '');
+  await load(home, walks);
+  assert.equal(get('recheck-name').disabled, true);
+});
+
+test('recheck every original page even when only the last one gains a form', async () => {
+  const {click, file, load, check, result} = rehearsalChecker();
+  const pages = [file('home'), file('walks')];
+  for (let n = 2; n < 10000; n++) pages.push(file('page' + n));
+  await load(...pages);
+  click('try-name', 'trails');
+  pages[9999] = file('page9999', [], ['walks']);
+  await check(...pages);
+  assert.match(result(), /page9999 forms to walks: 0 → 1/);
 });
