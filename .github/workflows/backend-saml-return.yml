@@ -34,3 +34,4 @@ jobs:
           U5_TEST_PHP=php node tests/backend-saml-return-url.cjs
           U5_TEST_PHP=php node tests/login-return-corpus.cjs
           php tests/login-host-regression.php
+          python3 tests/backend-saml-failures.py
