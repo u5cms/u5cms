@@ -50,56 +50,6 @@ Create the `loggedout` page, or choose an existing public destination. Check tha
 
 Activation is a nonempty `$u5samlsalt`. The mock option must remain `'no'` in a real installation. On an OIDC-capable branch, disable OIDC before selecting SAML.
 
-## Return to the site after a SAML failure
-
-The browser returns silently to the public home page after a SAML error.
-The bridge handles local failures before it completes a login. The service
-provider (SP) processes responses on a separate request. **Configure both
-sides**, including for installations that use SAML only in the editor.
-
-1. Check that the home page is public and stays on the same site and stage.
-   It must allow a signed-out visit without starting another login. Leave
-   the access rules on protected content in place.
-2. Install the release's [handler](../saml/error.inc.php) as a read-only file
-   named `u5cms-error.inc.php` beside the private SP configuration, outside the
-   web root. Use one verified copy per shared configuration. Keep the previous
-   configuration and handler together for rollback.
-3. In the active SimpleSAMLphp 2.5 configuration, load the file and set the
-   following values after building `$config` and before returning it. Review
-   existing callbacks first. Apply this example only to an SP configuration
-   dedicated to u5CMS browser logins and sign-outs.
-
-```php
-require_once __DIR__ . '/u5cms-error.inc.php';
-$config['errors.show_function'] = [U5SamlFailure::class, 'show'];
-$config['showerrors'] = false;
-$config['errorreporting'] = false;
-```
-
-The SP logs the failure before invoking the callback. The callback replaces
-the error response with a 303 and an empty body. A POST becomes a fresh GET.
-The target is a local path, normally `/`. For a site under `/news/`, expose
-the bridge and SP under `/news/saml/` and `/news/simplesaml/`. The handler
-recognises ordinary directory segments in the server's `SCRIPT_NAME`.
-Check the effective mount after any alias or proxy rewrite. Do not share
-one callback origin between sites with different public origins.
-
-Run `python3 tests/backend-saml-failures.py` with PHP on the path. Then check
-the real SP on a test site. Cancel a login, use a test provider to return an
-unmet authentication requirement and exercise an expired request. Verify a
-single local return without diagnostic text, query parameters, a new CMS
-identity or another login. Confirm that a successful login still reaches
-the requested page and that a normal logout keeps its configured destination.
-A return home alone does not prove a successful single logout.
-
-A failure before the SP configuration loads cannot invoke this callback.
-Keep PHP error display off and provide a web-server error response for the
-dedicated browser paths on sites that require this additional protection.
-Keep metadata, machine endpoints and unrelated applications separate.
-Do not change validation, sessions or the identity provider's own pages.
-For rollback, restore the matched private configuration and handler before
-removing any code on which they depend.
-
 ## 4. Verify before admitting users
 
 | Check | Required result |
