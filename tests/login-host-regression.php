@@ -31,7 +31,7 @@ foreach (array('loginsave.php','u5admin/loginsave.php','saml/login.php','u5sys._
     }
     if (!$started || $depth!==0) throw new RuntimeException('Incomplete redirect guard in '.$path);
     foreach ($cases as list($host,$url,$expected)) {
-        $code='require '.var_export($root.'/vendor/autoload.php',true).';$_GET=array("u"=>'.var_export($url,true).');$_SERVER=array("HTTP_HOST"=>'.var_export($host,true).',"SERVER_PORT"=>443);'.$block.'echo "ALLOWED";';
+        $code='require '.var_export($root.'/saml/error.inc.php',true).';require '.var_export($root.'/vendor/autoload.php',true).';$_GET=array("u"=>'.var_export($url,true).');$_SERVER=array("HTTP_HOST"=>'.var_export($host,true).',"SERVER_PORT"=>443);'.$block.'echo "ALLOWED";';
         $args=array(PHP_BINARY);
         $args=array_merge($args,array('-r',$code));
         $process=proc_open($args,array(1=>array('pipe','w'),2=>array('pipe','w')),$pipes);
