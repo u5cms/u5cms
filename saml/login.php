@@ -88,12 +88,13 @@ try {
          */
         $samlattribs = array();
         foreach($attributes as $xkey => $xval){
-            if (!is_array($xval) || !isset($xval[0]) || !is_scalar($xval[0])) {
+            if (!is_array($xval) || (isset($xval[0]) && !is_scalar($xval[0]))) {
                 continue;
             }
             $iz = strrpos($xkey, "/") + 1;
             $key = substr($xkey, $iz, 9999);
-            $samlattribs[$key] = $xval[0];
+            // An explicitly empty attribute clears its previous cookie.
+            $samlattribs[$key] = $xval[0] ?? '';
         }
     } else {
         $samlattribs = array(
