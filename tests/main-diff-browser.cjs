@@ -31,13 +31,6 @@ const {launchBrowser}=require('./browser-runtime.cjs');
   for(const endpoint of ['loginsave.php','u5admin/loginsave.php','saml/login.php','u5sys._login.php']) {
    for(const [host,target] of [['fass.example','https://fa\u00df.example/path'],['xn--fa-hia.example','https://fass.example/path']]) {
     const denied=await context.request.post(base+'/'+endpoint+'?u='+encodeURIComponent(target),{headers:{Host:host},form:{u:'auditadmin',p:fixturePassword},maxRedirects:0});
-    if(endpoint==='saml/login.php') {
-     equal(denied.status(),303,'SAML rejects the distinct IDN host with a local redirect');
-     equal(denied.headers().location,'/','SAML returns only to the local home page');
-     equal(await denied.text(),'','SAML rejects the target without a message');
-     equal(denied.headers()['referrer-policy'],'no-referrer','the rejected URL stays private');
-     continue;
-    }
     verify((await denied.text()).includes('Redirect to a different domain is not allowed.'),endpoint+' rejects a distinct IDN host: '+denied.status()+' '+(await denied.text()).slice(0,400));
     verify(!denied.headers().location,endpoint+' publishes no cross-domain Location');
    }
