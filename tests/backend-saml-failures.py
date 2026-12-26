@@ -39,7 +39,11 @@ class Simple {
     public function getAttributes() {
         if (isset($_GET['empty'])) return [];
         if (isset($_GET['bad'])) return ['urn/invalid;name'=>['value'], 'urn/emailaddress'=>['reader@example.org']];
-        return ['urn/emailaddress'=>['reader@example.org']];
+        $attrs = ['urn/emailaddress'=>['reader@example.org']];
+        if (isset($_GET['optional'])) {
+            $attrs['urn/optional'] = $_GET['optional'] === 'empty' ? [] : ['first','second'];
+        }
+        return $attrs;
     }
     public function isAuthenticated() { throw new \RuntimeException('status'); }
     public function logout($params) {
@@ -116,6 +120,16 @@ def exercise(port, prefix):
         assert request('')[2] == b'Public home'
     status, headers, body = request('saml/login.php?u=article')
     assert status == 200 and b'../loginsave.php?u=article' in body and 'Set-Cookie' in headers
+    assert not any(c.startswith('u5samloptional=') for c in headers.get_all('Set-Cookie'))
+    for variant in ('empty', 'multi'):
+        status, headers, body = request('saml/login.php?optional=' + variant + '&u=article')
+        assert status == 200 and b'../loginsave.php?u=article' in body
+        cookies = [c for c in headers.get_all('Set-Cookie') if c.startswith('u5samloptional=')]
+        assert len(cookies) == 1
+        if variant == 'empty':
+            assert 'Max-Age=0' in cookies[0]
+        else:
+            assert cookies[0].startswith('u5samloptional=first;')
     status, headers, body = request('saml/login.php?enrol=1&u=article%3Fl%3Dfr')
     assert status == 200 and b'autointranetenroll.php?k=' in body and 'Set-Cookie' in headers
     assert b'../loginsave.php?u=article%3Fl%3Dfr' in body
