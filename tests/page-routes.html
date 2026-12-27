@@ -506,6 +506,36 @@ async function test(name, check) {
     item('undo-name').click();
     equal(text('rechecked'), '');
   });
+  await test('An earlier link survives the rename and can disappear on the way back', async () => {
+    const early = deep('trails', tags), original = capture('home', anchor('walks') + early);
+    const walks = capture('walks');
+    await load([original, walks, capture('maps', early)]);
+    enter('new-name', 'trails');
+    contains('impact', 'Already naming trails: home body × 1, maps body × 1');
+    rename('trails');
+    await recheck(original, walks, capture('maps'));
+    contains('rechecked', 'maps body links to trails: 1 → 0');
+    await inspectLinks(capture('home', early + anchor('trails')));
+    contains('checked', 'Missing captures: maps');
+    await inspectLinks(capture('home', early + anchor('trails')), capture('maps', early));
+    contains('checked', 'Link counts match');
+    contains('checked', 'home body: 1 already named trails. First matching address at fresh link 1');
+    equal(/red|blue|hill/.test(text('checked')), false);
+    rename('walks');
+    await inspectLinks(capture('home', anchor('walks') + deep('walks', tags)), capture('maps', early));
+    contains('checked', 'expected 1 to trails, found 0');
+    await inspectLinks(original, capture('maps', early));
+    contains('checked', 'Link counts match');
+  });
+  await test('Identical details give no evidence of which link moved', async () => {
+    await load([capture('home', anchor('walks') + anchor('trails')), capture('walks')]);
+    rename('trails');
+    await inspectLinks(capture('home', anchor('trails')));
+    contains('checked', 'expected 2 to trails, found 1');
+    await inspectLinks(capture('home', anchor('trails') + anchor('trails')));
+    contains('checked', 'cannot tell these links apart');
+    equal(text('checked').includes('Link counts match'), false);
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

@@ -4,7 +4,9 @@ V-NG is an experimental branch based on the V17 responsive renderer. Open **Rout
 
 [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
 
-**New in round seven.** [Recheck a preview before renaming](docs/page-routes.md#recheck-a-preview-before-renaming). If another editor moves a link from `home` to `maps`, the total stays the same. The checker names both pages and shows what changed. It also flags new form actions, missing captures and a page that has taken the proposed name. It cannot lock the site or verify a save.
+**New in round eight.** [Which links already used the new name?](docs/page-routes.md#which-links-already-used-the-new-name) If a page linked to both `walks` and `trails` before a rename, one surviving link to `trails` can hide a loss. Routes now checks for both, flags identical addresses and compares the two names separately if you rename back.
+
+- [Recheck a preview before renaming](docs/page-routes.md#recheck-a-preview-before-renaming). If another editor moves a link from `home` to `maps`, the total stays the same. The checker names both pages and shows what changed. It also flags new form actions, missing captures and a page that has taken the proposed name. It cannot lock the site or verify a save.
 
 - [Rehearse a rename](docs/page-routes.md#rehearse-a-rename) and check how it could affect [forms already open](docs/page-routes.md#forms-already-open).
 - After renaming, check fresh copies for [stale form actions](docs/page-routes.md#check-fresh-forms) and [lost filters or fragments](docs/page-routes.md#try-a-missing-filter). Compare the [final bookmark address](docs/page-routes.md#check-where-an-old-bookmark-lands) with the preview.

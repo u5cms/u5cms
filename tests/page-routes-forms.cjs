@@ -285,3 +285,126 @@ test('recheck every original page even when only the last one gains a form', asy
   await check(...pages);
   assert.match(result(), /page9999 forms to walks: 0 → 1/);
 });
+
+function linkChecker() {
+  const tool = rehearsalChecker();
+  const {get} = tool;
+  async function inspect(...files) {
+    get('checked-pages').files = files;
+    get('checked-pages').events.change();
+    await get('check-links').events.click();
+    return get('checked').textContent;
+  }
+  return {...tool, inspect};
+}
+
+test('keep both sets of links when the proposed name already occurs, even after reordering', async () => {
+  const {file, load, click, get, inspect} = linkChecker();
+  const old = 'walks&tag=red&tag=blue#hill', moved = old.replace('walks', 'trails');
+  const early = 'trails&tag=blue&tag=red#hill';
+  await load(file('home', [old, early], [], [early]), file('walks', [early]), file('maps', [early]));
+  get('new-name').value = 'trails';
+  get('new-name').events.input();
+  assert.match(get('impact').textContent, /Already naming trails: home body × 1, home menu × 1, walks body × 1, maps body × 1/);
+  click('try-name');
+  assert.match(get('outcome').textContent, /Already naming trails/);
+  const home = file('home', [early, moved], [], [early]), self = file('trails', [early]);
+  assert.match(await inspect(home, self), /Missing captures: maps/);
+  const report = await inspect(home, self, file('maps', [early]));
+  assert.match(report, /Sources checked for trails: 3.*Link counts match/);
+  assert.match(report, /home body.*already named trails.*fresh link 1/);
+  assert.match(report, /home menu.*already named trails/);
+  assert.match(report, /trails body.*already named trails/);
+  assert.doesNotMatch(report, /red|blue|hill/);
+});
+
+test('a surviving early link must never stand in for a lost rewrite', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  await load(file('home', ['walks', 'trails']), file('walks'));
+  click('try-name', 'trails');
+  const lost = await inspect(file('home', ['trails']));
+  assert.match(lost, /expected 2 to trails, found 1/);
+  assert.doesNotMatch(lost, /Link counts match|fresh link/);
+  const both = await inspect(file('home', ['trails', 'trails']));
+  assert.match(both, /home body.*cannot tell.*apart/);
+  assert.doesNotMatch(both, /Link counts match|fresh link 1/);
+  assert.match(await inspect(file('home', ['trails', 'trails&c=other'])), /ambiguous address/);
+  const changed = await inspect(file('home', ['trails', 'trails#private']));
+  assert.match(changed, /check the fragment/);
+  assert.doesNotMatch(changed, /private|already named/);
+});
+
+test('recheck both names and detect a rename back that takes the earlier link with it', async () => {
+  const {file, load, click, check, result, get, inspect} = linkChecker();
+  const home = file('home', ['walks', 'trails#east']), walks = file('walks');
+  await load(home, walks);
+  click('try-name', 'trails');
+  await check(walks, file('home', ['walks', 'trails#west']), file('maps', [], [], ['trails']));
+  assert.match(result(), /home body.*fragment.*trails/);
+  assert.doesNotMatch(result(), /east|west|maps menu/);
+  await check(walks, home, file('guides', ['trails']));
+  assert.match(result(), /guides body links to trails: no baseline → 1/);
+  click('try-name', 'walks');
+  const swept = await inspect(file('home', ['walks', 'walks#east']));
+  assert.match(swept, /expected 1 to walks, found 2/);
+  assert.match(swept, /expected 1 to trails, found 0/);
+  assert.match(await inspect(home), /Link counts match/);
+  const pending = inspect(home);
+  click('undo-name');
+  await pending;
+  assert.equal(get('checked').textContent, '');
+  click('try-name', 'paths');
+  assert.doesNotMatch(get('outcome').textContent, /trails/);
+});
+
+test('report the last of 10,000 links and bound the result even when all are early', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  const many = Array(9999).fill('walks');
+  await load(file('home', [...many, 'trails#hill']), file('walks'), file('maps', Array(10000).fill('trails')));
+  click('try-name', 'trails');
+  const report = await inspect(file('home', [...many.fill('trails'), 'trails#hill']), file('maps', Array(10000).fill('trails')));
+  assert.match(report, /home body.*fresh link 10000/);
+  assert.match(report, /maps body.*10000/);
+  assert.ok(report.length < 600);
+  click('try-name', 'paths');
+  assert.match(await inspect(file('home', Array(9999).fill('paths'))), /longer plan/);
+});
+
+test('keep the two names separate on return, even with the right totals', async () => {
+  const {file, load, click, get, inspect, check, result} = linkChecker();
+  const home = file('home', ['maps', 'walks#north', 'trails#south']);
+  const maps = file('maps'), walks = file('walks');
+  await load(home, maps, walks);
+  click('try-name', 'trails');
+  await check(home, walks, file('maps', [], ['trails']));
+  assert.match(result(), /maps forms to trails: 0 → 1/);
+  const moved = file('home', ['maps', 'trails#south', 'trails#north']);
+  assert.match(await inspect(moved), /fresh link 1.*original link 3/);
+  assert.match(await inspect(moved, moved), /Duplicate page home/);
+  assert.match(await inspect(home), /still links to walks/);
+  get('new-name').value = 'walks';
+  get('new-name').events.input();
+  assert.match(get('impact').textContent, /already named trails/);
+  click('try-name');
+  const swapped = await inspect(file('home', ['maps', 'trails#north', 'walks#south']));
+  assert.match(swapped, /to walks: check the fragment.*to trails: check the fragment/);
+  assert.doesNotMatch(swapped, /north|south|Link counts match/);
+  await load(file('home', ['walks']), walks);
+  click('try-name', 'trails');
+  assert.doesNotMatch(get('outcome').textContent, /Already naming/);
+  assert.match(await inspect(file('home', ['trails'])), /Link counts match/);
+});
+
+test('the example positions refer to the same address even with several earlier links', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  const walks = file('walks');
+  await load(file('home', ['trails#one', 'walks', 'trails#two']), walks);
+  click('try-name', 'trails');
+  const fresh = file('home', ['trails#two', 'trails', 'trails#one']);
+  assert.match(await inspect(fresh), /2 already named trails.*fresh link 3.*original link 1/);
+  await load(file('home', ['trails#one', 'walks#two', 'trails#two']), walks);
+  click('try-name', 'trails');
+  const ambiguous = await inspect(file('home', ['trails#two', 'trails#two', 'trails#one']));
+  assert.match(ambiguous, /cannot tell.*original link 3/);
+  assert.doesNotMatch(ambiguous, /fresh link/);
+});
