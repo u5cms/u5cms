@@ -86,6 +86,32 @@ const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browse
         passed('A saved search destination with no remaining match stays at the top without an exception');
         assert.equal(fs.existsSync(watermark)?fs.readFileSync(watermark,'utf8'):null,before);
         passed('A named update leaves the last completed full-rebuild watermark unchanged');
+        // Each standard layout uses the same image. Focus must return to the exact occurrence.
+        for (const [mobile,width] of [['off',1200],['on',390]]) {
+            await page.setViewportSize({width,height:800});
+            await page.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+mobile);
+            await page.waitForFunction(()=>getComputedStyle(document.documentElement).opacity==='1');
+            assert.equal(await page.getByText('Map caption',{exact:true}).count(),6);
+            const buttons=page.getByRole('button',{name:'Workshop map',exact:true});
+            assert.equal(await buttons.count(),6);
+            await buttons.first().focus();
+            for (let index=0;index<6;index++) {
+                if (index) await page.keyboard.press('Tab');
+                const button=buttons.nth(index);
+                assert.ok(await button.evaluate(b=>b===document.activeElement && b.type==='button' && b.tabIndex===0));
+                if (index%3===2) await button.locator('img').click();
+                else await page.keyboard.press(index%3===0?'Enter':'Space');
+                const dialog=page.locator('.fancybox-container');
+                await dialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+                assert.equal(await dialog.count(),1);
+                assert.match(await dialog.locator('.fancybox-caption').textContent(),/North entrance/);
+                if (index%3===2) await dialog.locator('[data-fancybox-close]:visible').first().click();
+                else await page.keyboard.press('Escape');
+                await dialog.waitFor({state:'detached',timeout:5000});
+                assert.ok(await button.evaluate(b=>b===document.activeElement));
+            }
+            passed('Standard images open by keyboard or click and regain focus in the '+(mobile==='on'?'mobile':'desktop')+' view');
+        }
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'content-observations.json'),JSON.stringify({checks:observations.length,cases:observations},null,2));
     } finally {await context.close();await browser.close();}
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});

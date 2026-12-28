@@ -42,11 +42,19 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         foreach (['bob@example.org', 'charlie@example.org'] as $email) {
             mysql_query("INSERT INTO accounts(email,pw,accadmin) SELECT '$email',pw,0 FROM accounts WHERE id=1");
         }
+        mkdir('r/workshopmap');
+        $map = imagecreatetruecolor(160, 90);
+        if (!imagejpeg($map, 'r/workshopmap/workshopmap_de.jpg')) throw new RuntimeException('Cannot create test image');
+        if (!mysql_query("INSERT INTO resources (name,typ,content_1,content_2,title_1,title_2,desc_1,desc_2,logins,lastmut)
+            VALUES ('workshopmap','i','North entrance','North entrance','Workshop map','Workshop map','Map caption','Map caption','',UNIX_TIMESTAMP())"))
+            throw new RuntimeException(mysql_error());
     """
     subprocess.run(php+['-r',setup],cwd=site,check=True,stdout=subprocess.DEVNULL)
     lesson = "[[[[A small workshop]]]]\nUse [b]precise words[/] and [i]short sentences[/].\n[[[Reusable content]]]\n[$$$:docfragment]\n[Open the fragment:docfragment]\n[h:]<p id=\"literal-markers\">&#91;b&#93;Keep these markers&#91;/&#93;</p><section id=\"included-html\">[$$$:docfragment]</section>[:h]"
     form = "[fo:]\n[fi:]\n[le:]Workshop registration[:le]\n[h:]\n<input type=\"hidden\" name=\"thanks\" value=\"documentationSaved()\">\n<input type=\"hidden\" name=\"in2my\" value=\"off\">\n<input type=\"hidden\" name=\"em2cu\" value=\"off\">\n<input type=\"hidden\" name=\"em2me\" value=\"off\">\n<label for=\"participant\">Your name</label><input id=\"participant\" name=\"participant_mandatory\">\n<button type=\"submit\">Register for the workshop</button>\n<p id=\"submission-status\"></p>\n<script>function documentationSaved(){document.getElementById('submission-status').textContent='Your registration was saved.';}</script>\n[:h]\n[:fi]\n[:fo]"
     pages={'doclesson':['First-language version.',lesson], 'docfragment':['A reusable opening.','A reusable opening.'], 'docfallback':['Fallback text from the first language.',''], 'docform':[form,form], 'docsearch':['A search exercise.','The atlasquartz workshop begins here.']}
+    maps = '\n'.join('[' + ':' * count + 'workshopmap]' for count in range(6))
+    pages['docimagezoom'] = [maps, maps]
     # Run each exercise from the same page sources that readers copy from the handbook.
     example_pages = {}
     for guide in ('dat.md', 'dat/parameters.md', 'forms/survey-results.md', 'forms/manage-entries.md', 'forms/multipage-surveys.md',

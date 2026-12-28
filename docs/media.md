@@ -6,7 +6,7 @@
 
 Upload a picture or PDF once, give it an object name, then use that name in any page that needs it. The resource list's **U** opens the file upload and **M** opens its metadata. The page source controls where the resource appears.
 
-**For** editors who can create media objects and edit a referring page. **Version** u5CMS 12.10.5. The examples use an RGB JPEG and a PDF, both usable on the maintained development branches.
+**For** editors who can create media objects and edit a referring page. **Version** u5CMS 12.10.5 and later. The keyboard check below applies to the development version of Classic with standard image buttons. The examples use an RGB JPEG and a PDF, both usable on the maintained development branches.
 
 ## Add a picture with enlargement
 
@@ -20,6 +20,10 @@ Upload a picture or PDF once, give it an object name, then use that name in any 
    ```
 
 5. Open the saved page using the editor's **letter P**. The standard template centres the large picture with its short caption. Select the picture to see the enlarged version. The image's alternative text should still make sense to someone who cannot see it.
+
+### Check keyboard access
+
+Press **Tab** until the picture has focus. Use **Enter** or **Space** to enlarge it. Press **Escape** to return to the same picture. If the page uses a picture more than once, check that the next **Tab** continues from the copy you opened.
 
 ## Link a PDF
 

@@ -213,11 +213,17 @@ function render($stringa) {
                     $title = '';
                     if (def($row_a['content_1'], $row_a['content_2'], $row_a['content_3'], $row_a['content_4'], $row_a['content_5']) != '') $title = 'data-caption="' . rawurlencode(render(def($row_a['content_1'], $row_a['content_2'], $row_a['content_3'], $row_a['content_4'], $row_a['content_5']))) . '"';
 
-                    $alt = '';
-                    if (def($row_a['title_1'], $row_a['title_2'], $row_a['title_3'], $row_a['title_4'], $row_a['title_5']) != '') $alt = 'alt="' . ehtml(def($row_a['title_1'], $row_a['title_2'], $row_a['title_3'], $row_a['title_4'], $row_a['title_5'])) . '"';
-
+                    $altText = def($row_a['title_1'], $row_a['title_2'], $row_a['title_3'], $row_a['title_4'], $row_a['title_5']);
+                    $zoomTitle = ehtml(def($czoom_1, $czoom_2, $czoom_3, $czoom_4, $czoom_5));
+                    $alt = 'alt="' . ($altText != '' ? ehtml($altText) : $zoomTitle) . '"';
 
                     require('getfile.inc.php');
+
+                    // Fancybox restores focus to the element that opened this particular image.
+                    $zoomFile = 'r/' . $row_a['name'] . '/' . def($file_1, $file_2, $file_3, $file_4, $file_5);
+                    $zoomUrl = 'thumb.php?h=' . $zoomedimg_h . '&w=' . $zoomedimg_w . '&t=' . @filemtime($zoomFile) . '&f=' . $zoomFile;
+                    $zoomButton = '<button type="button" aria-haspopup="dialog" data-fancybox data-src="' . ehtml($zoomUrl) . '" ' . $title .
+                        ' style="display:block;width:100%;padding:0;border:0;margin:0;background:none;font:inherit;cursor:pointer">';
 
                     if (str_replace('[:::::', '', $stringa[$i]) != $stringa[$i]) {
 
@@ -228,9 +234,9 @@ function render($stringa) {
                         }
 
                         $stringa[$i] = '<dl style="width:'.$largeimg_w.'px" class="imgBoxCenter dlCenterLarge">
-                            <dt '.$title.' data-fancybox href="thumb.php?h='.$zoomedimg_h.'&w='.$zoomedimg_w.'&t='.@filemtime('r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5)).'&f=r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'">
-                            <img title="'.def($czoom_1,$czoom_2,$czoom_3,$czoom_4,$czoom_5).'" width="'.$largeimg_w.'" src="'.$jpgsrc.'" '.$alt.' />
-                            </dt>
+                            <dt>'.$zoomButton.'
+                            <img title="'.$zoomTitle.'" width="'.$largeimg_w.'" src="'.$jpgsrc.'" '.$alt.' />
+                            </button></dt>
                             <dd>' . render(def($row_a['desc_1'], $row_a['desc_2'], $row_a['desc_3'], $row_a['desc_4'], $row_a['desc_5'])) .'</dd>
                             </dl>
 ';
@@ -243,9 +249,9 @@ function render($stringa) {
                         }
 
                         $stringa[$i] = '<dl style="width:'.$largeimg_w.'px" class="imgBoxRight dlCenterLarge">
-                            <dt '.$title.' data-fancybox href="thumb.php?h='.$zoomedimg_h.'&w='.$zoomedimg_w.'&t='.@filemtime('r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5)).'&f=r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'">
-                            <img title="'.def($czoom_1,$czoom_2,$czoom_3,$czoom_4,$czoom_5).'" width="'.$largeimg_w.'" src="'.$jpgsrc.'" '.$alt.' />
-                            </dt>
+                            <dt>'.$zoomButton.'
+                            <img title="'.$zoomTitle.'" width="'.$largeimg_w.'" src="'.$jpgsrc.'" '.$alt.' />
+                            </button></dt>
                             <dd>' . render(def($row_a['desc_1'], $row_a['desc_2'], $row_a['desc_3'], $row_a['desc_4'], $row_a['desc_5'])) .'</dd>
                             </dl>
 ';
@@ -258,9 +264,9 @@ function render($stringa) {
                         }
 
                         $stringa[$i] = '<dl style="width:'.$smallimgC_w.'px" class="imgBoxCenter dlCenterSmall">
-                            <dt '.$title.' data-fancybox href="thumb.php?h='.$zoomedimg_h.'&w='.$zoomedimg_w.'&t='.@filemtime('r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5)).'&f=r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'">
-                            <img title="'.def($czoom_1,$czoom_2,$czoom_3,$czoom_4,$czoom_5).'" width="'.$smallimgC_w.'" src="'.$jpgsrc.'" '.$alt.' />
-                            </dt>
+                            <dt>'.$zoomButton.'
+                            <img title="'.$zoomTitle.'" width="'.$smallimgC_w.'" src="'.$jpgsrc.'" '.$alt.' />
+                            </button></dt>
                             <dd>' . render(def($row_a['desc_1'], $row_a['desc_2'], $row_a['desc_3'], $row_a['desc_4'], $row_a['desc_5'])) .'</dd>
                             </dl>
 ';
@@ -273,9 +279,9 @@ function render($stringa) {
                         }
 
                         $stringa[$i] = '<dl style="width:'.$smallimgR_w.'px" class="imgBoxRight dlRightSmall">
-                            <dt '.$title.' data-fancybox href="thumb.php?h='.$zoomedimg_h.'&w='.$zoomedimg_w.'&t='.@filemtime('r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5)).'&f=r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'">
-                            <img title="'.def($czoom_1,$czoom_2,$czoom_3,$czoom_4,$czoom_5).'" width="'.$smallimgR_w.'" src="'.$jpgsrc.'" '.$alt.' />
-                            </dt>
+                            <dt>'.$zoomButton.'
+                            <img title="'.$zoomTitle.'" width="'.$smallimgR_w.'" src="'.$jpgsrc.'" '.$alt.' />
+                            </button></dt>
                             <dd>' . render(def($row_a['desc_1'], $row_a['desc_2'], $row_a['desc_3'], $row_a['desc_4'], $row_a['desc_5'])) .'</dd>
                             </dl>
 ';
@@ -288,9 +294,9 @@ function render($stringa) {
                         }
 
                         $stringa[$i] = '<dl style="width:'.$largeimg_w.'px" class="imgBoxLeft dlCenterLarge">
-                            <dt '.$title.' data-fancybox href="thumb.php?h='.$zoomedimg_h.'&w='.$zoomedimg_w.'&t='.@filemtime('r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5)).'&f=r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'">
-                            <img title="'.def($czoom_1,$czoom_2,$czoom_3,$czoom_4,$czoom_5).'" width="'.$largeimg_w.'" src="'.$jpgsrc.'" '.$alt.' />
-                            </dt>
+                            <dt>'.$zoomButton.'
+                            <img title="'.$zoomTitle.'" width="'.$largeimg_w.'" src="'.$jpgsrc.'" '.$alt.' />
+                            </button></dt>
                             <dd>' . render(def($row_a['desc_1'], $row_a['desc_2'], $row_a['desc_3'], $row_a['desc_4'], $row_a['desc_5'])) .'</dd>
                             </dl>
 ';
@@ -302,9 +308,9 @@ function render($stringa) {
                         }
 
                         $stringa[$i] = '<dl style="width:'.$smallimgL_w.'px" class="imgBoxLeft dlLeftSmall">
-                            <dt '.$title.' data-fancybox href="thumb.php?h='.$zoomedimg_h.'&w='.$zoomedimg_w.'&t='.@filemtime('r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5)).'&f=r/'.$row_a['name'].'/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'">
-                            <img title="'.def($czoom_1,$czoom_2,$czoom_3,$czoom_4,$czoom_5).'" width="'.$smallimgL_w.'" src="'.$jpgsrc.'" '.$alt.' />
-                            </dt>
+                            <dt>'.$zoomButton.'
+                            <img title="'.$zoomTitle.'" width="'.$smallimgL_w.'" src="'.$jpgsrc.'" '.$alt.' />
+                            </button></dt>
                             <dd>' . render(def($row_a['desc_1'], $row_a['desc_2'], $row_a['desc_3'], $row_a['desc_4'], $row_a['desc_5'])) .'</dd>
                             </dl>
 ';
