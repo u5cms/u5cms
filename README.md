@@ -4,7 +4,9 @@ V-NG is an experimental branch based on the V17 responsive renderer. Open **Rout
 
 [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
 
-**New in round eight.** [Which links already used the new name?](docs/page-routes.md#which-links-already-used-the-new-name) If a page linked to both `walks` and `trails` before a rename, one surviving link to `trails` can hide a loss. Routes now checks for both, flags identical addresses and compares the two names separately if you rename back.
+**New in round nine.** [Check the text of a link after a rename](docs/page-routes.md#check-the-text-of-a-link-after-a-rename). Two links can end up at the same address. Change the words on just one and Routes shows how many still use the original wording. Move a paragraph or add a third link to see where to look in each copy. Positions cannot tell you which link came first.
+
+- [Which links already used the new name?](docs/page-routes.md#which-links-already-used-the-new-name) If a page linked to both `walks` and `trails` before a rename, one surviving link to `trails` can hide a loss. Routes checks for both, flags identical addresses and compares the two names separately if you rename back.
 
 - [Recheck a preview before renaming](docs/page-routes.md#recheck-a-preview-before-renaming). If another editor moves a link from `home` to `maps`, the total stays the same. The checker names both pages and shows what changed. It also flags new form actions, missing captures and a page that has taken the proposed name. It cannot lock the site or verify a save.
 

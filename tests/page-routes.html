@@ -357,6 +357,7 @@ async function test(name, check) {
     enter('old-name', 'trails', 'change');
     await inspectLinks(capture('start', '<a href="?l=en&amp;q=a+b&amp;%63=trails#top">Path</a>'));
     contains('checked', 'Link counts match.');
+    contains('checked', 'start body: Link text differs for 1 of 1');
     await inspectLinks(capture('start', deep('trails', '&amp;q=a+b')));
     contains('checked', 'start body: check the fragment of fresh link 1');
   });
@@ -535,6 +536,52 @@ async function test(name, check) {
     await inspectLinks(capture('home', anchor('trails') + anchor('trails')));
     contains('checked', 'cannot tell these links apart');
     equal(text('checked').includes('Link counts match'), false);
+  });
+  await test('Reword one of two identical links without identifying the other', async () => {
+    const visit = anchor('trails'), revised = visit.replace('Visit', 'Spring outing');
+    await load([capture('home', anchor('walks') + visit), capture('walks')]);
+    rename('trails');
+    await inspectLinks(capture('home', revised + visit));
+    contains('checked', 'Link text differs for 1 of 2');
+    contains('checked', 'Check fresh link 1 to trails');
+    contains('checked', '2 before, 1 now');
+    equal(/Spring|Visit|fresh link 2/.test(text('checked')), false);
+    await inspectLinks(capture('home', visit + visit));
+    contains('checked', '2 before, 2 now');
+    equal(/Link text differs|fresh link/.test(text('checked')), false);
+  });
+  await test('Move a paragraph or insert a third link above it and compare both positions', async () => {
+    const path = '<p><a href="?c=trails&amp;l=en">Future path</a></p>';
+    await load([capture('home', anchor('walks') + path), capture('maps'), capture('walks')]);
+    rename('trails');
+    await inspectLinks(capture('home', anchor('maps') + path + anchor('trails')));
+    contains('checked', 'original link 2');
+    contains('checked', 'fresh link 1 to trails (link 2 in this area)');
+    equal(text('checked').includes('Link text differs'), false);
+    await inspectLinks(capture('home', anchor('trails').replace('Visit', 'Autumn') + anchor('trails') + path));
+    contains('checked', 'expected 2 to trails, found 3');
+    contains('checked', 'fresh link 3 to trails');
+    await inspectLinks(capture('home', path + anchor('trails') + path));
+    contains('checked', '1 before, 2 now');
+    equal(/fresh link|Future|Autumn/.test(text('checked')), false);
+  });
+  await test('Compare nested text in the menu without displaying it or counting hidden words', async () => {
+    const labelled = (name, words) => '<a href="?c=' + name + '">' + words + '</a>';
+    const original = labelled('walks', 'First <em>hill</em> <span hidden>old</span>track');
+    const walks = capture('walks');
+    await load([capture('home', anchor('walks'), original), walks]);
+    rename('trails');
+    const equivalent = ' First <b>hill</b><br> track <span style="display:none">new</span>';
+    await recheck(capture('home', anchor('walks'), labelled('walks', equivalent)), walks);
+    contains('rechecked', 'No change');
+    const changed = 'Short track';
+    await recheck(capture('home', anchor('walks'), labelled('walks', changed)), walks);
+    contains('rechecked', 'home menu: Link text differs');
+    await inspectLinks(capture('home', anchor('trails'), labelled('trails', changed)));
+    contains('checked', 'home menu: Link text differs');
+    equal(/home body|hill|Short|track/.test(text('checked') + text('rechecked')), false);
+    await inspectLinks(capture('home', anchor('trails'), labelled('trails', equivalent)));
+    equal(text('checked').includes('Link text differs'), false);
   });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';

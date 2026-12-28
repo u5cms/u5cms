@@ -21,7 +21,7 @@
   :focus-visible { outline: 3px solid Highlight; outline-offset: 2px }
   .columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem }
   output, .wrap { overflow-wrap: anywhere }
-  #rechecked { white-space: pre-line }
+  #rechecked, #checked { white-space: pre-line }
   dt { font-weight: bold }
   dd { margin: 0 0 .45rem }
 </style>
@@ -115,6 +115,7 @@
     <input id="checked-pages" type="file" accept=".htm,.html" multiple>
     <button type="button" id="check-links">Check links and forms for the selected page</button>
     <h3>Links</h3>
+    <p>Compare the link text as well as the addresses. Count recognised links in each body or menu from 1. A number followed by “to” counts only links to that page. Positions describe one copy at a time. Even matching words cannot prove which link came first.</p>
     <p id="checked" class="wrap" role="status"></p>
     <h3>Forms in fresh pages</h3>
     <p id="fresh-forms" class="wrap" role="status"></p>
@@ -204,8 +205,24 @@ function formRisk(forms, plan) {
   return warnings.join(' ') + ' Check the record under the intended form on a test site before proceeding.';
 }
 
+// Read text nodes in the inert copy. Skip hidden content and non-text labels.
+// The report uses counts and positions only. No imported nodes reach the page.
+function linkText(anchor) {
+  const parts = [], pending = [anchor];
+  while (pending.length) {
+    const node = pending.pop();
+    if (node.nodeType === 3) parts.push(node.data);
+    if (node.nodeType !== 1) continue;
+    if (node.matches('script, style, template, noscript, textarea, select, svg, iframe, [hidden], [inert], [aria-hidden="true"]') ||
+        node.style?.display === 'none' || node.style?.visibility === 'hidden') continue;
+    if (node.localName === 'br') parts.push(' ');
+    for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]);
+  }
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
 function readPage(html, name, address) {
-  // A template has an inert document. Only read attributes, never attach imported nodes.
+  // A template has an inert document.
   const template = document.createElement('template');
   template.innerHTML = html;
   const root = template.content;
@@ -229,6 +246,7 @@ function readPage(html, name, address) {
     if (hidden) continue;
     const link = visitorLink(anchor.getAttribute('href'), base, address);
     if (!link) continue;
+    link.text = linkText(anchor);
     if (anchor.closest(menuSelector)) {
       menu.push(link.target);
       details.menu.push(link);
@@ -418,7 +436,7 @@ function alreadyNamed(target) {
 
 // Compare bags of complete link details. Reordering anchors is harmless, but
 // pairing a filter with the wrong fragment changes the destination.
-function compareDetails(before, after) {
+function compareDetails(before, after, area = after) {
   if (before.some(link => link.ambiguous) || after.some(link => link.ambiguous)) {
     return 'ambiguous address. Check repeated c or l parameters.';
   }
@@ -442,8 +460,40 @@ function compareDetails(before, after) {
     else if (JSON.stringify(query) === JSON.stringify(newQuery)) part = 'fragment';
     else part = 'query and fragment';
   }
-  return 'check the ' + part + ' of fresh link ' + first +
-    ' to this page (' + changed + ' of ' + after.length + ' unmatched).';
+  return 'check the ' + part + ' of ' + freshPosition(area, after, first - 1, 'this page') +
+    ' (' + changed + ' of ' + after.length + ' unmatched).';
+}
+
+// Use both numbers when the links to other pages affect the position.
+function freshPosition(area, links, index, target = links[index].target) {
+  const position = area.indexOf(links[index]) + 1;
+  return 'fresh link ' + (index + 1) + ' to ' + target +
+    (position === index + 1 ? '' : ' (link ' + position + ' in this area)');
+}
+
+// Once the addresses agree, compare text at each address as a multiset.
+// A repeated phrase has no unique location, even when only one copy is extra.
+function compareText(before, after, area) {
+  const groups = new Map();
+  for (const [side, links] of [['before', before], ['now', after]]) {
+    for (const [index, link] of links.entries()) {
+      const key = JSON.stringify([link.key, link.text]);
+      if (!groups.has(key)) groups.set(key, {before: 0, now: 0});
+      const group = groups.get(key);
+      group[side]++;
+      group.index = index;
+    }
+  }
+  let different = 0, example;
+  for (const group of groups.values()) {
+    if (group.now <= group.before) continue;
+    different += group.now - group.before;
+    if (group.now === 1 && (example === undefined || group.index < example)) example = group.index;
+  }
+  if (!different) return '';
+  const location = example === undefined ? 'Review repeated wording in links to ' + after[0].target :
+    'Check ' + freshPosition(area, after, example);
+  return 'Link text differs for ' + different + ' of ' + after.length + '. ' + location + '.';
 }
 
 // Before a real rename the files still have their original names. Compare
@@ -459,7 +509,8 @@ function reviewSource(name, current, from, proposed = false) {
     if (before !== after) changes.push(label(area + ' links', before, after));
     else if (before && site.details) {
       const toPage = link => link.target === from;
-      const detail = compareDetails(site.details.get(name)[area].filter(toPage), current.details[area].filter(toPage));
+      const previous = site.details.get(name)[area].filter(toPage), now = current.details[area].filter(toPage);
+      const detail = compareDetails(previous, now, current.details[area]) || compareText(previous, now, current.details[area]);
       if (detail) changes.push(name + ' ' + area + ': ' + detail + (proposed ? ' Proposed name: ' + from + '.' : ''));
     }
   }
@@ -559,8 +610,17 @@ function compareForms(page, fresh, forms, plan) {
     sources.size + (sources.size === 1 ? ' source page.' : ' source pages.') + ' No answers were sent.';
 }
 
-// Compare both groups together on the way out, separately on the way
-// back. Only assign a position once *all* details in that group match.
+// Count the wording at one earlier address in both captures. Even when
+// there is one occurrence now, there may have been several to start with.
+function wordingClue(example, before, after, area) {
+  if (!example.text) return ' The original has no link text to compare.';
+  const same = link => link.key === example.key && link.text === example.text;
+  const was = before.filter(same).length, now = after.filter(same).length;
+  const count = ' Matches for that address and text · ' + was + ' before, ' + now + ' now.';
+  return count + (was === 1 && now === 1 ? ' See ' + freshPosition(area, after, after.findIndex(same)) + '.' : '');
+}
+
+// Compare both groups together on the way out, separately on the way back.
 function checkSharedArea(page, label, original, fresh, findings, notes) {
   const {first, name, shared} = page;
   const returning = name === first;
@@ -568,14 +628,18 @@ function checkSharedArea(page, label, original, fresh, findings, notes) {
     const before = original.filter(link => returning ? link.target === target :
       link.target === first || link.target === shared);
     const after = fresh.filter(link => link.target === target);
-    if (before.length !== after.length) {
+    const changedCount = before.length !== after.length;
+    if (changedCount) {
       findings.push(label + ': expected ' + before.length + ' to ' + target + ', found ' + after.length + '.');
-      continue;
-    }
-    const warning = compareDetails(before, after);
-    if (warning) {
-      findings.push(label + ' to ' + target + ': ' + warning);
-      continue;
+      if (before.some(link => link.ambiguous) || after.some(link => link.ambiguous)) continue;
+    } else {
+      const warning = compareDetails(before, after, fresh);
+      if (warning) {
+        findings.push(label + ' to ' + target + ': ' + warning);
+        continue;
+      }
+      const text = compareText(before, after, fresh);
+      if (text) findings.push(label + ' to ' + target + ': ' + text);
     }
     if (returning) continue;
     const early = before.filter(link => link.target === shared);
@@ -585,13 +649,15 @@ function checkSharedArea(page, label, original, fresh, findings, notes) {
     const example = collision ? early.find(link => link.key === collision.key) : early[0];
     const originalPosition = original.indexOf(example) + 1;
     const source = ' See original link ' + originalPosition + ' in this area.';
-    if (collision) {
-      findings.push(label + ': ' + early.length + ' already named ' + shared +
-        '. Some details coincide. We cannot tell these links apart.' + source);
+    const repeated = collision || early.filter(link => link.key === example.key).length > 1;
+    const summary = label + ': ' + early.length + ' already named ' + shared + '.';
+    if (repeated || changedCount) {
+      const report = collision || changedCount ? findings : notes;
+      report.push(summary + (repeated ? ' We cannot tell these links apart by address alone.' : '') +
+        source + wordingClue(example, before, after, fresh));
     } else {
-      const position = after.findIndex(link => link.key === example.key) + 1;
-      notes.push(label + ': ' + early.length + ' already named ' + shared +
-        '. First matching address at fresh link ' + position + '.' + source);
+      const position = freshPosition(fresh, after, after.findIndex(link => link.key === example.key));
+      notes.push(summary + ' First matching address at ' + position + '.' + source);
     }
   }
 }
@@ -648,8 +714,12 @@ async function checkPublished() {
         else if (site.details) {
           const before = site.details.get(required.original)[area].filter(link => rehearsal.original.get(link.target) === page);
           const after = actual.details[area].filter(link => link.target === page.name);
-          const warning = compareDetails(before, after);
+          const warning = compareDetails(before, after, actual.details[area]);
           if (warning) findings.push(name + ' ' + area + ': ' + warning);
+          else {
+            const text = compareText(before, after, actual.details[area]);
+            if (text) notes.push(name + ' ' + area + ': ' + text);
+          }
         }
         for (const link of new Set(links)) {
           if (link !== page.name && (rehearsal.aliases.get(link) === page ||
@@ -661,7 +731,7 @@ async function checkPublished() {
     formResult.textContent = compareForms(page, fresh, site.forms, rehearsal);
     const match = site.details ? 'Link counts match. Queries and fragments match.' : 'Link counts match. The example checks counts only.';
     result.textContent = 'Sources checked for ' + page.name + ': ' + total + '. ' +
-      [findings.join(' ') || (total ? match : 'No original sources to compare.'), ...notes].join(' ');
+      [findings.join(' ') || (total ? match : 'No original sources to compare.'), ...notes].join('\n');
   } catch (error) {
     if (version === checkVersion) result.textContent = 'Check incomplete. ' + error.message;
   }

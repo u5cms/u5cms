@@ -171,7 +171,10 @@ function rehearsalChecker() {
   const site = context.siteAddress(address);
   context.readPage = page => page;
   function file(name, links = [], posts = [], menu = []) {
-    const parse = target => context.visitorLink('?c=' + target, site.url, site);
+    const parse = entry => {
+      const [target, text] = Array.isArray(entry) ? entry : [entry, ''];
+      return {...context.visitorLink('?c=' + target, site.url, site), text};
+    };
     const details = {body: links.map(parse), menu: menu.map(parse), posts};
     const targets = rows => rows.map(row => row.target);
     return {name: name + '.html', text: async () =>
@@ -407,4 +410,143 @@ test('the example positions refer to the same address even with several earlier 
   const ambiguous = await inspect(file('home', ['trails#two', 'trails#two', 'trails#one']));
   assert.match(ambiguous, /cannot tell.*original link 3/);
   assert.doesNotMatch(ambiguous, /fresh link/);
+});
+
+test('a relabelled twin cannot identify the other link, even if its position has not changed', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  const visit = ['trails', 'Fictional visit'];
+  await load(file('home', [['walks', visit[1]], visit]), file('walks'));
+  click('try-name', 'trails');
+  const report = await inspect(file('home', [['trails', 'Revised wording'], visit]));
+  assert.match(report, /Link text differs for 1 of 2.*fresh link 1 to trails/);
+  assert.match(report, /cannot tell.*original link 2.*address and text.*2 before, 1 now/);
+  assert.doesNotMatch(report, /Fictional|Revised|Link counts match|fresh link 2/);
+  const restored = await inspect(file('home', [visit, visit]));
+  assert.match(restored, /2 before, 2 now/);
+  assert.doesNotMatch(restored, /Link text differs|fresh link/);
+});
+
+test('a third link above the pair changes the count without displacing the original evidence', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  const planned = ['trails', 'Winter'], moved = ['trails', 'Summer'];
+  await load(file('home', [['walks', 'Summer'], planned]), file('walks'));
+  click('try-name', 'trails');
+  const distinct = await inspect(file('home', [['trails', 'Autumn'], moved, planned]));
+  assert.match(distinct, /expected 2 to trails, found 3/);
+  assert.match(distinct, /original link 2.*address and text.*1 before, 1 now.*fresh link 3 to trails/);
+  assert.doesNotMatch(distinct, /Winter|Summer|Autumn|Link counts match/);
+  const repeated = await inspect(file('home', [planned, moved, planned]));
+  assert.match(repeated, /1 before, 2 now/);
+  assert.doesNotMatch(repeated, /fresh link|Link text differs/);
+});
+
+test('a moved paragraph has a position in the whole area and another among links to the target', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  const planned = ['trails', 'Future'], moved = ['trails', 'Present'];
+  await load(file('home', [['walks', moved[1]], planned]), file('walks'), file('maps'));
+  click('try-name', 'trails');
+  const report = await inspect(file('home', ['maps', 'maps', planned, moved]));
+  assert.match(report, /original link 2.*fresh link 1 to trails \(link 3 in this area\)/);
+  assert.match(report, /cannot tell/);
+  assert.doesNotMatch(report, /Link text differs|Future|Present/);
+  await load(file('home', ['walks', 'trails#east']), file('walks'), file('maps'));
+  click('try-name', 'trails');
+  assert.match(await inspect(file('home', ['maps', 'trails#east', 'trails'])),
+    /fresh link 1 to trails \(link 2 in this area\).*original link 2/);
+});
+
+test('keep words paired with filters, areas and each name before a move and on return', async () => {
+  const {file, load, click, check, result, inspect} = linkChecker();
+  const a = 'walks&tag=red#hill', b = 'walks&tag=blue#lake', walks = file('walks');
+  const original = file('home', [[a, 'Alpha'], [b, 'Beta']], [], [['trails', 'Gamma']]);
+  await load(original, walks);
+  click('try-name', 'trails');
+  await check(file('home', [[b, 'Beta'], [a, 'Alpha']], [], [['trails', 'Gamma']]), walks);
+  assert.match(result(), /No change/);
+  const swapped = file('home', [[a, 'Beta'], [b, 'Alpha']], [], [['trails', 'Delta']]);
+  await check(swapped, walks);
+  assert.match(result(), /home body.*Link text differs for 2 of 2/);
+  assert.match(result(), /home menu.*Link text differs for 1 of 1.*trails/);
+  assert.doesNotMatch(result(), /No change|Alpha|Beta|Gamma|Delta|red|blue|hill|lake/);
+  click('try-name', 'walks');
+  const report = await inspect(swapped);
+  assert.match(report, /home body.*Link text differs for 2 of 2.*home menu.*Link text differs for 1 of 1/);
+  assert.doesNotMatch(report, /Alpha|Beta|Gamma|Delta|red|blue|hill|lake/);
+  assert.doesNotMatch(await inspect(original), /Link text differs/);
+});
+
+test('do not infer identity from empty text, numbering, an ambiguous address or a missing fragment', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  await load(file('home', [['walks', 'Tour'], 'trails']), file('walks'));
+  click('try-name', 'trails');
+  const empty = await inspect(file('home', ['trails', ['trails', 'Tour']]));
+  assert.match(empty, /no link text/);
+  assert.doesNotMatch(empty, /fresh link|Tour/);
+  for (const target of ['trails#hill', 'trails&c=other']) {
+    const changed = await inspect(file('home', [[target, 'Tour'], 'trails']));
+    assert.match(changed, /check the fragment|ambiguous address/);
+    assert.doesNotMatch(changed, /address and text|Link text differs|Tour|hill/);
+  }
+});
+
+test('a changed label on an ordinary link is visible once among 10,000 without quoting it', async () => {
+  const {file, load, click, inspect} = linkChecker();
+  const links = Array(10000).fill(['walks', 'Fictional visit']);
+  await load(file('home', links), file('walks'));
+  click('try-name', 'trails');
+  links.fill(['trails', 'Fictional visit']);
+  links[9999] = ['trails', 'Revised wording'];
+  const report = await inspect(file('home', links));
+  assert.match(report, /Link text differs for 1 of 10000.*fresh link 10000 to trails/);
+  assert.doesNotMatch(report, /Fictional|Revised/);
+  assert.ok(report.length < 500);
+});
+
+test('link text follows the order of nested words and ignores hidden content and form values', () => {
+  const {context} = checker();
+  const word = data => ({nodeType: 3, data});
+  function element(localName, ...childNodes) {
+    return {nodeType: 1, localName, childNodes,
+      matches: selector => selector.split(', ').includes(localName)};
+  }
+  const hidden = element('span', word('ignored'));
+  hidden.style = {visibility: 'hidden'};
+  const anchor = element('a', word('  Win'), element('strong', word('ter')), element('br'),
+    element('span', word(' hill\n\tpaths ')), hidden, element('textarea', word('ignored')),
+    element('script', word('ignored')), element('[hidden]', word('ignored')), {nodeType: 8, data: 'ignored'});
+  assert.equal(context.linkText(anchor), 'Winter hill paths');
+  assert.equal(context.linkText(element('a', element('img'))), '');
+});
+
+test('surplus copies of identical text have no unique position and the warning clears on reset', async () => {
+  const {file, click, load, get, inspect} = linkChecker();
+  await load(file('home', [['walks', 'May'], ['walks', 'June']]), file('walks'));
+  click('try-name', 'trails');
+  const twice = file('home', [['trails', 'May'], ['trails', 'May']]);
+  const report = await inspect(twice);
+  assert.match(report, /Link text differs for 1 of 2.*Review repeated wording/);
+  assert.doesNotMatch(report, /May|June|fresh link/);
+  const pending = inspect(twice);
+  click('undo-name');
+  await pending;
+  assert.equal(get('checked').textContent, '');
+});
+
+test('two earlier links at one address must not point to the first occurrence after a move', async () => {
+  const {file, load, click, inspect, context} = linkChecker();
+  const sunrise = ['trails#east', 'Sunrise'], picnic = ['trails#east', 'Picnic'];
+  await load(file('home', ['walks#top', sunrise, picnic]), file('walks'));
+  click('try-name', 'trails');
+  const report = await inspect(file('home', [picnic, sunrise, 'trails#top']));
+  assert.match(report, /original link 2.*1 before, 1 now.*fresh link 2 to trails/);
+  assert.doesNotMatch(report, /fresh link 1|east|Sunrise|Picnic|top/);
+  const repeated = await inspect(file('home', [sunrise, sunrise, 'trails#top']));
+  assert.match(repeated, /1 before, 2 now/);
+  assert.doesNotMatch(repeated, /fresh link/);
+  const twice = Array(2).fill({target: 'trails', key: 'east', text: 'Sunrise'});
+  const notes = [], warnings = [];
+  context.checkSharedArea({name: 'trails', shared: 'trails', first: 'walks'}, 'home body',
+    twice, twice, warnings, notes);
+  assert.match(notes.join(' '), /2 before, 2 now/);
+  assert.doesNotMatch(notes.join(' '), /fresh link/);
 });
