@@ -583,6 +583,111 @@ async function test(name, check) {
     await inspectLinks(capture('home', anchor('trails'), labelled('trails', equivalent)));
     equal(text('checked').includes('Link text differs'), false);
   });
+  function imagePlan(from, to) {
+    enter('picture-old', from, 'change');
+    enter('picture-new', to);
+    equal(item('check-pictures').disabled, false);
+  }
+  async function inspectPictures(...files) {
+    selectFiles('picture-pages', files);
+    item('check-pictures').click();
+    await until(() => text('picture-result') && text('picture-result') !== 'Reading pages…', 'Picture comparison');
+  }
+  const image = name => '<img src="r/' + name + '/' + name + '_en.jpg" alt="Hill">';
+  const imageLink = name => '<a href="r/' + name + '/' + name + '_en.jpg">The picture</a>';
+  await test('Count two pictures and one link to the same file without adding a page route', async () => {
+    const old = image('walks'), fresh = image('trails'), link = imageLink('trails');
+    await load([capture('home', old + fresh + link)]);
+    equal(item('links').value, '');
+    equal(text('coverage'), '');
+    imagePlan('walks', 'trails');
+    contains('picture-plan', 'home body pictures · 1 to walks, 1 already to trails');
+    contains('picture-plan', 'home body picture links · 0 to walks, 1 already to trails');
+    await inspectPictures(capture('home', link + fresh + fresh));
+    contains('picture-result', 'Picture addresses match');
+    contains('picture-result', 'same address');
+    await inspectPictures(capture('home', link + fresh + link));
+    contains('picture-result', 'home body pictures · expected 2 to trails, found 1');
+    contains('picture-result', 'home body picture links · expected 1 to trails, found 2');
+    equal(text('picture-result').includes('Picture addresses match'), false);
+    equal(/Hill|The picture/.test(text('picture-result')), false);
+  });
+  await test('A linked picture adds a route only through a link to a page', async () => {
+    const file = '<a href="r/walks/walks_en.jpg">' + image('walks') + '</a>';
+    const page = '<a href="?c=maps">' + image('walks') + '</a>';
+    await load([capture('home', file + page), capture('maps')]);
+    equal(item('links').value, 'maps');
+    enter('target', 'maps', 'change');
+    equal(text('before'), 'home → maps');
+    await importDraft(capture('home', file + image('walks')), 'Applied');
+    equal(text('lost'), 'Lost their route: maps');
+    imagePlan('walks', 'trails');
+    contains('picture-plan', 'home body pictures · 2 to walks');
+    contains('picture-plan', 'home body picture links · 1 to walks');
+    equal(text('lost'), 'Lost their route: maps');
+  });
+  await test('Separate thumbnails in the menu and ignore hidden or foreign pictures', async () => {
+    const thumb = (name, size) => '<img src="thumb.php?w=' + size + '&amp;f=r/' + name + '/' + name + '_en.jpg">';
+    const skipped = '<span hidden>' + image('hidden') + '</span><template>' + image('deferred') + '</template>' +
+      '<div style="display:none">' + imageLink('absent') + '</div><img src="r/autre/autre_fr.jpg?l=fr">' +
+      '<img src="https://other.example/site/r/away/away_en.jpg"><img src="/other/r/away/away_en.jpg">';
+    await load([capture('home', skipped, thumb('walks', 300), '<footer>' + image('footer') + '</footer>'),
+      capture('maps', '', image('repeated'))]);
+    equal(item('picture-old').options.length, 1);
+    imagePlan('walks', 'trails');
+    contains('picture-plan', 'home menu pictures · 1 to walks');
+    await inspectPictures(capture('home', '', thumb('trails', 400)), capture('maps'));
+    contains('picture-result', '1 unmatched');
+    await inspectPictures(capture('home', '', thumb('trails', 300)), capture('maps'));
+    contains('picture-result', 'Picture addresses match');
+    equal(text('picture-result').includes('300'), false);
+  });
+  await test('Recheck a stale picture, then clear a result when the name changes', async () => {
+    const page = capture('home', image('walks'));
+    await load([page, capture('maps')]);
+    imagePlan('walks', 'trails');
+    await inspectPictures(page);
+    contains('picture-result', 'Missing captures: maps');
+    contains('picture-result', '1 still to walks');
+    await inspectPictures(capture('home', image('trails')), capture('maps'));
+    contains('picture-result', 'Picture addresses match');
+    enter('picture-new', 'paths');
+    equal(text('picture-result'), '');
+    await inspectPictures(page, page);
+    contains('picture-result', 'Duplicate page home');
+    await load([capture('home')]);
+    equal(text('picture-result'), '');
+    equal(item('check-pictures').disabled, true);
+  });
+  await test('Reloading the same names in a different language clears the earlier comparison', async () => {
+    const link = (lang, label) => '<a href="?c=trails&amp;l=' + lang + '">' + label + '</a>';
+    const both = link('en', 'Tour') + link('fr', 'Tour');
+    const edited = link('en', 'Tour') + link('fr', 'Circuit');
+    const picture = name => image(name).replace('.jpg', '.jpg?l=en') +
+      image(name).replace('_en.jpg', '_fr.jpg?l=fr');
+    for (const lang of ['en', 'fr', 'en']) {
+      item('site').value = home.replace('l=en', 'l=' + lang);
+      item('load-status').textContent = '';
+      selectFiles('files', [capture('home', both + picture('hill')), capture('walks')]);
+      item('load').click();
+      await until(() => text('load-status') === 'Loaded the published pages.', 'Load ' + lang);
+      contains('dataset', ' · ' + lang);
+      equal(item('links').value, 'trails');
+      equal(text('checked'), '');
+      equal(text('picture-result'), '');
+      equal(item('picture-new').value, '');
+      imagePlan('hill', 'peak');
+      contains('picture-plan', 'home body pictures · 1 to hill, 0 already to peak');
+      await inspectPictures(capture('home', picture('peak').replace('_fr.jpg', '_de.jpg')), capture('walks'));
+      equal(text('picture-result').includes('Picture addresses match'), lang === 'en');
+      equal(text('picture-result').includes('1 unmatched'), lang === 'fr');
+      enter('old-name', 'walks', 'change');
+      rename('trails');
+      await inspectLinks(capture('home', edited));
+      equal(text('checked').includes('Link text differs'), lang === 'fr');
+      equal(text('checked').includes('cannot tell these links apart'), false);
+    }
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

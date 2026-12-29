@@ -550,3 +550,146 @@ test('two earlier links at one address must not point to the first occurrence af
   assert.match(notes.join(' '), /2 before, 2 now/);
   assert.doesNotMatch(notes.join(' '), /fresh link/);
 });
+
+function picturesChecker() {
+  const tool = checker();
+  const {context, get} = tool;
+  const address = context.siteAddress('https://example.org/site/index.php?c=home&l=en');
+  const parse = (url, base = address.url) => context.pictureAddress(url, base, address);
+  const picture = (name, kind = 'pictures', area = 'body', suffix = 'en.jpg') =>
+    ({...parse('r/' + name + '/' + name + '_' + suffix), kind, area});
+  context.readPage = page => page;
+  function file(name, ...pictures) {
+    const details = {body: [], menu: [], posts: [], pictures};
+    return {name: name + '.html', text: async () => ({details, links: [], menu: []})};
+  }
+  function plan(from = 'walks', to = 'trails') {
+    get('picture-old').value = from;
+    get('picture-old').events.change();
+    get('picture-new').value = to;
+    get('picture-new').events.input();
+  }
+  async function load(...files) {
+    get('site').value = address.url.href;
+    get('files').files = files;
+    await get('load').events.click();
+    assert.equal(get('load-status').textContent, 'Loaded the published pages.');
+    plan();
+  }
+  function check(...files) {
+    get('picture-pages').files = files;
+    get('picture-pages').events.change();
+    assert.equal(get('check-pictures').disabled, false);
+    return get('check-pictures').events.click();
+  }
+  return {...tool, parse, picture, file, load, plan, check, result: () => get('picture-result').textContent};
+}
+
+test('recognise local picture directories and thumbnails with one file parameter', () => {
+  const {parse} = picturesChecker();
+  const path = 'r/walks/walks_en.jpg';
+  assert.equal(parse(path).target, 'walks');
+  assert.equal(parse(path).key, parse('/site/r/trails/trails_en.jpg').key);
+  const thumb = 'thumb.php?w=320&f=' + path;
+  assert.equal(parse(thumb).key, parse('thumb.php?w=320&f=r%2Ftrails%2Ftrails_en.jpg').key);
+  assert.notEqual(parse(path).key, parse(thumb).key);
+  assert.notEqual(parse(path).key, parse(path + '#detail').key);
+  assert.notEqual(parse(thumb).key, parse(thumb.replace('320', '640')).key);
+  assert.equal(parse(path, new URL('https://other.example/')), null);
+  for (const bad of ['../' + path, '/sites/' + path, 'https://user@example.org/site/' + path,
+    'r/walks/trails_en.jpg', 'r/walks/walks_en.pdf', 'r/walks/walks_en.jpg/extra', '?c=walks',
+    path + '?l=fr', path + '?l=en&l=fr', thumb + '&f=other', thumb + '&f[]=other', 'http://[']) {
+    assert.equal(parse(bad), null, bad);
+  }
+});
+
+test('count earlier picture links separately from indistinguishable embedded pictures', async () => {
+  const {get, file, load, check, result, picture} = picturesChecker();
+  const old = picture('walks'), fresh = picture('trails'), link = picture('trails', 'picture links');
+  await load(file('home', old, fresh, link));
+  assert.equal(get('coverage').textContent, '');
+  assert.match(get('picture-plan').textContent, /home body pictures.*1 to walks.*1 already to trails.*same address/);
+  assert.match(get('picture-plan').textContent, /home body picture links.*0 to walks.*1 already to trails/);
+  await check(file('home', link, fresh, fresh));
+  assert.match(result(), /home body pictures.*expected 2.*found 2/);
+  assert.match(result(), /home body picture links.*expected 1.*found 1/);
+  assert.match(result(), /same address.*cannot tell/i);
+  assert.match(result(), /Picture addresses match/);
+  await check(file('home', fresh, link, link));
+  assert.match(result(), /home body pictures.*expected 2.*found 1/);
+  assert.match(result(), /home body picture links.*expected 1.*found 2/);
+  assert.doesNotMatch(result(), /Picture addresses match/);
+});
+
+test('a picture left at the old name and a missing menu link each need attention', async () => {
+  const {file, load, check, result, picture} = picturesChecker();
+  const old = picture('walks'), link = picture('walks', 'picture links', 'menu');
+  await load(file('home', old, link));
+  await check(file('home', old, picture('trails', 'picture links')));
+  assert.match(result(), /home body pictures.*1 still to walks/);
+  assert.match(result(), /home menu picture links.*expected 1.*found 0/);
+  assert.match(result(), /home body picture links.*expected 0.*found 1/);
+  assert.doesNotMatch(result(), /Picture addresses match/);
+});
+
+test('keep suffixes, repeated parameters and fragments together without printing values', async () => {
+  const {file, load, check, result, picture} = picturesChecker();
+  const pair = name => ['en.jpg?tag=red&tag=blue#hill', 'fr.jpg?t=42#lake'].map(
+    suffix => picture(name, 'pictures', 'body', suffix));
+  await load(file('home', ...pair('walks')));
+  const [one, two] = pair('trails');
+  await check(file('home', two, one));
+  assert.match(result(), /Picture addresses match/);
+  await check(file('home', two, picture('trails', 'pictures', 'body', 'en.jpg?tag=blue#hill')));
+  assert.match(result(), /1 unmatched/);
+  assert.doesNotMatch(result(), /red|blue|hill|lake|jpg|Picture addresses match/);
+});
+
+test('reject invalid names and forget the previous report when the plan or dataset changes', async () => {
+  const {get, file, load, plan, check, picture, result} = picturesChecker();
+  const home = file('home', picture('walks'));
+  await load(home);
+  for (const name of ['', 'walks', 'Walks', 'home', 'meta', 'x', 'a/bb']) {
+    plan('walks', name);
+    assert.equal(get('check-pictures').disabled, true, name);
+  }
+  plan();
+  await check(home);
+  assert.match(result(), /still to walks/);
+  plan('walks', 'paths');
+  assert.equal(result(), '');
+  const pending = check(home);
+  plan();
+  await pending;
+  assert.equal(result(), '');
+  await check(home);
+  get('files').files = [file('home')];
+  await get('load').events.click();
+  assert.equal(result(), '');
+  assert.equal(get('check-pictures').disabled, true);
+});
+
+test('report missing and duplicate files and a new source supplied after the move', async () => {
+  const {file, load, check, picture, result} = picturesChecker();
+  const home = file('home', picture('walks'));
+  await load(home, file('maps'));
+  await check(file('maps'));
+  assert.match(result(), /Missing captures: home/);
+  assert.doesNotMatch(result(), /found 0|Picture addresses match/);
+  await check(home, home);
+  assert.match(result(), /Duplicate page home/);
+  await check(file('home', picture('trails')), file('maps'), file('news', picture('trails')));
+  assert.match(result(), /news body pictures.*expected 0.*found 1/);
+  assert.doesNotMatch(result(), /Picture addresses match/);
+});
+
+test('notice one changed address amongst 10,000 embedded pictures', async () => {
+  const {file, load, check, picture, result} = picturesChecker();
+  const copies = name => Array(10000).fill(picture(name));
+  await load(file('home', ...copies('walks')));
+  const after = copies('trails');
+  after[9999] = picture('trails', 'pictures', 'body', 'en.png');
+  await check(file('home', ...after));
+  assert.match(result(), /expected 10000.*found 10000.*1 unmatched/);
+  assert.doesNotMatch(result(), /Picture addresses match/);
+});

@@ -4,7 +4,9 @@ V-NG is an experimental branch based on the V17 responsive renderer. Open **Rout
 
 [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
 
-**New in round nine.** [Check the text of a link after a rename](docs/page-routes.md#check-the-text-of-a-link-after-a-rename). Two links can end up at the same address. Change the words on just one and Routes shows how many still use the original wording. Move a paragraph or add a third link to see where to look in each copy. Positions cannot tell you which link came first.
+**New in round ten.** [Compare pictures and links to pictures](docs/page-routes.md#compare-pictures-and-links-to-pictures). A picture can still be visible after the link to the full image has disappeared. Try an image rename in **Routes**, then select fresh copies of the pages. You can see how many pictures and how many links to the file each page should have, even if the total has stayed the same. The check uses saved addresses. It never opens an image.
+
+- [Check the text of a link after a rename](docs/page-routes.md#check-the-text-of-a-link-after-a-rename). Two links can end up at the same address. Change the words on just one and Routes shows how many still use the original wording. Move a paragraph or add a third link to see where to look in each copy. Positions cannot tell you which link came first.
 
 - [Which links already used the new name?](docs/page-routes.md#which-links-already-used-the-new-name) If a page linked to both `walks` and `trails` before a rename, one surviving link to `trails` can hide a loss. Routes checks for both, flags identical addresses and compares the two names separately if you rename back.
 

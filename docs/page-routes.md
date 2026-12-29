@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, ninth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, tenth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -23,6 +23,32 @@ If visitors already know a landing page address, expand **Pages shared by direct
 2. In **Load saved visitor pages**, enter the full homepage address, for example `https://example.org/site/index.php?c=home&l=en`. Select all the files and choose **Load pages**. The heading below the title shows the site, page count and language.
 3. Choose **Page to edit**. The draft starts with the published target names, one per link. Remove one line for each link you plan to remove. Edits to several pages and the shared menu can be tried together. For a rendered draft you already have, choose **Use rendered draft HTML** and select the file for that page. Importing a draft homepage also replaces the draft menu.
 4. Read **Route changes** and compare the published and draft paths to any page. A missing target means the inventory is incomplete. Add its HTML file to the set and reload the published pages before drawing a conclusion. Loading a new set starts a fresh comparison.
+
+## Compare pictures and links to pictures
+
+[Claude’s example](https://github.com/u5cms/u5cms/issues/664#issuecomment-8161594062) has two pictures and one link to a picture. [NG checks the references in the editor’s source](https://github.com/u5cms/u5cmsng/blob/78b29520508c7c8ba665ae8f3bc0ca61e2048ac7/docs/ng/rename.md#links-that-were-there-first). In Routes you can check the addresses in the saved visitor pages, even for a link written by hand.
+
+1. Save this as **home.html**. Load it under **Load saved visitor pages** with `https://example.org/site/index.php?c=home&l=en`. This exercise needs just one HTML file. Leave the image files out.
+
+   ```html
+   <main>
+     <img src="r/walks/walks_en.jpg" alt="Hill">
+     <img src="r/trails/trails_en.jpg" alt="Hill">
+     <a href="r/trails/trails_en.jpg">The picture</a>
+   </main>
+   ```
+
+2. Open **Compare pictures and links to pictures**. Select `walks` under **Original image name** and enter `trails` under **Proposed image name**. One picture and one link already use `trails`. The two pictures would share an address. Check in the CMS that the name is available before attempting a real rename.
+3. In a second **home.html**, change the first image address to `r/trails/trails_en.jpg`. Select this copy under **Pages after the image rename** and choose **Compare picture addresses**. You should see **Picture addresses match**. The two pictures have the same address, so the checker cannot tell which originally used `trails`.
+4. Replace the second image with a copy of the link. Select the changed file again and repeat the check. There are still three references. Routes expected two pictures and found one. It expected one picture link and found two. Restore the image to clear both differences.
+
+An `img` contributes its `src` to the picture count. A surrounding `a` with an image file as its `href` contributes a separate picture link. Neither adds a route to a page. Wrap the picture in `<a href="?c=maps">` instead and the anchor supplies a page route to `maps`. Removing the anchor leaves just the picture.
+
+**Scope.** Compare one image rename at a time. Supply all original pages again under the same filenames, including pages that had no pictures. The checker compares each body and the homepage menu separately. It reports references left at the old name. It assumes that references already using the proposed name stay there. The page rename rehearsal runs separately.
+
+**Recognised addresses.** The [renderer](../render/resources.inc.php) can use direct files and thumbnails such as `thumb.php?w=320&f=r/walks/walks_en.jpg`. The comparison recognises local `r/name/name_suffix` paths with JPG, JPEG, PNG, GIF, WebP or AVIF extensions. It checks the filename suffix, direct or thumbnail address, ordered query pairs including timestamps, and fragment. A changed timestamp alone can therefore prompt a review. An explicit `l` must match the chosen language. The filename alone cannot establish the language.
+
+Use public copies only. The report omits filenames of pictures, query values and fragments. Check descriptions, link text, `srcset`, scripted zooms, protected file handlers and custom paths separately. The tool never requests a picture or checks its contents. Loading a new set of pages clears the comparison.
 
 ## Rehearse a rename
 
@@ -174,6 +200,12 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the picture checks
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. All [32 tests](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0 in round ten. The seven new cases failed against the [round-nine checker](https://github.com/u5cms/u5cms/blob/0dcd83954e39948812de62f3be7479470789729b/u5admin/page-routes.html). They include a change of use at the same address, one altered address amongst 10,000 pictures, missing captures and a change of plan during an import.
+
+The [HTML suite](../tests/page-routes.html) adds five cases. One wraps a picture in a link to a page. Another loads English, French and English again with the same page names. Only the French copy reports a changed link label and an unexpected image suffix. Each load clears the previous results. The offline checks used simulated controls with Python 3.12.16 and lxml 6.1.1 for HTML parsing. They covered 40 cases and excluded browser layout. No live CMS, image requests or database operations were involved. Revert the round-ten commit to remove the picture comparison. It requires no configuration or data migration.
 
 ### Repeat the link text checks
 

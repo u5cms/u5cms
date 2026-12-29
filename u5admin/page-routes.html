@@ -21,7 +21,7 @@
   :focus-visible { outline: 3px solid Highlight; outline-offset: 2px }
   .columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem }
   output, .wrap { overflow-wrap: anywhere }
-  #rechecked, #checked { white-space: pre-line }
+  #rechecked, #checked, #picture-plan, #picture-result { white-space: pre-line }
   dt { font-weight: bold }
   dd { margin: 0 0 .45rem }
 </style>
@@ -77,6 +77,21 @@
       <dt>Draft</dt><dd><output id="after"></output></dd>
     </dl>
   </section>
+  <details id="pictures">
+    <summary>Compare pictures and links to pictures</summary>
+    <p>Load saved visitor pages first. Try one image rename using the original pages and fresh copies with the same filenames. A picture inside a link counts once in each group if both addresses point to recognised image files. Neither adds a route to a page.</p>
+    <div class="columns">
+      <div><label for="picture-old">Original image name</label><select id="picture-old"></select></div>
+      <div><label for="picture-new">Proposed image name</label>
+        <input id="picture-new" type="text" spellcheck="false" autocomplete="off" placeholder="trails"></div>
+    </div>
+    <p id="picture-plan" class="wrap" role="status"></p>
+    <label for="picture-pages">Pages after the image rename</label>
+    <input id="picture-pages" type="file" accept=".htm,.html" multiple>
+    <button type="button" id="check-pictures">Compare picture addresses</button>
+    <p id="picture-result" class="wrap" role="status"></p>
+    <p class="wrap">Only local image paths such as <code>r/walks/walks_en.jpg</code> and thumbnails in the body or homepage menu are checked. A match covers addresses only. Check the pictures and their descriptions on the page. No files are requested or renamed.</p>
+  </details>
   <details id="rename">
     <summary>Rehearse a rename</summary>
     <p>This separate preview starts from the loaded published pages. It assumes all recognised links follow the page. No changes or redirects are installed.</p>
@@ -221,6 +236,38 @@ function linkText(anchor) {
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
 
+// The renderer uses r/name/name_suffix for files and wraps thumbnails in
+// thumb.php?…&f=r/name/name_suffix. Keep the rest of each address intact.
+function pictureAddress(raw, base, address) {
+  let url;
+  try { url = new URL(raw, base); } catch { return null; }
+  const directory = address.directory.pathname;
+  if (url.origin !== address.url.origin || url.username || url.password || !url.pathname.startsWith(directory)) return null;
+  const languages = url.searchParams.getAll('l');
+  if (languages.length > 1 || (languages.length && languages[0] !== address.language)) return null;
+  let path = url.pathname.slice(directory.length);
+  const thumb = path === 'thumb.php';
+  if (thumb) {
+    const files = url.searchParams.getAll('f');
+    if (files.length !== 1 || [...url.searchParams.keys()].some(key => key.startsWith('f['))) return null;
+    path = files[0];
+  }
+  const match = /^r\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_.-]+)$/.exec(path);
+  if (!match || !match[2].startsWith(match[1] + '_') || !/\.(?:jpe?g|png|gif|webp|avif)$/i.test(match[2])) return null;
+  const suffix = match[2].slice(match[1].length);
+  const query = [...url.searchParams].map(([key, value]) => [key, thumb && key === 'f' ? suffix : value]);
+  return {target: match[1], key: JSON.stringify([thumb, suffix, query, url.hash])};
+}
+
+function visibleArea(node, content) {
+  if (node.closest('[hidden], [inert], [aria-hidden="true"]')) return null;
+  for (let parent = node; parent; parent = parent.parentElement) {
+    if (parent.style?.display === 'none' || parent.style?.visibility === 'hidden') return null;
+  }
+  if (node.closest(menuSelector)) return 'menu';
+  return content.contains(node) ? 'body' : null;
+}
+
 function readPage(html, name, address) {
   // A template has an inert document.
   const template = document.createElement('template');
@@ -232,27 +279,24 @@ function readPage(html, name, address) {
   pageURL.searchParams.set('c', name);
   const baseTag = root.querySelector('base[href]');
   const base = baseTag ? new URL(baseTag.getAttribute('href'), pageURL) : pageURL;
-  const links = [], menu = [], details = {body: [], menu: [], posts: []};
+  const links = [], menu = [], details = {body: [], menu: [], posts: [], pictures: []};
   for (const form of root.querySelectorAll('form[action]')) {
     const target = formTarget(form, base, address);
     if (target) details.posts.push(target);
   }
-  for (const anchor of root.querySelectorAll('a[href]')) {
-    if (anchor.closest('[hidden], [inert], [aria-hidden="true"]')) continue;
-    let hidden = false;
-    for (let node = anchor; node; node = node.parentElement) {
-      if (node.style && (node.style.display === 'none' || node.style.visibility === 'hidden')) { hidden = true; break; }
-    }
-    if (hidden) continue;
-    const link = visitorLink(anchor.getAttribute('href'), base, address);
-    if (!link) continue;
-    link.text = linkText(anchor);
-    if (anchor.closest(menuSelector)) {
-      menu.push(link.target);
-      details.menu.push(link);
-    } else if (content.contains(anchor)) {
-      links.push(link.target);
-      details.body.push(link);
+  for (const node of root.querySelectorAll('a[href], img[src]')) {
+    const area = visibleArea(node, content);
+    if (!area) continue;
+    const image = node.localName === 'img';
+    const raw = node.getAttribute(image ? 'src' : 'href');
+    const link = !image && visitorLink(raw, base, address);
+    if (link) {
+      link.text = linkText(node);
+      (area === 'menu' ? menu : links).push(link.target);
+      details[area].push(link);
+    } else if (area === 'body' || name === address.home) {
+      const picture = pictureAddress(raw, base, address);
+      if (picture) details.pictures.push({...picture, area, kind: image ? 'pictures' : 'picture links'});
     }
   }
   return {links, menu, details};
@@ -745,6 +789,127 @@ function clearCheck() {
 field('check-links').addEventListener('click', checkPublished);
 field('checked-pages').addEventListener('change', clearCheck);
 
+// Compare image uses independently of the page inventory. An image needs
+// no HTML capture of its own and cannot join two islands of pages.
+let pictureVersion = 0;
+function clearPictureResult() {
+  pictureVersion++;
+  field('picture-result').textContent = '';
+}
+
+function resetPictures() {
+  const names = new Set();
+  for (const detail of site.details?.values() || []) {
+    for (const picture of detail.pictures || []) names.add(picture.target);
+  }
+  const select = field('picture-old');
+  select.replaceChildren();
+  for (const name of [...names].sort()) select.add(new Option(name, name));
+  select.value = select.options[0]?.value || '';
+  select.disabled = !names.size;
+  field('picture-new').value = '';
+  field('picture-pages').value = '';
+  showPicturePlan();
+}
+
+function pictureGroups(captures, from, to) {
+  const groups = new Map();
+  for (const [name, detail] of captures) {
+    for (const {area, kind, target, key} of detail.pictures || []) {
+      if (target !== from && target !== to) continue;
+      const label = name + ' ' + area + ' ' + kind;
+      if (!groups.has(label)) groups.set(label, {source: name, old: [], proposed: []});
+      const group = groups.get(label);
+      (target === from ? group.old : group.proposed).push(key);
+    }
+  }
+  return groups;
+}
+
+function pictureCollision(group) {
+  const moving = new Set(group.old);
+  return group.proposed.some(key => moving.has(key));
+}
+
+function showPicturePlan() {
+  clearPictureResult();
+  const from = field('picture-old').value, to = field('picture-new').value;
+  const plan = field('picture-plan');
+  const valid = from && validNewName(to) && from.toLowerCase() !== to.toLowerCase() &&
+    !site.names.some(name => name.toLowerCase() === to.toLowerCase());
+  field('check-pictures').disabled = field('picture-pages').disabled = !valid || loadingPages;
+  if (!from) plan.textContent = 'Load visitor pages with local picture addresses to try this comparison.';
+  else if (!valid) plan.textContent = 'Choose a different name of 4–20 letters (A–Z), digits or underscores. Avoid reserved names and loaded page names.';
+  else {
+    const lines = [];
+    for (const [label, group] of pictureGroups(site.details, from, to)) {
+      const note = pictureCollision(group) ? ' Some would share the same address.' : '';
+      lines.push(label + ' · ' + group.old.length + ' to ' + from + ', ' + group.proposed.length + ' already to ' + to + '.' + note);
+    }
+    lines.push('Check that the proposed name is available. The captures cannot show who owns it.');
+    plan.textContent = lines.join('\n');
+  }
+}
+
+function comparePictures(original, fresh, from, to) {
+  const before = pictureGroups(original, from, to), after = pictureGroups(fresh, from, to);
+  const lines = [];
+  let changed = false;
+  for (const label of new Set([...before.keys(), ...after.keys()])) {
+    const expected = before.get(label) || {old: [], proposed: []};
+    if (expected.source && !fresh.has(expected.source)) continue;
+    const actual = after.get(label) || {old: [], proposed: []};
+    const keys = expected.old.concat(expected.proposed);
+    const counts = new Map();
+    for (const key of keys) counts.set(key, (counts.get(key) || 0) + 1);
+    let unmatched = 0;
+    for (const key of actual.proposed) {
+      if (counts.get(key)) counts.set(key, counts.get(key) - 1);
+      else unmatched++;
+    }
+    let line = label + ' · expected ' + keys.length + ' to ' + to + ', found ' + actual.proposed.length + '.';
+    if (actual.old.length) line += ' ' + actual.old.length + ' still to ' + from + '.';
+    if (unmatched) line += ' ' + unmatched + ' unmatched in the fresh copy.';
+    if (pictureCollision(expected)) line += ' Some references would have the same address. We cannot tell which originally used ' + to + '.';
+    lines.push(line);
+    if (keys.length !== actual.proposed.length || unmatched || actual.old.length) changed = true;
+  }
+  const missing = [...original.keys()].filter(name => !fresh.has(name));
+  if (missing.length) lines.unshift('Missing captures: ' + missing.join(', ') + '.');
+  else if (!changed && lines.length) lines.unshift('Picture addresses match.');
+  return lines.join('\n');
+}
+
+async function checkPictures() {
+  if (field('check-pictures').disabled) return;
+  const version = ++pictureVersion, result = field('picture-result');
+  const from = field('picture-old').value, to = field('picture-new').value;
+  const fresh = new Map();
+  result.textContent = 'Reading pages…';
+  try {
+    const files = [...field('picture-pages').files];
+    if (!files.length) throw new Error('Choose fresh copies of the original pages.');
+    for (const file of files) {
+      const name = fileName(file);
+      if (fresh.has(name)) throw new Error('Duplicate page ' + name + '.');
+      const html = await file.text();
+      if (version !== pictureVersion) return;
+      fresh.set(name, readPage(html, name, site).details);
+    }
+    result.textContent = comparePictures(site.details, fresh, from, to);
+  } catch (error) {
+    if (version === pictureVersion) result.textContent = 'Check incomplete. ' + error.message;
+  }
+}
+field('picture-old').addEventListener('change', showPicturePlan);
+field('picture-new').addEventListener('input', showPicturePlan);
+field('picture-pages').addEventListener('change', clearPictureResult);
+field('check-pictures').addEventListener('click', checkPictures);
+
+function validNewName(target) {
+  return /^[a-zA-Z0-9_]{4,20}$/.test(target) && !/^(meta|search|languages|content|right)$/i.test(target);
+}
+
 function showNames() {
   clearCheck();
   field('checked-pages').value = '';
@@ -753,7 +918,7 @@ function showNames() {
   const target = field('new-name').value, old = field('old-name').value;
   const owner = aliases.get(target);
   const pending = offline.has(target);
-  const valid = /^[a-zA-Z0-9_]{4,20}$/.test(target) && !/^(meta|search|languages|content|right)$/i.test(target);
+  const valid = validNewName(target);
   const taken = live.has(target);
   const ambiguous = valid && [...live.keys(), ...aliases.keys()].some(n =>
     n !== target && n.toLowerCase() === target.toLowerCase());
@@ -856,11 +1021,13 @@ function useSite(address, pages, menu, label, details = null, posts = details ||
   field('direct').value = '';
   resetDraft();
   resetNames();
+  resetPictures();
 }
 
 field('load').addEventListener('click', async () => {
   const version = ++siteVersion;
   loadingPages = true;
+  showPicturePlan();
   showRecheck();
   clearCheck();
   try {
@@ -883,6 +1050,7 @@ field('load').addEventListener('click', async () => {
   } catch (error) {
     if (version === siteVersion) {
       loadingPages = false;
+      showPicturePlan();
       showRecheck();
       field('load-status').textContent = 'Could not load these pages. ' + error.message;
     }
