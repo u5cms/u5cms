@@ -48,8 +48,6 @@ autocapitalize="none"
 spellcheck="false"
 style="font-size:90%;width:30px;float:right;margin-right:-1px"
 oninput="u5FilterInput(this,event)"
-oncompositionstart="this.u5FilterComposing=true"
-oncompositionend="this.u5FilterComposing=false;u5UpdateFilterField(this,true)"
 onmouseover="u5UpdateFilterField(this,true)"
 onmouseout="u5UpdateFilterField(this,true)"
 onfocus="u5UpdateFilterField(this,true)"
@@ -66,5 +64,13 @@ function setfilter(that) {
 keepthat=u5CleanFilter(that);
 setTimeout("location.href=location.href.split('?')[0]+'?f='+keepthat",333);
 }
-u5UpdateFilterField(document.getElementById('idgdf'),false);
+var u5FilterField=document.getElementById('idgdf');
+u5FilterField.addEventListener('compositionstart',function() {
+this.u5FilterComposing=true;
+});
+u5FilterField.addEventListener('compositionend',function() {
+this.u5FilterComposing=false;
+u5UpdateFilterField(this,true);
+});
+u5UpdateFilterField(u5FilterField,false);
 </script>
