@@ -19,7 +19,8 @@ const escapeAttribute = value => value.replace(/&/g, '&amp;').replace(/"/g, '&qu
             const url = new URL(route.request().url());
             const body = url.pathname.endsWith('fautomatch.ifr.php') ? '<!doctype html><title>Match fixture</title>' :
                 '<!doctype html><meta charset="utf-8">' + source.replace(
-                    '<?php echo htmlXspecialchars($_GET[\'f\'])?>', escapeAttribute(url.searchParams.get('f') || ''));
+                    '<?php echo htmlXspecialchars($_GET[\'f\'])?>', escapeAttribute(url.searchParams.get('f') || '')) +
+                    '<button id="next-control">Continue</button>';
             return route.fulfill({contentType:'text/html', body});
         });
         const open = async (suffix = '') => {
