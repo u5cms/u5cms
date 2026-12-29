@@ -30,7 +30,8 @@ function dblftr() {
 var field=document.getElementById('idgdf');
 if(field.value=='**') {
 if (document.cookie.indexOf('dblftr=')>-1){
-field.value=('; '+document.cookie).split('; dblftr=')[1].split(';')[0];
+// Existing saved filters are encoded with escape(), including legacy %u values.
+field.value=unescape(('; '+document.cookie).split('; dblftr=')[1].split(';')[0]);
 }
 }
 else {
