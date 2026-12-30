@@ -79,18 +79,18 @@
   </section>
   <details id="pictures">
     <summary>Compare pictures and links to pictures</summary>
-    <p>Load saved visitor pages first. Try one image rename using the original pages and fresh copies with the same filenames. A picture inside a link counts once in each group if both addresses point to recognised image files. Neither adds a route to a page.</p>
+    <p>Load saved visitor pages first. Try an image rename or choose <strong>Proposed name only</strong> to check for a first picture. Use fresh copies with the same filenames and language. The checker counts pictures, links to picture files and plain text such as <code>[trails]</code> separately.</p>
     <div class="columns">
       <div><label for="picture-old">Original image name</label><select id="picture-old"></select></div>
       <div><label for="picture-new">Proposed image name</label>
         <input id="picture-new" type="text" spellcheck="false" autocomplete="off" placeholder="trails"></div>
     </div>
     <p id="picture-plan" class="wrap" role="status"></p>
-    <label for="picture-pages">Pages after the image rename</label>
+    <label for="picture-pages">Fresh copies of the same pages</label>
     <input id="picture-pages" type="file" accept=".htm,.html" multiple>
     <button type="button" id="check-pictures">Compare picture addresses</button>
     <p id="picture-result" class="wrap" role="status"></p>
-    <p class="wrap">Only local image paths such as <code>r/walks/walks_en.jpg</code> and thumbnails in the body or homepage menu are checked. A match covers addresses only. Check the pictures and their descriptions on the page. No files are requested or renamed.</p>
+    <p class="wrap">Only local image paths such as <code>r/walks/walks_en.jpg</code> and thumbnails in the body or homepage menu are checked. A match covers addresses only. Bracketed text can be an example. Check the pictures and their descriptions on the page. No files are requested or renamed.</p>
   </details>
   <details id="rename">
     <summary>Rehearse a rename</summary>
@@ -268,6 +268,42 @@ function visibleArea(node, content) {
   return content.contains(node) ? 'body' : null;
 }
 
+// A literal in a saved page may be an example or an unresolved name.
+// Count each spelling separately and discard the label. The guard against
+// adjacent brackets keeps a single pair from matching inside a double pair.
+const spellings = [
+  ['[name]', /\[(\w{4,20})\]/g],
+  ['[…:name]', /\[[^\[\]:\r\n]+:(\w{4,20})\]/g],
+  ['[[name]]', /\[\[(\w{4,20})\]\]/g],
+  ['[[name|…]]', /\[\[(\w{4,20})\|[^\[\]|\r\n]+\]\]/g]
+];
+
+function literalCounts(root, content, home) {
+  const counts = {body: new Map(), menu: new Map()};
+  const pending = [...root.childNodes];
+  while (pending.length) {
+    const node = pending.pop();
+    if (node.nodeType === 1) {
+      for (let i = 0; i < node.childNodes.length; i++) pending.push(node.childNodes[i]);
+    }
+    if (node.nodeType !== 3 || !node.data.includes('[')) continue;
+    const parent = node.parentElement;
+    if (!parent || parent.closest('a, code, pre, samp, kbd, script, style, template, noscript, textarea, select, svg, iframe')) continue;
+    const area = visibleArea(parent, content);
+    if (!area || (area === 'menu' && !home)) continue;
+    for (const [form, pattern] of spellings) {
+      for (const match of node.data.matchAll(pattern)) {
+        if (node.data[match.index - 1] === '[' || node.data[match.index + match[0].length] === ']') continue;
+        const name = match[1];
+        if (!counts[area].has(name)) counts[area].set(name, {});
+        const words = counts[area].get(name);
+        words[form] = (words[form] || 0) + 1;
+      }
+    }
+  }
+  return counts;
+}
+
 function readPage(html, name, address) {
   // A template has an inert document.
   const template = document.createElement('template');
@@ -299,6 +335,7 @@ function readPage(html, name, address) {
       if (picture) details.pictures.push({...picture, area, kind: image ? 'pictures' : 'picture links'});
     }
   }
+  details.literals = literalCounts(root, content, name === address.home);
   return {links, menu, details};
 }
 
@@ -805,8 +842,9 @@ function resetPictures() {
   const select = field('picture-old');
   select.replaceChildren();
   for (const name of [...names].sort()) select.add(new Option(name, name));
+  if (site.details) select.add(new Option('Proposed name only', ''));
   select.value = select.options[0]?.value || '';
-  select.disabled = !names.size;
+  select.disabled = !site.details;
   field('picture-new').value = '';
   field('picture-pages').value = '';
   showPicturePlan();
@@ -815,12 +853,19 @@ function resetPictures() {
 function pictureGroups(captures, from, to) {
   const groups = new Map();
   for (const [name, detail] of captures) {
+    function groupFor(area, kind) {
+      const label = name + ' ' + area + ' ' + kind;
+      if (!groups.has(label)) groups.set(label, {source: name, kind, old: [], proposed: []});
+      return groups.get(label);
+    }
     for (const {area, kind, target, key} of detail.pictures || []) {
       if (target !== from && target !== to) continue;
-      const label = name + ' ' + area + ' ' + kind;
-      if (!groups.has(label)) groups.set(label, {source: name, old: [], proposed: []});
-      const group = groups.get(label);
+      const group = groupFor(area, kind);
       (target === from ? group.old : group.proposed).push(key);
+    }
+    for (const area of ['body', 'menu']) {
+      const words = detail.literals?.[area].get(to);
+      if (words) groupFor(area, 'pictures').words = words;
     }
   }
   return groups;
@@ -831,22 +876,36 @@ function pictureCollision(group) {
   return group.proposed.some(key => moving.has(key));
 }
 
+function literalSummary(name, before, after) {
+  let text = '';
+  for (const [form] of spellings) {
+    const first = before.words?.[form] || 0, last = after?.words?.[form] || 0;
+    if (!first && !last) continue;
+    text += ' ' + form.replace('name', name) + ' × ' + first;
+    text += after ? ' before, ' + last + ' now.' : '.';
+  }
+  return text;
+}
+
 function showPicturePlan() {
   clearPictureResult();
   const from = field('picture-old').value, to = field('picture-new').value;
   const plan = field('picture-plan');
-  const valid = from && validNewName(to) && from.toLowerCase() !== to.toLowerCase() &&
+  const valid = site.details && validNewName(to) && from.toLowerCase() !== to.toLowerCase() &&
     !site.names.some(name => name.toLowerCase() === to.toLowerCase());
   field('check-pictures').disabled = field('picture-pages').disabled = !valid || loadingPages;
-  if (!from) plan.textContent = 'Load visitor pages with local picture addresses to try this comparison.';
-  else if (!valid) plan.textContent = 'Choose a different name of 4–20 letters (A–Z), digits or underscores. Avoid reserved names and loaded page names.';
+  if (!site.details) plan.textContent = 'Load visitor pages to try this comparison.';
+  else if (!valid) plan.textContent = 'Choose a name of 4–20 letters (A–Z), digits or underscores. Avoid the original name, reserved names and loaded page names.';
   else {
     const lines = [];
     for (const [label, group] of pictureGroups(site.details, from, to)) {
       const note = pictureCollision(group) ? ' Some would share the same address.' : '';
-      lines.push(label + ' · ' + group.old.length + ' to ' + from + ', ' + group.proposed.length + ' already to ' + to + '.' + note);
+      const counts = from ? group.old.length + ' to ' + from + ', ' + group.proposed.length + ' already to ' + to
+        : to + ' × ' + group.proposed.length;
+      lines.push(label + ' · ' + counts + '.' + note + literalSummary(to, group));
     }
-    lines.push('Check that the proposed name is available. The captures cannot show who owns it.');
+    if (from) lines.push('Check that the proposed name is available. The captures cannot show who owns it.');
+    else if (!lines.length) lines.push('No earlier pictures, picture links or bracketed text found for ' + to + '.');
     plan.textContent = lines.join('\n');
   }
 }
@@ -854,7 +913,7 @@ function showPicturePlan() {
 function comparePictures(original, fresh, from, to) {
   const before = pictureGroups(original, from, to), after = pictureGroups(fresh, from, to);
   const lines = [];
-  let changed = false;
+  let changed = false, explain = false;
   for (const label of new Set([...before.keys(), ...after.keys()])) {
     const expected = before.get(label) || {old: [], proposed: []};
     if (expected.source && !fresh.has(expected.source)) continue;
@@ -867,16 +926,28 @@ function comparePictures(original, fresh, from, to) {
       if (counts.get(key)) counts.set(key, counts.get(key) - 1);
       else unmatched++;
     }
-    let line = label + ' · expected ' + keys.length + ' to ' + to + ', found ' + actual.proposed.length + '.';
+    const first = expected.proposed.length, last = actual.proposed.length;
+    const paired = original.has(expected.source || actual.source);
+    let line = label + ' · ';
+    if (from) line += 'expected ' + keys.length + ' to ' + to + ', found ' + last + '.';
+    else line += to + ' · ' + (paired ? first + ' before' : 'no original capture') + ', ' + last + ' now.';
+    if (from && !paired) line += ' No original capture.';
     if (actual.old.length) line += ' ' + actual.old.length + ' still to ' + from + '.';
-    if (unmatched) line += ' ' + unmatched + ' unmatched in the fresh copy.';
+    if (unmatched && (from || first)) line += ' ' + unmatched + ' unmatched in the fresh copy.';
     if (pictureCollision(expected)) line += ' Some references would have the same address. We cannot tell which originally used ' + to + '.';
+    if (paired) {
+      const words = literalSummary(to, expected, actual);
+      if (words || (!from && !first && last && actual.kind === 'pictures')) explain = true;
+      line += words;
+    }
     lines.push(line);
-    if (keys.length !== actual.proposed.length || unmatched || actual.old.length) changed = true;
+    if (!paired || !keys.length || keys.length !== last || unmatched || actual.old.length) changed = true;
   }
   const missing = [...original.keys()].filter(name => !fresh.has(name));
   if (missing.length) lines.unshift('Missing captures: ' + missing.join(', ') + '.');
   else if (!changed && lines.length) lines.unshift('Picture addresses match.');
+  if (!lines.length) lines.push('No pictures, picture links or bracketed text found for ' + to + '.');
+  if (explain) lines.push('Pictures add no page route. These copies cannot tell whether anyone edited the page.');
   return lines.join('\n');
 }
 

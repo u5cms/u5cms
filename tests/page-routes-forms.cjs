@@ -693,3 +693,95 @@ test('notice one changed address amongst 10,000 embedded pictures', async () => 
   assert.match(result(), /expected 10000.*found 10000.*1 unmatched/);
   assert.doesNotMatch(result(), /Picture addresses match/);
 });
+
+// Each fixture is a saved page with counts for one area. The HTML cases
+// exercise the corresponding markup and links using the same controls.
+function withText(file, plain, labelled = 0, area = 'body') {
+  return {...file, async text() {
+    const page = await file.text();
+    page.details.literals = {body: new Map(), menu: new Map()};
+    page.details.literals[area].set('trails', {'[name]': plain, '[…:name]': labelled});
+    return page;
+  }};
+}
+
+test('compare a first picture with two kinds of earlier text, even without an old image address', async () => {
+  const {get, file, load, plan, check, result, picture} = picturesChecker();
+  await load(withText(file('home'), 1, 1));
+  plan('');
+  assert.equal(get('check-pictures').disabled, false);
+  assert.equal(get('picture-old').options[0]?.text, 'Proposed name only');
+  assert.match(get('picture-plan').textContent, /home body.*\[trails\] × 1.*\[…:trails\] × 1/);
+  await check(file('home', picture('trails')));
+  assert.match(result(), /home body pictures · trails · 0 before, 1 now/);
+  assert.match(result(), /\[trails\] × 1 before, 0 now.*\[…:trails\] × 1 before, 0 now/);
+  assert.match(result(), /no page route.*cannot tell whether anyone edited the page/);
+  assert.equal(get('coverage').textContent, '');
+  assert.equal(get('changes').textContent, '0 lost · 0 newly reachable');
+  await check(withText(file('home', picture('trails')), 1));
+  assert.match(result(), /\[trails\] × 1 before, 1 now.*\[…:trails\] × 1 before, 0 now/);
+});
+
+test('keep disappearing words separate from the address balance in a rename', async () => {
+  const {file, load, check, result, picture} = picturesChecker();
+  const fresh = picture('trails');
+  await load(withText(file('home', picture('walks'), fresh), 2));
+  await check(withText(file('home', fresh, fresh, fresh), 1));
+  assert.match(result(), /expected 2 to trails, found 3.*1 unmatched.*\[trails\] × 2 before, 1 now/);
+  assert.doesNotMatch(result(), /Picture addresses match/);
+  await check(file('home', fresh));
+  assert.match(result(), /expected 2 to trails, found 1.*\[trails\] × 2 before, 0 now/);
+  await check(file('home', fresh, fresh));
+  assert.match(result(), /expected 2 to trails, found 2.*\[trails\] × 2 before, 0 now/);
+  assert.doesNotMatch(result(), /0 before, 2 now/);
+});
+
+test('avoid joining text across pages, regions, file links and missing captures', async () => {
+  const {file, load, plan, check, result, picture} = picturesChecker();
+  await load(withText(file('home'), 2, 0, 'menu'), withText(file('maps'), 1));
+  plan('');
+  await check(file('home', picture('trails'), picture('trails', 'picture links', 'menu')),
+    file('extra', picture('trails')));
+  assert.match(result(), /Missing captures: maps/);
+  assert.match(result(), /home menu pictures · trails · 0 before, 0 now.*\[trails\] × 2 before, 0 now/);
+  assert.match(result(), /home menu picture links · trails · 0 before, 1 now/);
+  assert.match(result(), /home body pictures · trails · 0 before, 1 now/);
+  assert.match(result(), /extra body pictures.*no original capture/i);
+  assert.doesNotMatch(result(), /maps body|home body.*\[trails\] × 2|extra body.*0 before|Picture addresses match/);
+});
+
+test('compare just one name with no evidence, a missing picture and an unchanged file link', async () => {
+  const {file, load, plan, check, result, picture} = picturesChecker();
+  await load(file('home', picture('trails'), picture('trails', 'picture links')));
+  plan('');
+  await check(file('home', picture('trails', 'picture links')));
+  assert.match(result(), /home body pictures · trails · 1 before, 0 now/);
+  assert.match(result(), /home body picture links · trails · 1 before, 1 now/);
+  assert.doesNotMatch(result(), /\[trails/);
+  plan('', 'paths');
+  await check(file('home'));
+  assert.match(result(), /No pictures, picture links or bracketed text found for paths/);
+});
+
+test('count only complete bracketed names in plain text without keeping the label', () => {
+  const {context} = checker();
+  const content = {contains: () => true, closest: () => null};
+  const text = data => ({nodeType: 3, data, parentElement: content});
+  content.nodeType = 1;
+  content.childNodes = [
+    text('trails [Trails] [trails2] [trails|trip] [Spring outing:trails] [trails] [[trails|Spring outing]]'),
+    text('[[Trails]] [[trails|]] [[trails2]] [[[trails]]] [[:trails]] [[trails] [trails]]'),
+    text('[[tra'), text('ils]]'), {nodeType: 8, data: '[[trails]]'},
+    text('[[trails]]'.repeat(10000))
+  ];
+  const root = {childNodes: [content], querySelector: s => s === '#content' ? content : null, querySelectorAll: () => []};
+  context.document.createElement = () => ({content: root});
+  const address = context.siteAddress('https://example.org/site/?c=home&l=en');
+  const {links, details} = context.readPage('', 'home', address);
+  assert.equal(links.length, 0);
+  const report = context.comparePictures(new Map([['home', details]]),
+    new Map([['home', {pictures: []}]]), '', 'trails');
+  assert.equal(report.split('\n')[0], 'home body pictures · trails · 0 before, 0 now. ' +
+    '[trails] × 1 before, 0 now. […:trails] × 1 before, 0 now. ' +
+    '[[trails]] × 10000 before, 0 now. [[trails|…]] × 1 before, 0 now.');
+});

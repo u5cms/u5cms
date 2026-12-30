@@ -633,7 +633,9 @@ async function test(name, check) {
       '<img src="https://other.example/site/r/away/away_en.jpg"><img src="/other/r/away/away_en.jpg">';
     await load([capture('home', skipped, thumb('walks', 300), '<footer>' + image('footer') + '</footer>'),
       capture('maps', '', image('repeated'))]);
-    equal(item('picture-old').options.length, 1);
+    const names = Array.from(item('picture-old').options, option => option.value);
+    equal(names.filter(Boolean).join(','), 'walks');
+    equal(names.filter(value => value === '').length, 1);
     imagePlan('walks', 'trails');
     contains('picture-plan', 'home menu pictures · 1 to walks');
     await inspectPictures(capture('home', '', thumb('trails', 400)), capture('maps'));
@@ -686,6 +688,68 @@ async function test(name, check) {
       await inspectLinks(capture('home', edited));
       equal(text('checked').includes('Link text differs'), lang === 'fr');
       equal(text('checked').includes('cannot tell these links apart'), false);
+    }
+  });
+  await test('A first picture after bracketed text adds no route until a page link surrounds it', async () => {
+    const maps = capture('maps'), picture = image('trails');
+    await load([capture('home', '[trails]'), maps]);
+    equal(item('picture-old').value, '');
+    equal(item('links').value, '');
+    enter('picture-new', 'trails');
+    contains('picture-plan', '[trails] × 1');
+    await inspectPictures(capture('home', picture), maps);
+    contains('picture-result', 'home body pictures · trails · 0 before, 1 now. [trails] × 1 before, 0 now.');
+    contains('picture-result', 'cannot tell whether anyone edited the page');
+    const observation = text('picture-result');
+    await importDraft(capture('home', picture), 'Applied');
+    equal(text('gained'), '');
+    const linked = capture('home', '<a href="?c=maps">' + picture + '</a>');
+    await inspectPictures(linked, maps);
+    equal(text('picture-result'), observation);
+    await importDraft(linked, 'Applied');
+    equal(text('gained'), 'Gained a route: maps');
+    equal(text('picture-result'), observation);
+  });
+  await test('Count four spellings once each and keep the words of labels out of the report', async () => {
+    const first = '[trails] [the picture:trails] [[trails]] [[trails|Hill path]]';
+    await load([capture('home', first)]);
+    imagePlan('', 'trails');
+    await inspectPictures(capture('home', image('trails').repeat(3) + '[trails]'));
+    contains('picture-result', '0 before, 3 now');
+    contains('picture-result', ' [trails] × 1 before, 1 now.');
+    contains('picture-result', ' […:trails] × 1 before, 0 now.');
+    contains('picture-result', ' [[trails]] × 1 before, 0 now.');
+    contains('picture-result', ' [[trails|…]] × 1 before, 0 now.');
+    equal(/the picture|Hill path/.test(text('picture-plan') + text('picture-result')), false);
+  });
+  await test('Ignore hidden text, examples, labels, other regions and lookalikes', async () => {
+    const skipped = '<span title="[trails]">trails [trails2] [Trails]</span><!-- [trails] -->' +
+      '<pre>[trails]</pre><code>[trails]</code><a href="?c=home">[trails]</a>' +
+      '<span style="display:none">[trails]</span><span aria-hidden="true">[trails]</span>' +
+      '<template>[trails]</template><textarea>[trails]</textarea><span hidden>[trails]</span>' +
+      '<span inert>[trails]</span><span>[tra</span><span>ils]</span>';
+    await load([capture('home', skipped, '[trails]', '<footer>[trails]</footer>'), capture('maps', '', '[trails]')]);
+    imagePlan('', 'trails');
+    await inspectPictures(capture('home', image('trails'), imageLink('trails')), capture('maps'));
+    contains('picture-result', 'home body pictures · trails · 0 before, 1 now.');
+    contains('picture-result', 'home menu pictures · trails · 0 before, 0 now. [trails] × 1 before, 0 now.');
+    contains('picture-result', 'home menu picture links · trails · 0 before, 1 now.');
+    equal((text('picture-result').match(/\[trails\]/g) || []).length, 1);
+    equal(text('picture-result').includes('maps'), false);
+  });
+  await test('Reload a language between two checks for a first picture', async () => {
+    for (const language of ['en', 'fr', 'en']) {
+      item('site').value = home.replace('l=en', 'l=' + language);
+      item('load-status').textContent = '';
+      selectFiles('files', [capture('home', language === 'en' ? '[trails]' : 'trails')]);
+      item('load').click();
+      await until(() => text('load-status') === 'Loaded the published pages.', 'Load ' + language);
+      equal(text('picture-result'), '');
+      imagePlan('', 'trails');
+      const english = image('trails').replace('.jpg', '.jpg?l=en');
+      await inspectPictures(capture('home', english));
+      if (language === 'en') contains('picture-result', '0 before, 1 now. [trails] × 1 before, 0 now.');
+      else equal(text('picture-result'), 'No pictures, picture links or bracketed text found for trails.');
     }
   });
   await test('The narrow view fits and the upload disclosure can be opened', () => {

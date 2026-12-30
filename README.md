@@ -4,7 +4,9 @@ V-NG is an experimental branch based on the V17 responsive renderer. Open **Rout
 
 [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
 
-**New in round ten.** [Compare pictures and links to pictures](docs/page-routes.md#compare-pictures-and-links-to-pictures). A picture can still be visible after the link to the full image has disappeared. Try an image rename in **Routes**, then select fresh copies of the pages. You can see how many pictures and how many links to the file each page should have, even if the total has stayed the same. The check uses saved addresses. It never opens an image.
+**New in round eleven.** [Check for a first picture](docs/page-routes.md#check-for-a-first-picture). Yesterday the page showed `[trails]`. Today it shows a photograph. In **Routes**, choose **Proposed name only** to compare the two copies, even if the first one had no pictures. The counts show what changed on the page. To find out whether anyone edited it, check its history.
+
+- [Compare pictures and links to pictures](docs/page-routes.md#compare-pictures-and-links-to-pictures). A picture can still be visible after the link to the full image has disappeared. Try an image rename in **Routes**, then select fresh copies of the pages. You can see how many pictures and how many links to the file each page should have, even if the total has stayed the same. The check uses saved addresses. It never opens an image.
 
 - [Check the text of a link after a rename](docs/page-routes.md#check-the-text-of-a-link-after-a-rename). Two links can end up at the same address. Change the words on just one and Routes shows how many still use the original wording. Move a paragraph or add a third link to see where to look in each copy. Positions cannot tell you which link came first.
 

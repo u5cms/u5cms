@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, tenth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, eleventh round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -24,9 +24,27 @@ If visitors already know a landing page address, expand **Pages shared by direct
 3. Choose **Page to edit**. The draft starts with the published target names, one per link. Remove one line for each link you plan to remove. Edits to several pages and the shared menu can be tried together. For a rendered draft you already have, choose **Use rendered draft HTML** and select the file for that page. Importing a draft homepage also replaces the draft menu.
 4. Read **Route changes** and compare the published and draft paths to any page. A missing target means the inventory is incomplete. Add its HTML file to the set and reload the published pages before drawing a conclusion. Loading a new set starts a fresh comparison.
 
+## Check for a first picture
+
+[Claude asked](https://github.com/u5cms/u5cms/issues/664#issuecomment-8196959580) what happens when a page shows a picture where visitors used to read `[trails]`. Try this with two copies of **home.html** in separate folders.
+
+1. Save `<main>[trails]</main>` in the first copy. In **Load saved visitor pages**, use `https://example.org/site/index.php?c=home&l=en` and load that file.
+2. Open **Compare pictures and links to pictures**. Under **Original image name**, choose **Proposed name only**. It is already selected if the first copy has no picture addresses. Enter `trails` under **Proposed image name**.
+3. Save `<main><img src="r/trails/trails_en.jpg" alt="Hill"></main>` in the second copy. Select it under **Fresh copies of the same pages** and choose **Compare picture addresses**. No image file is needed.
+
+> home body pictures · trails · 0 before, 1 now. [trails] × 1 before, 0 now.
+
+An image may have taken an unused name. An editor could also have removed the text and added a picture. Both histories can leave exactly these copies. Check the saved revisions and any record of the image rename before drawing a conclusion. Put `[trails]` back beside the picture and repeat the comparison. The text count now reads **1 before, 1 now**.
+
+**Did a page gain a route?** The picture alone adds none. To check a surrounding link, include an empty `<main></main>` as **maps.html** in the original set, wrap the picture in `<a href="?c=maps">…</a>` and load the fresh **home.html** under **Use rendered draft HTML**. **Route changes** shows that `maps` gained a route. The picture comparison leaves the draft alone.
+
+**Which words count?** In NG, the [converter](https://github.com/u5cms/u5cmsng/blob/65f949326c6c76ca738f1acbc2e1c9617b89921c/src/Syntax/Converter.php#L922-L932) writes `[[trails]]` and `[[trails|the picture]]` as `[trails]` and `[the picture:trails]`. The [renderer](https://github.com/u5cms/u5cmsng/blob/65f949326c6c76ca738f1acbc2e1c9617b89921c/src/Render/Markup.php#L67-L85) can leave those words on the page while the name is free. Once an image has that name, [both can draw a picture](https://github.com/u5cms/u5cmsng/blob/65f949326c6c76ca738f1acbc2e1c9617b89921c/src/Render/Objects.php#L105-L126).
+
+Routes counts those two single-bracket forms separately. It also counts either double-bracket form if it literally appears in the saved text. The ellipsis in `[…:trails]` and `[[trails|…]]` groups all simple labels without quoting them. Each spelling must fit in one text node and the name must match exactly. The text count skips elements marked hidden or inert, links, code blocks, comments and attributes. An example in ordinary prose still counts. Use one language per set. A saved page cannot establish which command produced the text or whether an image loaded.
+
 ## Compare pictures and links to pictures
 
-[Claude’s example](https://github.com/u5cms/u5cms/issues/664#issuecomment-8161594062) has two pictures and one link to a picture. [NG checks the references in the editor’s source](https://github.com/u5cms/u5cmsng/blob/78b29520508c7c8ba665ae8f3bc0ca61e2048ac7/docs/ng/rename.md#links-that-were-there-first). In Routes you can check the addresses in the saved visitor pages, even for a link written by hand.
+[Claude’s corrected example](https://github.com/u5cms/u5cms/issues/664#issuecomment-8196959580) has three pictures. For this separate HTML exercise, give the visitor two pictures and a link to the image file. You can check all three addresses in Routes.
 
 1. Save this as **home.html**. Load it under **Load saved visitor pages** with `https://example.org/site/index.php?c=home&l=en`. This exercise needs just one HTML file. Leave the image files out.
 
@@ -39,12 +57,12 @@ If visitors already know a landing page address, expand **Pages shared by direct
    ```
 
 2. Open **Compare pictures and links to pictures**. Select `walks` under **Original image name** and enter `trails` under **Proposed image name**. One picture and one link already use `trails`. The two pictures would share an address. Check in the CMS that the name is available before attempting a real rename.
-3. In a second **home.html**, change the first image address to `r/trails/trails_en.jpg`. Select this copy under **Pages after the image rename** and choose **Compare picture addresses**. You should see **Picture addresses match**. The two pictures have the same address, so the checker cannot tell which originally used `trails`.
+3. In a second **home.html**, change the first image address to `r/trails/trails_en.jpg`. Select this copy under **Fresh copies of the same pages** and choose **Compare picture addresses**. You should see **Picture addresses match**. The two pictures have the same address, so the checker cannot tell which originally used `trails`.
 4. Replace the second image with a copy of the link. Select the changed file again and repeat the check. There are still three references. Routes expected two pictures and found one. It expected one picture link and found two. Restore the image to clear both differences.
 
 An `img` contributes its `src` to the picture count. A surrounding `a` with an image file as its `href` contributes a separate picture link. Neither adds a route to a page. Wrap the picture in `<a href="?c=maps">` instead and the anchor supplies a page route to `maps`. Removing the anchor leaves just the picture.
 
-**Scope.** Compare one image rename at a time. Supply all original pages again under the same filenames, including pages that had no pictures. The checker compares each body and the homepage menu separately. It reports references left at the old name. It assumes that references already using the proposed name stay there. The page rename rehearsal runs separately.
+**Scope.** Compare one image rename at a time. Supply all original pages again under the same filenames, including pages that had no pictures. The checker compares each body and the homepage menu separately. Only earlier image addresses contribute to the expected count. Any bracketed text appears alongside it for review. The checker reports references left at the old name. It assumes that references already using the proposed name stay there. The page rename rehearsal runs separately.
 
 **Recognised addresses.** The [renderer](../render/resources.inc.php) can use direct files and thumbnails such as `thumb.php?w=320&f=r/walks/walks_en.jpg`. The comparison recognises local `r/name/name_suffix` paths with JPG, JPEG, PNG, GIF, WebP or AVIF extensions. It checks the filename suffix, direct or thumbnail address, ordered query pairs including timestamps, and fragment. A changed timestamp alone can therefore prompt a review. An explicit `l` must match the chosen language. The filename alone cannot establish the language.
 
@@ -200,6 +218,10 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the first picture checks
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. All [37 tests](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0 in round eleven. The five new tests failed against the [round-ten checker](https://github.com/u5cms/u5cms/blob/a58327ee7889abdbb69a73aac1511826fea8f95b/u5admin/page-routes.html). They cover the first image, repeated spellings, separate menus, missing captures and unchanged file links. The tests use simulated controls and text nodes. A separate simulation passed 43 [HTML cases](../tests/page-routes.html), including a link around a picture and a change of language. The simulation could not complete the two cases that check layout. This round used no browser, live CMS or image downloads. Revert the round-eleven commit to remove the comparison of bracketed text. It requires no configuration or data migration.
 
 ### Repeat the picture checks
 
