@@ -70,7 +70,7 @@ that.name=that.innerHTML.replace(/</g,'&lt;').replace(/>/g,'&gt;');that.innerHTM
 
 if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(/&amp;amp;amp;/g,'&');
 
-/* Keyboard controls for the standard image renderer only. */
+/* Single-image navigation and the standard image keyboard controls. */
 (function ($) {
     'use strict';
     if (!$ || !$.fn || !$.fn.on) return;
@@ -111,10 +111,14 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
     }
 
     $(document).off('.u5StandardImage').on('beforeLoad.fb.u5StandardImage', function (event, viewer, slide) {
-        var origin = slide && slide.opts && slide.opts.$orig;
-        if (!origin || typeof origin.is !== 'function' || !viewer || !viewer.group || !viewer.$refs ||
-            !origin.is('button.u5-image-zoom[data-fancybox]') ||
-            slide.type !== 'image' || viewer.group.length !== 1) return;
+        if (!slide || slide.type !== 'image' || !viewer || !viewer.group ||
+            viewer.group.length !== 1 || !viewer.$refs || !viewer.$refs.container) return;
+        // Also apply this to separately opened single pictures. An album can
+        // still reveal its navigation if a second slide is added later.
+        viewer.$refs.container.addClass('u5-single-picture');
+        var origin = slide.opts && slide.opts.$orig;
+        if (!origin || typeof origin.is !== 'function' ||
+            !origin.is('button.u5-image-zoom[data-fancybox]')) return;
 
         var lang = (document.documentElement.lang || '').toLowerCase().split('-')[0];
         var aliases = {d: 'de', f: 'fr', i: 'it', r: 'rm', e: 'en'};
@@ -126,9 +130,6 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
             'aria-modal': 'true',
             'aria-label': image.attr('alt') || image.attr('title') || text[1]
         });
-        // The bundled stylesheet keeps the transparent gallery arrows focusable.
-        // A single image has no previous or next slide.
-        viewer.$refs.navigation.hide();
         close.attr('aria-label', text[0]);
         toolbar.find('[data-fancybox-zoom]').attr('aria-label', text[1]);
         toolbar.on('keydown.u5StandardImage', function (key) { pan(key, viewer, slide); });
@@ -138,7 +139,10 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
     if (!document.getElementById('u5-image-focus-style')) {
         var style = document.createElement('style');
         style.id = 'u5-image-focus-style';
-        style.textContent = 'button.u5-image-zoom:focus-visible{outline:3px solid #1565c0;outline-offset:2px;box-shadow:0 0 0 2px white}' +
+        // The classic view switch has a fixed stacking order of 9999999.
+        style.textContent = '.fancybox-container.u5-image-dialog{z-index:10000000}' +
+            '.u5-single-picture:not(.fancybox-show-nav) .fancybox-navigation{display:none}' +
+            'button.u5-image-zoom:focus-visible{outline:3px solid #1565c0;outline-offset:2px;box-shadow:0 0 0 2px white}' +
             '.u5-image-dialog .fancybox-toolbar button:focus-visible{outline:3px solid white;outline-offset:-4px;box-shadow:inset 0 0 0 5px #111}';
         (document.head || document.documentElement).appendChild(style);
     }

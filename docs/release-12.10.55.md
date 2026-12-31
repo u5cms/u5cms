@@ -9,7 +9,11 @@ large enough. Use the arrow keys to move around the enlarged picture. Escape
 or Close returns focus to the exact picture you opened, even on pages that
 repeat it. The controls stay available while you read. Album links are unchanged.
 
-The new controls apply only to standard images. If a custom template selects
+Single pictures, including those opened separately, no longer have invisible
+gallery arrows in their tab order. The standard dialogue stays above the
+classic view switch. Custom viewers retain their own toolbar and shortcuts.
+
+The new zoom controls apply only to standard images. If a custom template selects
 `dt[data-fancybox]` or `dt > img`, check its selectors. The trigger is now
 `dt > button.u5-image-zoom` and carries the picture URL in `data-src`.
 
