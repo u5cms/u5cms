@@ -38,6 +38,14 @@ async function checkImageControls(page, dialog) {
     };
     // Only the zoom and close controls are available for a single large picture.
     await checkFocus(close);
+    const switcher=page.locator('#webapp_monadesktop:visible').first();
+    if (await switcher.count()) {
+        const box=await switcher.boundingBox();
+        const x=Math.min(page.viewportSize().width-1,Math.max(0,box.x+box.width/2));
+        const y=box.y+box.height/2;
+        assert.ok(await dialog.evaluate((d,p)=>d.contains(document.elementFromPoint(p.x,p.y)),{x,y}),
+            'The classic view switch must stay behind the open picture');
+    }
     assert.equal(await dialog.locator('.fancybox-navigation button:visible').count(),0);
     await page.keyboard.press('Tab');
     await checkFocus(zoom);
@@ -224,11 +232,33 @@ async function checkImageControls(page, dialog) {
         assert.equal(await page.locator('.fancybox-container').count(),1);
         assert.equal(await page.locator('.u5-image-dialog').count(),0);
         assert.equal(await custom.locator('.fancybox-toolbar').getByRole('button').count(),1);
-        assert.ok(await custom.getByRole('button',{name:'Dismiss'}).evaluate(b=>b===document.activeElement));
+        const dismiss=custom.getByRole('button',{name:'Dismiss'});
+        assert.equal(await custom.locator('.fancybox-navigation button:visible').count(),0);
+        for (const key of ['Tab','Shift+Tab']) {
+            await page.keyboard.press(key);
+            assert.ok(await dismiss.evaluate(b=>b===document.activeElement));
+        }
         await page.keyboard.press('Escape');
         await custom.waitFor({state:'detached',timeout:5000});
         assert.ok(await first.evaluate(b=>b===document.activeElement));
         passed('Localised image titles, fragments and independent image controls survive opening and closing');
+        // A two-picture gallery must still offer navigation in both directions.
+        await first.evaluate(b=>{
+            const item=caption=>({src:b.dataset.src,type:'image',opts:{caption}});
+            window.jQuery.fancybox.open([item('Upper floor'),item('Lower floor')],{
+                animationEffect:false,transitionEffect:false,idleTime:false
+            });
+        });
+        const gallery=page.locator('.fancybox-container');
+        await gallery.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        assert.equal(await gallery.locator('.fancybox-navigation button:visible').count(),2);
+        for (const [direction,caption] of [['next','Lower floor'],['prev','Upper floor']]) {
+            await gallery.locator('[data-fancybox-'+direction+']').click({timeout:5000});
+            await gallery.locator('.fancybox-caption').getByText(caption,{exact:true}).waitFor({state:'visible',timeout:5000});
+        }
+        await page.keyboard.press('Escape');
+        await gallery.waitFor({state:'detached',timeout:5000});
+        passed('Gallery arrows still move between pictures in both directions');
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'content-observations.json'),JSON.stringify({checks:observations.length,cases:observations},null,2));
     } finally {await context.close();await browser.close();}
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
