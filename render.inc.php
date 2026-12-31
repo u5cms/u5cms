@@ -222,7 +222,7 @@ function render($stringa) {
                     // Fancybox restores focus to the element that opened this particular image.
                     $zoomFile = 'r/' . $row_a['name'] . '/' . def($file_1, $file_2, $file_3, $file_4, $file_5);
                     $zoomUrl = 'thumb.php?h=' . $zoomedimg_h . '&w=' . $zoomedimg_w . '&t=' . @filemtime($zoomFile) . '&f=' . $zoomFile;
-                    $zoomButton = '<button type="button" aria-haspopup="dialog" data-fancybox data-src="' . ehtml($zoomUrl) . '" ' . $title .
+                    $zoomButton = '<button type="button" class="u5-image-zoom" aria-haspopup="dialog" data-fancybox data-idle-time="false" data-src="' . ehtml($zoomUrl) . '" ' . $title .
                         ' style="display:block;width:100%;padding:0;border:0;margin:0;background:none;font:inherit;cursor:pointer">';
 
                     if (str_replace('[:::::', '', $stringa[$i]) != $stringa[$i]) {

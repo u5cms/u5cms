@@ -43,7 +43,8 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
             mysql_query("INSERT INTO accounts(email,pw,accadmin) SELECT '$email',pw,0 FROM accounts WHERE id=1");
         }
         mkdir('r/workshopmap');
-        $map = imagecreatetruecolor(160, 90);
+        // Make the original wider than either viewport so the viewer can zoom to actual size.
+        $map = imagecreatetruecolor(2000, 1125);
         if (!imagejpeg($map, 'r/workshopmap/workshopmap_de.jpg')) throw new RuntimeException('Cannot create test image');
         if (!mysql_query("INSERT INTO resources (name,typ,content_1,content_2,title_1,title_2,desc_1,desc_2,logins,lastmut)
             VALUES ('workshopmap','i','North entrance','North entrance','Workshop map','Workshop map','Map caption','Map caption','',UNIX_TIMESTAMP())"))

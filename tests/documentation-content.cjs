@@ -3,6 +3,63 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browser-runtime.cjs');
+
+async function checkPanning(page,image) {
+    const start=await image.boundingBox();
+    // The arrows move the viewport, so the displayed picture travels the other way.
+    for (const [key,axis,restore] of [
+        ['ArrowRight','x',false],['ArrowDown','y',false],
+        ['ArrowLeft','x',true],['ArrowUp','y',true],
+    ]) {
+        await page.keyboard.press(key);
+        await page.waitForFunction(({axis,initial,restore})=>{
+            const img=document.querySelector('.fancybox-slide--complete .fancybox-image');
+            if (!img || window.jQuery.fancybox.getInstance().isAnimating ||
+                img.parentElement.getAnimations().some(animation=>animation.playState==='running')) return false;
+            const delta=img.getBoundingClientRect()[axis]-initial;
+            return restore ? Math.abs(delta)<=1 : delta < -1;
+        },{axis,initial:start[axis],restore},{timeout:5000});
+    }
+    const end=await image.boundingBox();
+    assert.ok(Math.abs(end.x-start.x)<=1 && Math.abs(end.y-start.y)<=1,'Opposite arrows restore the view');
+}
+
+async function checkImageControls(page, dialog) {
+    assert.equal(await dialog.getAttribute('role'),'dialog');
+    assert.equal(await dialog.getAttribute('aria-label'),'Workshop map');
+    const close=dialog.getByRole('button',{name:'Close',exact:true});
+    const zoom=dialog.getByRole('button',{name:'Zoom',exact:true});
+    const checkFocus=async control=>{
+        assert.equal(await control.count(),1);
+        assert.ok(await control.evaluate(b=>b===document.activeElement && !b.disabled));
+    };
+    // Only the zoom and close controls are available for a single large picture.
+    await checkFocus(close);
+    await page.keyboard.press('Tab');
+    await checkFocus(zoom);
+    await page.keyboard.press('Shift+Tab');
+    await checkFocus(close);
+    await page.keyboard.press('Shift+Tab');
+    await checkFocus(zoom);
+
+    const image=dialog.locator('.fancybox-slide--complete .fancybox-image');
+    const [fit,actual]=await image.evaluate(img=>[img.getBoundingClientRect().width,img.naturalWidth]);
+    assert.ok(fit>0 && actual>fit+1,'The fixture must allow a second level of magnification');
+    for (const [key,width] of [['Enter',actual],['Space',fit]]) {
+        await page.keyboard.press(key);
+        await page.waitForFunction(target=>{
+            const img=document.querySelector('.fancybox-slide--complete .fancybox-image');
+            return img && !window.jQuery.fancybox.getInstance().isAnimating &&
+                Math.abs(img.getBoundingClientRect().width-target)<1;
+        },width,{timeout:5000});
+        if (key==='Enter') await checkPanning(page,image);
+        await checkFocus(zoom);
+    }
+    await page.keyboard.press('Tab');
+    await checkFocus(close);
+    await page.keyboard.press('Enter');
+}
+
 (async()=>{
     const origin=process.env.U5_DOCUMENTATION_ORIGIN,site=process.env.U5_DOCUMENTATION_SITE;
     const observations=[];
@@ -105,12 +162,13 @@ const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browse
                 await dialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
                 assert.equal(await dialog.count(),1);
                 assert.match(await dialog.locator('.fancybox-caption').textContent(),/North entrance/);
-                if (index%3===2) await dialog.locator('[data-fancybox-close]:visible').first().click();
+                if (index===0) await checkImageControls(page,dialog);
+                else if (index%3===2) await dialog.locator('[data-fancybox-close]:visible').first().click();
                 else await page.keyboard.press('Escape');
                 await dialog.waitFor({state:'detached',timeout:5000});
                 assert.ok(await button.evaluate(b=>b===document.activeElement));
             }
-            passed('Standard images open by keyboard or click and regain focus in the '+(mobile==='on'?'mobile':'desktop')+' view');
+            passed('Standard images support keyboard and pointer activation, focus cycling, zoom, panning and focus return in the '+(mobile==='on'?'mobile':'desktop')+' view');
         }
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'content-observations.json'),JSON.stringify({checks:observations.length,cases:observations},null,2));
     } finally {await context.close();await browser.close();}
