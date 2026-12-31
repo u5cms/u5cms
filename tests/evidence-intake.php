@@ -65,8 +65,20 @@ expectIntake($row['formname'] === $profile && $record['form'] === $profile
     && $identity['xml_sha256'] === hash('sha256',$xml), 'Submission identity differs from the active profile');
 $data = base64_decode($record['data_b64'], true);
 expectIntake($data === $row['datacsv'] && str_contains($data,$expected['message'])
-    && str_contains($data,$expected['url']) && !str_contains($row['headcsv'],'living_mandatory'),
+    && $identity['form_email'] === $expected['destinations']['receipt']
+    && !str_contains($row['headcsv'],'living_mandatory'),
     'Wrong submitted fields or missing upload reference');
+// The legacy CSV prefixes each value with a Windows-1252 middle dot.
+$unpack = static function ($csv) {
+    return array_map(static fn($part) => substr($part, 1), explode(';', rtrim($csv, ';')));
+};
+$submitted = array_combine($unpack($row['headcsv']), $unpack($data));
+foreach ($expected['fields'] as $field => $value) {
+    if (str_contains($field, 'living_mandatory')) continue;
+    if ($field === 'authuser') $value = $sender;
+    if ($field === 'hash') $value = $identity['xml_sha256'];
+    expectIntake(($submitted[$field] ?? null) === $value, 'Incorrect stored value for '.$field);
+}
 $events = $link->execute_query('SELECT role_name,event_state FROM form_evidence_mail
     WHERE evidence_id=? ORDER BY role_name,event_state', [$record['id']])->fetch_all(MYSQLI_NUM);
 $expectedEvents = [];
@@ -76,8 +88,32 @@ foreach (array_keys($record['destinations']) as $role) {
 }
 expectIntake($events === $expectedEvents && $record['destinations'] === $expected['destinations'],
     'Unexpected local delivery routes or journal');
-$captured = file($root.'/../capture', FILE_IGNORE_NEW_LINES);
-expectIntake($captured === array_values($expected['destinations']), 'Unexpected local recipients');
+$captured = array_map(static fn($line) => json_decode($line, true, 8, JSON_THROW_ON_ERROR),
+    file($root.'/../capture', FILE_IGNORE_NEW_LINES));
+$recipients = array_map(static fn($address) => [$address], array_values($expected['destinations']));
+expectIntake(array_column($captured, 'to') === $recipients, 'Unexpected local recipients');
+if ($expected['copy']) {
+    $receipt = $record['receipt'];
+    $body = base64_decode($receipt['body_b64'], true);
+    $delivery = $captured[2];
+    expectIntake($receipt['format'] === 'form-copy-1' && $receipt['subject'] === 'Your copy ['.$record['id'].']'
+        && $delivery['subject'] === $receipt['subject'] && str_ends_with($delivery['body'], "\r\n\r\n".$body)
+        && str_starts_with($body, "We received your message.\r\n\r\n")
+        && str_ends_with($body, "\r\n\r\nExample team") && !str_contains($body, 'authuser:')
+        && !str_contains($body, 'hash:') && !str_contains($body, $identity['xml_sha256']),
+        'Receipt copy differs from the stored copy or includes excluded fields');
+    foreach (['name_mandatory','firstname_mandatory','youremail_mandatory','message_mandatory','consent_mandatory'] as $key) {
+        $line = str_replace('_mandatory','*',$key).': '.$submitted[$key]."\r\n";
+        expectIntake(str_contains($body, "\r\n".$line), 'Missing receipt field '.$key);
+    }
+    if ($expected['url'] !== '') {
+        $receiptLink = str_replace('fileversions/useruploads/', 'ffff.php?f=', $expected['url']);
+        expectIntake(str_contains($body, 'userupload1: '.$receiptLink) && !str_contains($body, $expected['url']),
+            'Wrong attachment link in the receipt');
+    }
+} else {
+    expectIntake(!isset($record['receipt']), 'Unexpected retained copy');
+}
 $cfg = ['origin'=>$origin, 'root'=>$root, 'private'=>$root.'/../state', 'out'=>$root.'/fileversions/box-archives',
     'recipients'=>['records@example.org'], 'password'=>bin2hex(random_bytes(32)),
     'evidence_key'=>$formSenderEvidenceSigningKey];
@@ -93,18 +129,25 @@ expectIntake($first['status'] === 'ok' && $first['new_archives'] === 1
 $zip = new ZipArchive();
 expectIntake($zip->open($sent[0]) === true, 'Cannot reopen retained archive');
 $zip->setPassword($cfg['password']);
-$relative = ltrim(parse_url($expected['url'], PHP_URL_PATH), '/');
-$entry = 'attachments/'.$relative;
-$bytes = $zip->getFromName($entry);
 $manifest = json_decode($zip->getFromName('manifest.sha256.json'), true, 8, JSON_THROW_ON_ERROR);
-expectIntake($bytes !== false && $bytes === base64_decode($expected['bytes'], true)
-    && $manifest[$entry]['sha256'] === hash('sha256', $bytes)
-    && $zip->statName($entry)['encryption_method'] === ZipArchive::EM_AES_256,
-    'The recovered attachment differs from the multipart upload');
+$attachments = array_values(array_filter(array_keys($manifest), static fn($name) => str_starts_with($name, 'attachments/')));
+if ($expected['url'] === '') {
+    expectIntake(!$attachments && !str_contains($data, 'fileversions/useruploads/'), 'Unexpected attachment');
+    $result = 'no attachment';
+} else {
+    $relative = ltrim(parse_url($expected['url'], PHP_URL_PATH), '/');
+    $entry = 'attachments/'.$relative;
+    $bytes = $zip->getFromName($entry);
+    expectIntake($attachments === [$entry] && $bytes !== false && $bytes === base64_decode($expected['bytes'], true)
+        && $manifest[$entry]['sha256'] === hash('sha256', $bytes)
+        && $zip->statName($entry)['encryption_method'] === ZipArchive::EM_AES_256,
+        'The recovered attachment differs from the multipart upload');
+    $result = hash('sha256', $bytes);
+}
 $folder = 'messages/'.$row['id'].'/';
 expectIntake($zip->getFromName($folder.'data.original.bin') === $data
     && $zip->getFromName($folder.'evidence.original.json') === $row['sender_evidence_json']
     && $zip->getFromName('saml/'.$identity['archive_id'].'.response.xml') === $xml,
     'Recovered message, evidence or linked identity does not match the submission');
 $zip->close();
-echo hash('sha256', $bytes);
+echo $result;

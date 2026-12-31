@@ -1,4 +1,4 @@
-"""R11. Follow two synthetic submissions from a real upload to a recovered archive.
+"""R11. Follow synthetic submissions with and without files through archive recovery.
 
 The SAML session and delivery endpoints are test doubles. The upload endpoints,
 form handler, field validation, sender verification and archive worker are shipped
@@ -38,6 +38,8 @@ $sticksessiontoip = $showemailinuploadfilenames = 'no';
 $origin = $profile.'.example.org';
 $scripturi = 'https://'.$origin.($_SERVER['SCRIPT_NAME'] ?? '');
 $mymail = 'desk@example.org';
+$formEvidenceInternalRecipients = [$mymail, 'owner@example.org'];
+$disableformsourcenamecheck = 'no';
 $sender = $profile.'@example.org';
 $issuer = 'issuer.'.$origin;
 $responseId = 'response-'.$profile;
@@ -108,15 +110,18 @@ def prepare_site(site, revision, upload):
         (site / name).write_text('<?php')
     (site / 'mail/delivery.php').write_text(r"""<?php
 function u5mail_send($message) {
-    return file_put_contents(dirname(__DIR__, 2).'/capture', $message['to'][0]."\n", FILE_APPEND) !== false;
+    $line = json_encode($message, JSON_THROW_ON_ERROR)."\n";
+    return file_put_contents(dirname(__DIR__, 2).'/capture', $line, FILE_APPEND) === strlen($line);
 }
 """)
 
 
-def exercise(profile, revision, site):
+def exercise(profile, revision, site, variant):
     direct = profile == 'direct'
-    upload = 'upload' if direct else 'upload_mandatory'
-    field = 'userupload1' if direct else 'userupload1_mandatory'
+    copy = variant != 'basic'
+    with_file = variant != 'copy-only'
+    upload = 'upload' if direct or copy else 'upload_mandatory'
+    field = 'userupload1' if direct or copy else 'userupload1_mandatory'
     question, challenge, answer = ('100 minus 1', 'cliving_mandatory', '99') if direct else (
         '50 plus 50', 'dliving_mandatory', '100')
     prepare_site(site, revision, upload)
@@ -128,19 +133,42 @@ def exercise(profile, revision, site):
         return subprocess.check_output(PHP + [str(ROOT / 'tests/evidence-intake.php'), action],
                                        env=env, cwd=site, input=data, timeout=30)
 
-    form = (f'<form name="u5form"><input name="youremail"><textarea name="message_mandatory"></textarea>'
-            f'<label>{question}<input name="{challenge}"></label><input name="{field}">'
-            '<select name="consent_mandatory"><option value="">Choose</option>'
-            '<option value="confirmed">I confirm</option></select>'
-            '<input type="hidden" name="thanks" value="received">'
-            '<input type="hidden" name="in2my" value="off">'
-            '<input type="hidden" name="em2me" value="on">'
-            '<input type="hidden" name="em2cu" value="on"></form>')
+    contact = profile + '@example.org' if direct else 'reply@example.org'
+    controls = {'thanks': 'received', 'em2me': 'on'}
+    if copy:
+        form = ('<form name="u5form"><input name="title"><input name="name_mandatory">'
+                '<input name="firstname_mandatory"><input name="youremail_mandatory">'
+                '<input type="hidden" name="authuser"><input type="hidden" name="hash">'
+                '<input name="tel"><input name="org">')
+        controls.update(em2cu='copy', nt2cu='authuser,hash,nt2cu', ouremail='owner@example.org',
+                        thankssubject='Your copy', thankstext='We received your message.',
+                        thanksgreetings='Example team')
+        fields = {'title': 'Dr' if with_file else '', 'name_mandatory': 'Example',
+                  'firstname_mandatory': 'Alex', 'youremail_mandatory': contact,
+                  'authuser': '', 'hash': '', 'tel': '000000' if with_file else '',
+                  'org': 'Example group' if with_file else ''}
+        routes = {'admin': 'desk@example.org', 'owner': 'owner@example.org', 'receipt': contact}
+    else:
+        form = '<form name="u5form"><input name="youremail">'
+        controls.update(in2my='off', em2cu='on')
+        fields = {'youremail': contact}
+        routes = {'owner': 'desk@example.org', 'receipt': contact}
+    form += '<textarea name="message_mandatory"></textarea>'
+    fields['message_mandatory'] = 'Example ' + profile + ' request'
+    if with_file:
+        form += f'<label>{question}<input name="{challenge}"></label><input name="{field}">'
+        fields[challenge] = answer
+    form += ('<select name="consent_mandatory"><option value="">Choose</option>'
+             '<option value="confirmed">I confirm</option></select>')
+    fields['consent_mandatory'] = 'confirmed'
+    form += ''.join(f'<input type="hidden" name="{key}" value="{value}">' for key, value in controls.items())
+    form += '</form>'
     helper('create')
     try:
         token = helper('prepare', form.encode()).decode()
         assert re.fullmatch('[0-9a-f]{40}', token)
-        server = subprocess.Popen(PHP + ['-S', '127.0.0.1:0', '-t', str(site)],
+        options = ['-d', 'output_buffering=65536', '-d', 'error_log=' + str(site.parent / 'php.log')]
+        server = subprocess.Popen(PHP + options + ['-S', '127.0.0.1:0', '-t', str(site)],
                                   env=env, cwd=site, stderr=subprocess.PIPE)
         try:
             port = int(re.search(rb'127[.]0[.]0[.]1:(\d+)', server.stderr.readline())[1])
@@ -156,20 +184,20 @@ def exercise(profile, revision, site):
                 finally:
                     conn.close()
 
-            # Submit through the regular multipart endpoint using the action it generated.
-            page = request(f'/{upload}/upload.php?i=1&k={token}')
-            action = re.search(rb'action="(uploaddone[.]php[?][^"]+)"', page)[1].decode()
-            original = b'%PDF-1.4\n% synthetic ' + profile.encode() + b'\x00\xff\n%%EOF\n'
-            multipart = (b'--example\r\nContent-Disposition: form-data; name="userfile"; filename="example.pdf"\r\n'
-                         b'Content-Type: application/pdf\r\n\r\n' + original + b'\r\n--example--\r\n')
-            response = request(f'/{upload}/{action}', multipart, {'Content-Type': 'multipart/form-data; boundary=example'})
-            assert b'OK:' in response
-            url = re.search(rb'getElementById\("userupload1"\)[.]value="([^"]+)"', response)[1].decode()
-            assert url.startswith('https://' + profile + '.example.org/fileversions/useruploads/')
-            assert (site / urlsplit(url).path.lstrip('/')).read_bytes() == original
-            contact = profile + '@example.org' if direct else 'reply@example.org'
-            fields = {'youremail': contact, 'message_mandatory': 'Example ' + profile + ' request',
-                      challenge: answer, field: url, 'consent_mandatory': 'confirmed'}
+            url, original = '', b''
+            if with_file:
+                # Submit through the regular multipart endpoint using the action it generated.
+                page = request(f'/{upload}/upload.php?i=1&k={token}')
+                action = re.search(rb'action="(uploaddone[.]php[?][^"]+)"', page)[1].decode()
+                original = b'%PDF-1.4\n% synthetic ' + profile.encode() + b'\x00\xff\n%%EOF\n'
+                multipart = (b'--example\r\nContent-Disposition: form-data; name="userfile"; filename="example.pdf"\r\n'
+                             b'Content-Type: application/pdf\r\n\r\n' + original + b'\r\n--example--\r\n')
+                response = request(f'/{upload}/{action}', multipart, {'Content-Type': 'multipart/form-data; boundary=example'})
+                assert b'OK:' in response
+                url = re.search(rb'getElementById\("userupload1"\)[.]value="([^"]+)"', response)[1].decode()
+                assert url.startswith('https://' + profile + '.example.org/fileversions/useruploads/')
+                assert (site / urlsplit(url).path.lstrip('/')).read_bytes() == original
+                fields[field] = url
 
             def submit(values, expired=False):
                 headers = {'Content-Type': 'application/x-www-form-urlencoded'}
@@ -179,10 +207,13 @@ def exercise(profile, revision, site):
                                403 if expired else 200)
 
             assert b'Please sign in again' in submit(fields, expired=True)
-            invalid = [(challenge, None), (challenge, ''), (challenge, '0'),
-                       ('message_mandatory', ' '), ('consent_mandatory', 'other')]
-            if not direct:
-                invalid.append((field, None))
+            invalid = [(key, value) for key in fields if key.endswith('_mandatory')
+                       for value in (None, '', ' ')]
+            invalid.append(('consent_mandatory', 'other'))
+            if with_file:
+                invalid.append((challenge, '0'))
+            if copy:
+                invalid.append(('youremail_mandatory', 'invalid'))
             for name, value in invalid:
                 retry = fields.copy()
                 if value is None:
@@ -198,11 +229,14 @@ def exercise(profile, revision, site):
             server.wait(timeout=5)
         expected = {'message': fields['message_mandatory'], 'url': url, 'bytes': base64.b64encode(original).decode(),
                     'comparison': 'match' if direct else 'changed',
-                    'destinations': {'owner': 'desk@example.org', 'receipt': contact}}
+                    'destinations': routes, 'copy': copy, 'fields': fields}
         digest = helper('recover', json.dumps(expected).encode()).decode()
-        assert digest == hashlib.sha256(original).hexdigest()
-        print('PASS R11', 'previous' if revision else 'current', profile,
-              'arithmetic, required fields, authenticated sender, upload and archive recovery', digest, flush=True)
+        assert digest == (hashlib.sha256(original).hexdigest() if with_file else 'no attachment')
+        description = {'basic': 'arithmetic, required fields, authenticated sender, upload and archive recovery',
+                       'copy-only': 'required contact, authenticated sender, three routes, receipt copy and archive recovery',
+                       'copy-upload': 'required contact, authenticated sender, three routes, receipt copy, arithmetic, '
+                                      'optional upload and archive recovery'}
+        print('PASS R11', 'previous' if revision else 'current', profile, description[variant], digest, flush=True)
     finally:
         helper('drop')
 
@@ -218,6 +252,7 @@ if __name__ == '__main__':
         elif os.environ.get('GITHUB_ACTIONS') == 'true':
             raise RuntimeError('The previous release tag is required for the intake comparison')
     for version in versions:
-        for name in ('direct', 'federated'):
-            with tempfile.TemporaryDirectory(prefix='u5-intake-') as tmp:
-                exercise(name, version, Path(tmp) / 'site')
+        for variant in ('basic', 'copy-only', 'copy-upload'):
+            for name in ('direct', 'federated'):
+                with tempfile.TemporaryDirectory(prefix='u5-intake-') as tmp:
+                    exercise(name, version, Path(tmp) / 'site', variant)
