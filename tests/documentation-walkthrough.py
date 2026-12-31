@@ -192,6 +192,22 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         subprocess.run(['node',str(lab/'documentation-trusted-browser.cjs')],env=environment,check=True)
         print((output/'trusted-browser-observations.json').read_text())
         subprocess.run(['node',str(lab/'documentation-content.cjs')],env=environment,check=True)
+        # Compare the affected assets from the last stable version with the same
+        # disposable database, picture, browser and viewport. Never alter the checkout.
+        if (root/'.git').exists() and (root/'render.inc.php').exists():
+            baseline = 'v12.10.54'
+            known = subprocess.run(['git','rev-parse','--verify','--quiet',baseline+'^{commit}'],
+                                   cwd=root, capture_output=True, text=True)
+            if known.returncode and os.environ.get('GITHUB_ACTIONS') == 'true':
+                raise RuntimeError('The image comparison requires the stable tag')
+            if not known.returncode:
+                assert known.stdout.strip() == '73f753c0b366aa305eca7a1375100cc5fb8a5ab1'
+                for asset in ('render.inc.php','js/u5_scripts.js','js/jquery.fancybox.min.js','js/jquery.fancybox.min.css'):
+                    (site/asset).write_bytes(subprocess.check_output(['git','show',baseline+':'+asset],cwd=root))
+                subprocess.run(['node',str(lab/'documentation-content.cjs'),'--check-old-image-zoom'],
+                               env=environment,check=True)
+            else:
+                print('Image comparison unavailable in a checkout without the stable tag')
     finally:
         proxy.shutdown();proxy.server_close();os.killpg(server.pid, signal.SIGTERM);server.wait(timeout=10)
         shutil.copyfile(directory/'php.log',output/'documentation-server.log')

@@ -126,6 +126,9 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
             'aria-modal': 'true',
             'aria-label': image.attr('alt') || image.attr('title') || text[1]
         });
+        // The bundled stylesheet keeps the transparent gallery arrows focusable.
+        // A single image has no previous or next slide.
+        viewer.$refs.navigation.hide();
         close.attr('aria-label', text[0]);
         toolbar.find('[data-fancybox-zoom]').attr('aria-label', text[1]);
         toolbar.on('keydown.u5StandardImage', function (key) { pan(key, viewer, slide); });
