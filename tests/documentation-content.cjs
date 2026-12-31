@@ -31,10 +31,14 @@ async function checkImageControls(page, dialog) {
     const zoom=dialog.getByRole('button',{name:'Zoom',exact:true});
     const checkFocus=async control=>{
         assert.equal(await control.count(),1);
-        assert.ok(await control.evaluate(b=>b===document.activeElement && !b.disabled));
+        const state=await control.evaluate(b=>({
+            focused:b===document.activeElement,disabled:b.disabled,active:document.activeElement.className
+        }));
+        assert.ok(state.focused && !state.disabled,JSON.stringify(state));
     };
     // Only the zoom and close controls are available for a single large picture.
     await checkFocus(close);
+    assert.equal(await dialog.locator('.fancybox-navigation button:visible').count(),0);
     await page.keyboard.press('Tab');
     await checkFocus(zoom);
     await page.keyboard.press('Shift+Tab');
@@ -74,6 +78,26 @@ async function checkImageControls(page, dialog) {
     await context.route('**/*',route=>['localhost','127.0.0.1'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
     const page=await context.newPage();page.on('dialog',dialog=>dialog.dismiss());
     try {
+        if (process.argv.includes('--check-old-image-zoom')) {
+            for (const [mode,width] of [['off',1200],['on',390]]) {
+                await page.setViewportSize({width,height:800});
+                await page.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+mode);
+                await page.waitForFunction(()=>getComputedStyle(document.documentElement).opacity==='1');
+                const triggers=page.locator('dt[data-fancybox]').filter({has:page.locator('img[alt="Workshop map"]')});
+                assert.equal(await triggers.count(),6);
+                assert.ok(await triggers.evaluateAll(items=>items.every(el=>el.tabIndex===-1)));
+                await triggers.first().locator('img').click();
+                const dialog=page.locator('.fancybox-container');
+                await dialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+                assert.equal(await dialog.count(),1);
+                assert.match(await dialog.locator('.fancybox-caption').textContent(),/North entrance/);
+                await page.keyboard.press('Escape');
+                await dialog.waitFor({state:'detached',timeout:5000});
+                assert.ok(await triggers.first().evaluate(el=>!el.contains(document.activeElement)));
+                passed('12.10.54 reproduces six skipped triggers and lost focus after Escape at '+width+' px');
+            }
+            return;
+        }
         await page.goto(origin+'/index.php?c=doclesson&l=en');
         assert.equal(await page.getByRole('heading',{name:'A small workshop',level:1,exact:true}).count(),1);
         assert.equal(await page.getByRole('heading',{name:'Reusable content',level:2,exact:true}).count(),1);
@@ -199,7 +223,7 @@ async function checkImageControls(page, dialog) {
         await custom.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
         assert.equal(await page.locator('.fancybox-container').count(),1);
         assert.equal(await page.locator('.u5-image-dialog').count(),0);
-        assert.equal(await custom.getByRole('button').count(),1);
+        assert.equal(await custom.locator('.fancybox-toolbar').getByRole('button').count(),1);
         assert.ok(await custom.getByRole('button',{name:'Dismiss'}).evaluate(b=>b===document.activeElement));
         await page.keyboard.press('Escape');
         await custom.waitFor({state:'detached',timeout:5000});
