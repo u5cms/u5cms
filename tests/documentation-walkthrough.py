@@ -42,11 +42,20 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         foreach (['bob@example.org', 'charlie@example.org'] as $email) {
             mysql_query("INSERT INTO accounts(email,pw,accadmin) SELECT '$email',pw,0 FROM accounts WHERE id=1");
         }
+        mkdir('r/workshopmap');
+        // Make the original wider than either viewport so the viewer can zoom to actual size.
+        $map = imagecreatetruecolor(2000, 1125);
+        if (!imagejpeg($map, 'r/workshopmap/workshopmap_de.jpg')) throw new RuntimeException('Cannot create test image');
+        if (!mysql_query("INSERT INTO resources (name,typ,content_1,content_2,title_1,title_2,desc_1,desc_2,logins,lastmut)
+            VALUES ('workshopmap','i','North entrance','North entrance','Workshop map','Workshop map','Map caption','Map caption','',UNIX_TIMESTAMP())"))
+            throw new RuntimeException(mysql_error());
     """
     subprocess.run(php+['-r',setup],cwd=site,check=True,stdout=subprocess.DEVNULL)
     lesson = "[[[[A small workshop]]]]\nUse [b]precise words[/] and [i]short sentences[/].\n[[[Reusable content]]]\n[$$$:docfragment]\n[Open the fragment:docfragment]\n[h:]<p id=\"literal-markers\">&#91;b&#93;Keep these markers&#91;/&#93;</p><section id=\"included-html\">[$$$:docfragment]</section>[:h]"
     form = "[fo:]\n[fi:]\n[le:]Workshop registration[:le]\n[h:]\n<input type=\"hidden\" name=\"thanks\" value=\"documentationSaved()\">\n<input type=\"hidden\" name=\"in2my\" value=\"off\">\n<input type=\"hidden\" name=\"em2cu\" value=\"off\">\n<input type=\"hidden\" name=\"em2me\" value=\"off\">\n<label for=\"participant\">Your name</label><input id=\"participant\" name=\"participant_mandatory\">\n<button type=\"submit\">Register for the workshop</button>\n<p id=\"submission-status\"></p>\n<script>function documentationSaved(){document.getElementById('submission-status').textContent='Your registration was saved.';}</script>\n[:h]\n[:fi]\n[:fo]"
     pages={'doclesson':['First-language version.',lesson], 'docfragment':['A reusable opening.','A reusable opening.'], 'docfallback':['Fallback text from the first language.',''], 'docform':[form,form], 'docsearch':['A search exercise.','The atlasquartz workshop begins here.']}
+    maps = '\n'.join('[' + ':' * count + 'workshopmap]' for count in range(6))
+    pages['docimagezoom'] = [maps, maps]
     # Run each exercise from the same page sources that readers copy from the handbook.
     example_pages = {}
     for guide in ('dat.md', 'dat/parameters.md', 'forms/survey-results.md', 'forms/manage-entries.md', 'forms/multipage-surveys.md',
@@ -183,6 +192,22 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         subprocess.run(['node',str(lab/'documentation-trusted-browser.cjs')],env=environment,check=True)
         print((output/'trusted-browser-observations.json').read_text())
         subprocess.run(['node',str(lab/'documentation-content.cjs')],env=environment,check=True)
+        # Compare the affected assets from the last stable version with the same
+        # disposable database, picture, browser and viewport. Never alter the checkout.
+        if (root/'.git').exists() and (root/'render.inc.php').exists():
+            baseline = 'v12.10.54'
+            known = subprocess.run(['git','rev-parse','--verify','--quiet',baseline+'^{commit}'],
+                                   cwd=root, capture_output=True, text=True)
+            if known.returncode and os.environ.get('GITHUB_ACTIONS') == 'true':
+                raise RuntimeError('The image comparison requires the stable tag')
+            if not known.returncode:
+                assert known.stdout.strip() == '73f753c0b366aa305eca7a1375100cc5fb8a5ab1'
+                for asset in ('render.inc.php','js/u5_scripts.js','js/jquery.fancybox.min.js','js/jquery.fancybox.min.css'):
+                    (site/asset).write_bytes(subprocess.check_output(['git','show',baseline+':'+asset],cwd=root))
+                subprocess.run(['node',str(lab/'documentation-content.cjs'),'--check-old-image-zoom'],
+                               env=environment,check=True)
+            else:
+                print('Image comparison unavailable in a checkout without the stable tag')
     finally:
         proxy.shutdown();proxy.server_close();os.killpg(server.pid, signal.SIGTERM);server.wait(timeout=10)
         shutil.copyfile(directory/'php.log',output/'documentation-server.log')
