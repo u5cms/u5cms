@@ -11,6 +11,45 @@ ROOT=pathlib.Path(__file__).resolve().parent.parent
 PHP=os.environ.get('U5_TEST_PHP','php')
 p=argparse.ArgumentParser();p.add_argument('--baseline',type=pathlib.Path,required=True);p.add_argument('--output',type=pathlib.Path);args=p.parse_args()
 assert (args.baseline/'render.inc.php').is_file()
+
+# Only these fixtures use the old standard-image trigger. List the occurrences
+# in source order so a missing image or an extra match cannot pass unnoticed.
+image_cases={
+ 'resource-responsive-image-'+str(i):[(b'responsive-image',width)]
+ for i,width in enumerate((200,570,200,300,570,570))
+}
+image_cases.update({
+ 'seed-page-start-1':[(b'sneaker',200)],
+ 'seed-page-start-2':[(b'sneaker',200)],
+ 'seed-page-start-3':[(b'sneaker',200)],
+ 'seed-page-gotthardtunnel-1':[(b'gotthard',570)],
+ 'seed-page-zumbeispielformate-1':[(b'sneaker',200),(b'gotthard',200),(b'gotthard',570)],
+ 'seed-page-formatexamples-1':[(b'sneaker',200),(b'gotthard',200),(b'gotthard',570)],
+})
+old_trigger=re.compile(
+ rb'<dt (?P<caption>data-caption="[^"]+") data-fancybox href="'
+ rb'(?P<url>thumb\.php\?h=2000&w=2000&t=(?P<stamp>[0-9]+)&f='
+ rb'(?P<path>r/(?P<name>[a-z-]+)/(?P=name)_(?:de|en)\.jpg))">'
+ rb'(?P<image>\s*<img title="click to zoom" width="(?P<width>[0-9]+)" '
+ rb'src="(?P=path)\?t=(?P=stamp)" alt="[^"]+" />\s*)</dt>')
+
+def expected_record(reference):
+ # Change only the wrapper in the immutable reference. Never normalise the
+ # candidate, the original image, the caption, page whitespace or side output.
+ name=reference['name']
+ if name not in image_cases:return reference
+ seen=[]
+ def wrap(match):
+  seen.append((match['name'],int(match['width'])))
+  return (b'<dt><button type="button" class="u5-image-zoom" aria-haspopup="dialog" '
+          b'data-fancybox data-idle-time="false" data-src="'+match['url'].replace(b'&',b'&amp;')+
+          b'" '+match['caption']+
+          b' style="display:block;width:100%;padding:0;border:0;margin:0;background:none;font:inherit;cursor:pointer">'+
+          match['image']+b'</button></dt>')
+ html=old_trigger.sub(wrap,base64.b64decode(reference['html']))
+ assert seen==image_cases[name],(name,'unexpected reference images',seen)
+ return dict(reference,html=base64.b64encode(html).decode('ascii'))
+
 cases=[]
 def case(name,source,get=None,settings=None):
  cases.append(dict(name=name,source=base64.b64encode(source.encode('cp1252')).decode(),get=get or {},settings=settings or {"executephp":"off"}))
@@ -90,9 +129,14 @@ echo 'seeded';
    try:return json.loads(r.stdout)
    except Exception:raise RuntimeError(r.stdout[:3000]+r.stderr)
   old=run('reference-render.inc.php','legacy');new=run('render.inc.php','legacy');responsive=run('render.inc.php','responsive')
-  for a,b in zip(old,new):
+  names=[case['name'] for case in cases]
+  assert image_cases.keys()<=set(names),'missing standard-image cases'
+  for results in (old,new,responsive):
+   assert [row['name'] for row in results]==names,'missing or reordered render results'
+  expected_records=[expected_record(row) for row in old]
+  for a,b in zip(expected_records,new):
    assert a==b,(a['name'],'legacy output mismatch',base64.b64decode(a['html']),base64.b64decode(b['html']))
-  for a,b in zip(old,responsive):
+  for a,b in zip(expected_records,responsive):
    if not a['name'].startswith(('resource-responsive-youtube-','resource-testmp3-','resource-responsive-free-','seed-page-')):
     assert a==b,(a['name'],'responsive changed syntax/dat output')
   # Independent expected effects: a comparison alone could preserve a broken fixture.
