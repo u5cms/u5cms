@@ -214,7 +214,8 @@ function render($stringa) {
                     if (def($row_a['content_1'], $row_a['content_2'], $row_a['content_3'], $row_a['content_4'], $row_a['content_5']) != '') $title = 'data-caption="' . rawurlencode(render(def($row_a['content_1'], $row_a['content_2'], $row_a['content_3'], $row_a['content_4'], $row_a['content_5']))) . '"';
 
                     $altText = def($row_a['title_1'], $row_a['title_2'], $row_a['title_3'], $row_a['title_4'], $row_a['title_5']);
-                    $zoomTitle = ehtml(def($czoom_1, $czoom_2, $czoom_3, $czoom_4, $czoom_5));
+                    // The language strings are already escaped in globals.inc.php.
+                    $zoomTitle = def($czoom_1, $czoom_2, $czoom_3, $czoom_4, $czoom_5);
                     $alt = 'alt="' . ($altText != '' ? ehtml($altText) : $zoomTitle) . '"';
 
                     require('getfile.inc.php');

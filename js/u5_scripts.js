@@ -112,7 +112,8 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
 
     $(document).off('.u5StandardImage').on('beforeLoad.fb.u5StandardImage', function (event, viewer, slide) {
         var origin = slide && slide.opts && slide.opts.$orig;
-        if (!origin || !origin.is('button.u5-image-zoom[data-fancybox]') ||
+        if (!origin || typeof origin.is !== 'function' || !viewer || !viewer.group || !viewer.$refs ||
+            !origin.is('button.u5-image-zoom[data-fancybox]') ||
             slide.type !== 'image' || viewer.group.length !== 1) return;
 
         var lang = (document.documentElement.lang || '').toLowerCase().split('-')[0];

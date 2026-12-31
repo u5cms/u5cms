@@ -7,8 +7,11 @@ Enter or Space to open the picture in Fancybox. Focus moves to Close. Tab to
 Zoom to switch between fitting the window and full size when the image is
 large enough. Use the arrow keys to move around the enlarged picture. Escape
 or Close returns focus to the exact picture you opened, even on pages that
-repeat it. The controls stay available while you read. Album links and custom
-viewers keep their own controls.
+repeat it. The controls stay available while you read. Album links are unchanged.
+
+The new controls apply only to standard images. If a custom template selects
+`dt[data-fancybox]` or `dt > img`, check its selectors. The trigger is now
+`dt > button.u5-image-zoom` and carries the picture URL in `data-src`.
 
 ## Backend filter
 

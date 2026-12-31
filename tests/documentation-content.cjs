@@ -170,6 +170,39 @@ async function checkImageControls(page, dialog) {
             }
             passed('Standard images support keyboard and pointer activation, focus cycling, zoom, panning and focus return in the '+(mobile==='on'?'mobile':'desktop')+' view');
         }
+        // A separate viewer can supply its own toolbar, name and focus contract on the same page.
+        await page.goto(origin+'/index.php?c=docimagezoom&l=de#content');
+        const first=page.locator('button.u5-image-zoom').first();
+        await first.waitFor({state:'visible'});
+        assert.equal(await first.locator('img').getAttribute('title'),'zum Vergrössern klicken');
+        await first.press('Enter');
+        const standard=page.getByRole('dialog',{name:'Workshop map'});
+        await standard.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        assert.ok(await standard.getByRole('button',{name:'Schliessen'}).evaluate(b=>b===document.activeElement));
+        await page.keyboard.press('Escape');
+        await standard.waitFor({state:'detached',timeout:5000});
+        assert.ok(await first.evaluate(b=>b===document.activeElement));
+        assert.equal(new URL(page.url()).hash,'#content');
+        await first.evaluate(b=>{
+            window.jQuery.fancybox.open({src:b.dataset.src,type:'image',opts:{
+                buttons:['close'],baseClass:'example-view',animationEffect:false,backFocus:false,
+                afterShow(box) {
+                    box.$refs.container.attr('aria-label','Drawing');
+                    box.$refs.toolbar.find('[data-fancybox-close]').attr('aria-label','Dismiss').trigger('focus');
+                },
+                afterClose() { b.focus(); }
+            }});
+        });
+        const custom=page.getByRole('dialog',{name:'Drawing'});
+        await custom.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        assert.equal(await page.locator('.fancybox-container').count(),1);
+        assert.equal(await page.locator('.u5-image-dialog').count(),0);
+        assert.equal(await custom.getByRole('button').count(),1);
+        assert.ok(await custom.getByRole('button',{name:'Dismiss'}).evaluate(b=>b===document.activeElement));
+        await page.keyboard.press('Escape');
+        await custom.waitFor({state:'detached',timeout:5000});
+        assert.ok(await first.evaluate(b=>b===document.activeElement));
+        passed('Localised image titles, fragments and independent image controls survive opening and closing');
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'content-observations.json'),JSON.stringify({checks:observations.length,cases:observations},null,2));
     } finally {await context.close();await browser.close();}
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
