@@ -785,3 +785,167 @@ test('count only complete bracketed names in plain text without keeping the labe
     '[trails] × 1 before, 0 now. […:trails] × 1 before, 0 now. ' +
     '[[trails]] × 10000 before, 0 now. [[trails|…]] × 1 before, 0 now.');
 });
+
+// Comparing the two copies is a different question from checking the plan.
+function savedLinkChecker() {
+  const tool = linkChecker();
+  return {...tool, changes: () => tool.get('link-changes')?.textContent || ''};
+}
+
+test('show the change in the visitor copy even when every link matches the preview', async () => {
+  const {file, load, click, inspect, changes, get} = savedLinkChecker();
+  const link = name => [name + '&tag=red&tag=blue#hill', 'Stay'];
+  await load(file('home', [link('hut')]), file('hut'));
+  click('try-name', 'cabin');
+  const fresh = file('home', [link('cabin')]);
+  const plan = await inspect(fresh);
+  assert.equal(plan, 'Sources checked for cabin: 1. Link counts match. Queries and fragments match.');
+  const evidence = changes();
+  assert.match(evidence, /Link target counts changed in the saved HTML \(before → now\)/);
+  assert.match(evidence, /home body · hut × 1 → 0 · cabin × 0 → 1/);
+  assert.match(evidence, /rename elsewhere.*edit.*same links.*history/);
+  assert.doesNotMatch(evidence, /red|blue|hill|Stay|home menu/);
+  await inspect(fresh);
+  assert.equal(changes(), evidence);
+  assert.equal(get('links').value, 'hut');
+  assert.equal(get('changes').textContent, '0 lost · 0 newly reachable');
+});
+
+test('count both names once per area, even when the total is unchanged or one early link survives', async () => {
+  const {file, load, click, inspect, changes} = savedLinkChecker();
+  const home = file('home', ['hut', 'cabin'], [], ['hut']);
+  await load(home, file('hut'), file('maps', ['cabin'], [], ['hut']));
+  click('try-name', 'cabin');
+  const maps = file('maps', ['cabin'], [], ['cabin']);
+  await inspect(file('home', ['cabin', 'cabin'], [], ['cabin']), maps);
+  assert.deepEqual(changes().split('\n').slice(1, -1), [
+    'home body · hut × 1 → 0 · cabin × 1 → 2',
+    'home menu · hut × 1 → 0 · cabin × 0 → 1'
+  ]);
+  assert.match(await inspect(file('home', ['cabin'], [], ['hut']), maps), /expected 2 to cabin, found 1/);
+  assert.deepEqual(changes().split('\n').slice(1, -1), ['home body · hut × 1 → 0']);
+  assert.match(await inspect(home, maps), /still links to hut/);
+  assert.equal(changes(), '');
+});
+
+test('show losses and gains on different pages without matching individual links or guessing a baseline', async () => {
+  const {file, load, click, inspect, changes, get} = savedLinkChecker();
+  await load(file('home', ['hut']), file('hut'), file('maps', [], ['hut']));
+  click('try-name', 'cabin');
+  const fresh = file('maps', ['cabin'], ['cabin'], ['cabin']);
+  const report = await inspect(file('home'), fresh, file('extra', ['cabin']));
+  assert.match(report, /home body: expected 1 to cabin, found 0/);
+  assert.match(changes(), /home body · hut × 1 → 0/);
+  assert.match(changes(), /maps body · cabin × 0 → 1/);
+  assert.doesNotMatch(changes(), /extra body · cabin × 0|maps menu|forms/);
+  assert.match(get('fresh-forms').textContent, /Form target counts match/);
+  assert.match(await inspect(fresh), /Missing captures: home/);
+  assert.doesNotMatch(changes(), /home body/);
+});
+
+test('keep the original source across renames and avoid treating a replacement as its own predecessor', async () => {
+  const {file, load, click, inspect, changes, get} = savedLinkChecker();
+  await load(file('home'), file('walks', ['walks']));
+  click('try-name', 'trails');
+  click('try-name', 'paths');
+  await inspect(file('paths', ['trails']));
+  assert.match(changes(), /paths body · walks × 1 → 0 · trails × 0 → 1/);
+  click('try-draft', 'walks');
+  click('try-publish');
+  await inspect(file('paths', ['paths']), file('walks', ['paths']));
+  assert.match(changes(), /paths body · walks × 1 → 0 · paths × 0 → 1/);
+  assert.doesNotMatch(changes(), /walks body · walks × 1/);
+  get('old-name').value = 'walks';
+  get('old-name').events.change();
+  assert.equal(changes(), '');
+  await inspect(file('walks', ['paths']));
+  assert.equal(changes(), '');
+});
+
+test('leave no stale change after ambiguous inputs, a failed import, a changed selection or a reset', async () => {
+  const {file, load, click, inspect, changes, get} = savedLinkChecker();
+  const fresh = file('home', ['cabin']);
+  await load(file('home', ['hut']), file('hut'));
+  click('try-name', 'cabin');
+  await inspect(fresh);
+  assert.match(changes(), /home body/);
+  assert.match(await inspect(file('home', ['cabin&c=hut'])), /ambiguous address/);
+  assert.doesNotMatch(changes(), /hut ×|cabin ×/);
+  assert.match(await inspect(fresh, fresh), /Duplicate page/);
+  assert.equal(changes(), '');
+  const pending = inspect(fresh);
+  get('checked-pages').events.change();
+  await pending;
+  assert.equal(changes(), '');
+  await inspect(fresh);
+  click('undo-name');
+  assert.equal(changes(), '');
+  click('try-name', 'cabin');
+  const late = inspect(fresh);
+  await load(file('other'));
+  await late;
+  assert.equal(changes(), '');
+});
+
+test('keep one target change among 10,000 links separate from link text and query checks', async () => {
+  const {file, load, click, inspect, changes} = savedLinkChecker();
+  const others = Array(9999).fill('maps');
+  await load(file('home', [...others, 'hut#hill']), file('hut'), file('maps'));
+  click('try-name', 'cabin');
+  const report = await inspect(file('home', ['cabin#lake', ...others]));
+  assert.match(report, /check the fragment/);
+  assert.match(changes(), /home body · hut × 1 → 0 · cabin × 0 → 1/);
+  assert.doesNotMatch(changes(), /maps|hill|lake/);
+  assert.ok(changes().length < 300);
+});
+
+test('a return can swap two fragments without changing either target count', async () => {
+  const {file, load, click, inspect, changes} = savedLinkChecker();
+  const home = file('home', ['walks#north', 'trails#south']);
+  await load(home, file('walks'));
+  click('try-name', 'trails');
+  await inspect(file('home', ['trails#south', 'trails#north']));
+  assert.match(changes(), /home body · walks × 1 → 0 · trails × 1 → 2/);
+  click('try-name', 'walks');
+  const swapped = await inspect(file('home', ['trails#north', 'walks#south']));
+  assert.match(swapped, /to walks: check the fragment.*to trails: check the fragment/);
+  assert.equal(changes(), '');
+  await inspect(file('home', ['walks#north', 'walks#south']));
+  assert.match(changes(), /home body · walks × 1 → 2 · trails × 1 → 0/);
+  await inspect(home);
+  assert.equal(changes(), '');
+});
+
+test('skip an ambiguous area alone and discard the result during a new import', async () => {
+  const {file, load, click, inspect, changes, get} = savedLinkChecker();
+  const home = file('home', ['hut&l=en&l=fr'], [], ['hut']);
+  await load(home, file('hut'));
+  click('try-name', 'cabin');
+  const fresh = file('home', ['cabin'], [], ['cabin']);
+  assert.match(await inspect(fresh), /ambiguous address/);
+  assert.match(changes(), /home menu · hut × 1 → 0 · cabin × 0 → 1/);
+  assert.doesNotMatch(changes(), /home body · hut ×/);
+  assert.match(changes(), /Counts omitted for areas with ambiguous addresses · home body\./);
+  let finish;
+  const reading = load({name: 'maps.html', text: () => new Promise(resolve => { finish = resolve; })});
+  assert.equal(changes(), '');
+  await inspect(fresh);
+  finish(await file('maps').text());
+  await reading;
+  assert.match(get('load-status').textContent, /Could not load/);
+  assert.equal(changes(), '');
+  await inspect(fresh);
+  assert.match(changes(), /home menu/);
+  await load(file('home'));
+  assert.equal(changes(), '');
+});
+
+test('flag skipped counts even if an unrelated ambiguous link leaves the plan looking correct', async () => {
+  const {file, load, click, inspect, changes} = savedLinkChecker();
+  const other = 'park&c=lake';
+  await load(file('home', ['hut', other]), file('hut'), file('maps', ['hut']), file('news', [other]));
+  click('try-name', 'cabin');
+  const plan = await inspect(file('home', ['cabin']), file('maps', ['cabin', other]), file('news', [other]));
+  assert.match(plan, /Link counts match/);
+  assert.equal(changes(), 'Counts omitted for areas with ambiguous addresses · home body, maps body.');
+});

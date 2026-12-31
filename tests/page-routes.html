@@ -752,6 +752,47 @@ async function test(name, check) {
       else equal(text('picture-result'), 'No pictures, picture links or bracketed text found for trails.');
     }
   });
+  await test('A change in the saved HTML can match the preview exactly', async () => {
+    const stay = name => '<a href="?c=' + name + '">Stay</a>';
+    await load([capture('home', stay('hut')), capture('hut')]);
+    rename('cabin');
+    await inspectLinks(capture('home', stay('cabin')));
+    contains('link-changes', 'home body · hut × 1 → 0 · cabin × 0 → 1');
+    contains('link-changes', 'A rename elsewhere and an edit to this page can produce the same links.');
+    equal(text('link-changes').includes('Stay'), false);
+    equal(text('checked'), 'Sources checked for cabin: 1. Link counts match. Queries and fragments match.');
+    equal(item('links').value, 'hut');
+    await inspectLinks(capture('home', stay('hut')));
+    equal(text('link-changes'), '');
+    contains('checked', 'home body still links to hut');
+  });
+  await test('Keep menu and body changes apart and count only the link around a picture', async () => {
+    const linked = name => '<a href="?c=' + name + '">' + image('hut') + '</a>';
+    const ignored = '<span hidden>' + anchor('hut') + '</span><a href="?c=cabin&amp;l=fr">Séjour</a>';
+    await load([capture('home', linked('hut') + anchor('cabin'), anchor('hut')), capture('hut')]);
+    rename('cabin');
+    await inspectLinks(capture('home', anchor('cabin') + linked('cabin') + ignored, anchor('cabin')));
+    const lines = text('link-changes').split('\n');
+    equal(lines.length, 4);
+    equal(lines[1], 'home body · hut × 1 → 0 · cabin × 1 → 2');
+    equal(lines[2], 'home menu · hut × 1 → 0 · cabin × 0 → 1');
+    equal(/Séjour|Visit|jpg/.test(text('link-changes')), false);
+    item('undo-name').click();
+    equal(text('link-changes'), '');
+  });
+  await test('A changed query needs attention even when the page name changed as planned', async () => {
+    await load([capture('home', deep('hut', tags)), capture('hut')]);
+    rename('cabin');
+    await inspectLinks(capture('home', deep('cabin', '&amp;tag=blue#hill')));
+    contains('link-changes', 'home body · hut × 1 → 0 · cabin × 0 → 1');
+    equal(/red|blue|hill/.test(text('link-changes')), false);
+    contains('checked', 'home body: check the query of fresh link 1');
+    await inspectLinks(capture('home', deep('cabin', '&amp;c=hut')));
+    contains('checked', 'ambiguous address');
+    equal(text('link-changes'), 'Counts omitted for areas with ambiguous addresses · home body.');
+    await load([capture('home')]);
+    equal(text('link-changes'), '');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

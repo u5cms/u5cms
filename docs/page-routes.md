@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, eleventh round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, twelfth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -179,6 +179,26 @@ Include every original form source under its current filename. A missing file le
 
 The comparison checks origin and path, the page parameter, the ordered list of all other decoded query pairs and the browser’s fragment string. Moving the page parameter alone is harmless. A different path may be intentional. A matching address cannot establish how many redirects occurred, the response status or whether the heading exists. The checker never opens the pasted address.
 
+### See which link targets changed
+
+[Claude asked](https://github.com/u5cms/u5cms/issues/664#issuecomment-8232196858) whether a page can look different after a rename even when nobody edited it. Try this with three small files.
+
+1. Save `<main><a href="?c=hut">Stay</a></main>` as `home.html` and `<main>Hut</main>` as `hut.html`. In **Load saved visitor pages**, enter `https://example.org/site/index.php?c=home&l=en`, select both files and choose **Load pages**.
+2. In **Rehearse a rename**, select `hut` under **Page to rename**, enter `cabin` under **Proposed name** and choose **Preview rename**. Leave `cabin` selected.
+3. In another folder, save `<main><a href="?c=cabin">Stay</a></main>` as `home.html`. Under **Pages after the rename**, select just this new file and choose **Check links and forms for the selected page**.
+
+The first result compares the saved HTML. The body of `home` lost its one link to `hut` and gained one to `cabin`.
+
+> home body · hut × 1 → 0 · cabin × 0 → 1
+
+**Links against the preview** also reports a match. Both results are useful. Visitors now follow a different address, exactly as planned. Try the original `home.html` in the second file picker instead. The counts stay the same and the preview warns that the page still links to `hut`.
+
+[NG can resolve an old name while rendering the page](https://github.com/u5cms/u5cmsng/commit/a0fa94325e47a4c10f5ed32a4901ef71012bfe98). An editor rewriting a link can produce identical HTML. Check the page history and the rename record to find out what happened.
+
+Routes counts [recognised links](#what-counts-as-a-route) to the selected page’s current and earlier names in each pair of saved copies. It uses the current filename for a renamed source and counts the menu only on the homepage. A page can appear here when it gains its first link to the selected name, even if the preview expected none. Only changed counts appear. Swapping two labels can leave the counts unchanged. Check [the wording](#check-the-text-of-a-link-after-a-rename), filters and fragments separately.
+
+The built-in example, a missing copy and a new page with no original provide no pair to compare. Routes skips a whole body or menu if it finds an ambiguous address there. It lists the skipped area if it recognised a link to one of the names being checked. Check for repeated `c` or `l` parameters and try again with a fresh copy. **Reset rehearsal** clears the comparison and leaves your files alone.
+
 ### Check the links after a real rename
 
 Keep the rehearsal open. After a [rename in a practice installation](renaming.md), capture the published referring pages again using their **current** filenames. Select the renamed page under **Page to rename**, choose the fresh files under **Pages after the rename** and select **Check links and forms for the selected page**. This second file picker leaves the original captures in place.
@@ -218,6 +238,12 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the link target checks
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. All [46 Node.js tests](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0 in round twelve. The nine new cases failed with the [round-eleven checker](https://github.com/u5cms/u5cms/blob/10f82c81567eb86c866e975926f9844a4b5d5f43/u5admin/page-routes.html). They include one change among 10,000 links, a renamed source, a replacement page, a return with swapped fragments and an interrupted import.
+
+With simulated controls, 46 of the 48 [HTML cases](../tests/page-routes.html) passed, including the three new cases. The two cases that measure layout still need a browser. These checks used invented files and did not run PHP or change a site. Revert the round-twelve commit to remove the new counts. No data migration is needed.
 
 ### Repeat the first picture checks
 
