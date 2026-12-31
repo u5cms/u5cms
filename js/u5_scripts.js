@@ -70,6 +70,84 @@ that.name=that.innerHTML.replace(/</g,'&lt;').replace(/>/g,'&gt;');that.innerHTM
 
 if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(/&amp;amp;amp;/g,'&');
 
+/* Single-image navigation and the standard image keyboard controls. */
+(function ($) {
+    'use strict';
+    if (!$ || !$.fn || !$.fn.on) return;
+    var labels = {
+        de: ['Schliessen', 'Zoom'],
+        fr: ['Fermer', 'Zoom'],
+        it: ['Chiudi', 'Zoom'],
+        rm: ['Serrar', 'Zoom'],
+        en: ['Close', 'Zoom']
+    };
+
+    function pan(event, viewer, slide) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            viewer.isAnimating || viewer.isClosing || !viewer.canPan()) return;
+        var dx = 0, dy = 0;
+        switch (event.key) {
+            case 'ArrowLeft': dx = 48; break;
+            case 'ArrowRight': dx = -48; break;
+            case 'ArrowUp': dy = 48; break;
+            case 'ArrowDown': dy = -48; break;
+            default: return;
+        }
+        // Keep both ends of the image reachable behind the toolbar and caption.
+        var frame = $.fancybox.getTranslate(slide.$slide);
+        var image = $.fancybox.getTranslate(slide.$content);
+        var position = {left: image.left - frame.left, top: image.top - frame.top};
+        var top = viewer.$refs.toolbar.outerHeight() || 0;
+        var bottom = viewer.$caption ? viewer.$caption.outerHeight() : 0;
+        if (dx && image.width > frame.width) {
+            position.left = Math.max(frame.width - image.width, Math.min(0, position.left + dx));
+        }
+        if (dy && image.height > frame.height - top - bottom) {
+            position.top = Math.max(frame.height - bottom - image.height, Math.min(top, position.top + dy));
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        $.fancybox.setTranslate(slide.$content, position);
+    }
+
+    $(document).off('.u5StandardImage').on('beforeLoad.fb.u5StandardImage', function (event, viewer, slide) {
+        if (!slide || slide.type !== 'image' || !viewer || !viewer.group ||
+            viewer.group.length !== 1 || !viewer.$refs || !viewer.$refs.container) return;
+        // Also apply this to separately opened single pictures. An album can
+        // still reveal its navigation if a second slide is added later.
+        viewer.$refs.container.addClass('u5-single-picture');
+        var origin = slide.opts && slide.opts.$orig;
+        if (!origin || typeof origin.is !== 'function' ||
+            !origin.is('button.u5-image-zoom[data-fancybox]')) return;
+
+        var lang = (document.documentElement.lang || '').toLowerCase().split('-')[0];
+        var aliases = {d: 'de', f: 'fr', i: 'it', r: 'rm', e: 'en'};
+        var text = labels[aliases[lang] || lang] || labels.en;
+        var image = origin.find('img').first();
+        var toolbar = viewer.$refs.toolbar;
+        var close = toolbar.find('[data-fancybox-close]');
+        viewer.$refs.container.addClass('u5-image-dialog').attr({
+            'aria-modal': 'true',
+            'aria-label': image.attr('alt') || image.attr('title') || text[1]
+        });
+        close.attr('aria-label', text[0]);
+        toolbar.find('[data-fancybox-zoom]').attr('aria-label', text[1]);
+        toolbar.on('keydown.u5StandardImage', function (key) { pan(key, viewer, slide); });
+        if (slide.opts.autoFocus && close.is(':visible')) close.trigger('focus');
+    });
+
+    if (!document.getElementById('u5-image-focus-style')) {
+        var style = document.createElement('style');
+        style.id = 'u5-image-focus-style';
+        // The classic view switch has a fixed stacking order of 9999999.
+        style.textContent = '.fancybox-container.u5-image-dialog{z-index:10000000}' +
+            '.u5-single-picture:not(.fancybox-show-nav) .fancybox-navigation{display:none}' +
+            'button.u5-image-zoom:focus-visible{outline:3px solid #1565c0;outline-offset:2px;box-shadow:0 0 0 2px white}' +
+            '.u5-image-dialog .fancybox-toolbar button:focus-visible{outline:3px solid white;outline-offset:-4px;box-shadow:inset 0 0 0 5px #111}';
+        (document.head || document.documentElement).appendChild(style);
+    }
+}(window.jQuery));
+
 ;
 /* u5CMS classic page tools: BEGIN (v1) */
 (function () {

@@ -3,6 +3,75 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browser-runtime.cjs');
+
+async function checkPanning(page,image) {
+    const start=await image.boundingBox();
+    // The arrows move the viewport, so the displayed picture travels the other way.
+    for (const [key,axis,restore] of [
+        ['ArrowRight','x',false],['ArrowDown','y',false],
+        ['ArrowLeft','x',true],['ArrowUp','y',true],
+    ]) {
+        await page.keyboard.press(key);
+        await page.waitForFunction(({axis,initial,restore})=>{
+            const img=document.querySelector('.fancybox-slide--complete .fancybox-image');
+            if (!img || window.jQuery.fancybox.getInstance().isAnimating ||
+                img.parentElement.getAnimations().some(animation=>animation.playState==='running')) return false;
+            const delta=img.getBoundingClientRect()[axis]-initial;
+            return restore ? Math.abs(delta)<=1 : delta < -1;
+        },{axis,initial:start[axis],restore},{timeout:5000});
+    }
+    const end=await image.boundingBox();
+    assert.ok(Math.abs(end.x-start.x)<=1 && Math.abs(end.y-start.y)<=1,'Opposite arrows restore the view');
+}
+
+async function checkImageControls(page, dialog) {
+    assert.equal(await dialog.getAttribute('role'),'dialog');
+    assert.equal(await dialog.getAttribute('aria-label'),'Workshop map');
+    const close=dialog.getByRole('button',{name:'Close',exact:true});
+    const zoom=dialog.getByRole('button',{name:'Zoom',exact:true});
+    const checkFocus=async control=>{
+        assert.equal(await control.count(),1);
+        const state=await control.evaluate(b=>({
+            focused:b===document.activeElement,disabled:b.disabled,active:document.activeElement.className
+        }));
+        assert.ok(state.focused && !state.disabled,JSON.stringify(state));
+    };
+    // Only the zoom and close controls are available for a single large picture.
+    await checkFocus(close);
+    const switcher=page.locator('#webapp_monadesktop:visible').first();
+    if (await switcher.count()) {
+        const box=await switcher.boundingBox();
+        const x=Math.min(page.viewportSize().width-1,Math.max(0,box.x+box.width/2));
+        const y=box.y+box.height/2;
+        assert.ok(await dialog.evaluate((d,p)=>d.contains(document.elementFromPoint(p.x,p.y)),{x,y}),
+            'The classic view switch must stay behind the open picture');
+    }
+    assert.equal(await dialog.locator('.fancybox-navigation button:visible').count(),0);
+    await page.keyboard.press('Tab');
+    await checkFocus(zoom);
+    await page.keyboard.press('Shift+Tab');
+    await checkFocus(close);
+    await page.keyboard.press('Shift+Tab');
+    await checkFocus(zoom);
+
+    const image=dialog.locator('.fancybox-slide--complete .fancybox-image');
+    const [fit,actual]=await image.evaluate(img=>[img.getBoundingClientRect().width,img.naturalWidth]);
+    assert.ok(fit>0 && actual>fit+1,'The fixture must allow a second level of magnification');
+    for (const [key,width] of [['Enter',actual],['Space',fit]]) {
+        await page.keyboard.press(key);
+        await page.waitForFunction(target=>{
+            const img=document.querySelector('.fancybox-slide--complete .fancybox-image');
+            return img && !window.jQuery.fancybox.getInstance().isAnimating &&
+                Math.abs(img.getBoundingClientRect().width-target)<1;
+        },width,{timeout:5000});
+        if (key==='Enter') await checkPanning(page,image);
+        await checkFocus(zoom);
+    }
+    await page.keyboard.press('Tab');
+    await checkFocus(close);
+    await page.keyboard.press('Enter');
+}
+
 (async()=>{
     const origin=process.env.U5_DOCUMENTATION_ORIGIN,site=process.env.U5_DOCUMENTATION_SITE;
     const observations=[];
@@ -17,6 +86,26 @@ const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browse
     await context.route('**/*',route=>['localhost','127.0.0.1'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
     const page=await context.newPage();page.on('dialog',dialog=>dialog.dismiss());
     try {
+        if (process.argv.includes('--check-old-image-zoom')) {
+            for (const [mode,width] of [['off',1200],['on',390]]) {
+                await page.setViewportSize({width,height:800});
+                await page.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+mode);
+                await page.waitForFunction(()=>getComputedStyle(document.documentElement).opacity==='1');
+                const triggers=page.locator('dt[data-fancybox]').filter({has:page.locator('img[alt="Workshop map"]')});
+                assert.equal(await triggers.count(),6);
+                assert.ok(await triggers.evaluateAll(items=>items.every(el=>el.tabIndex===-1)));
+                await triggers.first().locator('img').click();
+                const dialog=page.locator('.fancybox-container');
+                await dialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+                assert.equal(await dialog.count(),1);
+                assert.match(await dialog.locator('.fancybox-caption').textContent(),/North entrance/);
+                await page.keyboard.press('Escape');
+                await dialog.waitFor({state:'detached',timeout:5000});
+                assert.ok(await triggers.first().evaluate(el=>!el.contains(document.activeElement)));
+                passed('12.10.54 reproduces six skipped triggers and lost focus after Escape at '+width+' px');
+            }
+            return;
+        }
         await page.goto(origin+'/index.php?c=doclesson&l=en');
         assert.equal(await page.getByRole('heading',{name:'A small workshop',level:1,exact:true}).count(),1);
         assert.equal(await page.getByRole('heading',{name:'Reusable content',level:2,exact:true}).count(),1);
@@ -88,6 +177,88 @@ const {launchBrowser}=require(process.env.U5_DOCUMENTATION_SOURCE+'/tests/browse
         passed('A saved search destination with no remaining match stays at the top without an exception');
         assert.equal(fs.existsSync(watermark)?fs.readFileSync(watermark,'utf8'):null,before);
         passed('A named update leaves the last completed full-rebuild watermark unchanged');
+        // Each standard layout uses the same image. Focus must return to the exact occurrence.
+        for (const [mobile,width] of [['off',1200],['on',390]]) {
+            await page.setViewportSize({width,height:800});
+            await page.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+mobile);
+            await page.waitForFunction(()=>getComputedStyle(document.documentElement).opacity==='1');
+            assert.equal(await page.getByText('Map caption',{exact:true}).count(),6);
+            const buttons=page.getByRole('button',{name:'Workshop map',exact:true});
+            assert.equal(await buttons.count(),6);
+            await buttons.first().focus();
+            for (let index=0;index<6;index++) {
+                if (index) await page.keyboard.press('Tab');
+                const button=buttons.nth(index);
+                assert.ok(await button.evaluate(b=>b===document.activeElement && b.type==='button' && b.tabIndex===0));
+                if (index%3===2) await button.locator('img').click();
+                else await page.keyboard.press(index%3===0?'Enter':'Space');
+                const dialog=page.locator('.fancybox-container');
+                await dialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+                assert.equal(await dialog.count(),1);
+                assert.match(await dialog.locator('.fancybox-caption').textContent(),/North entrance/);
+                if (index===0) await checkImageControls(page,dialog);
+                else if (index%3===2) await dialog.locator('[data-fancybox-close]:visible').first().click();
+                else await page.keyboard.press('Escape');
+                await dialog.waitFor({state:'detached',timeout:5000});
+                assert.ok(await button.evaluate(b=>b===document.activeElement));
+            }
+            passed('Standard images support keyboard and pointer activation, focus cycling, zoom, panning and focus return in the '+(mobile==='on'?'mobile':'desktop')+' view');
+        }
+        // A separate viewer can supply its own toolbar, name and focus contract on the same page.
+        await page.goto(origin+'/index.php?c=docimagezoom&l=de#content');
+        const first=page.locator('button.u5-image-zoom').first();
+        await first.waitFor({state:'visible'});
+        assert.equal(await first.locator('img').getAttribute('title'),'zum Vergrössern klicken');
+        await first.press('Enter');
+        const standard=page.getByRole('dialog',{name:'Workshop map'});
+        await standard.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        assert.ok(await standard.getByRole('button',{name:'Schliessen'}).evaluate(b=>b===document.activeElement));
+        await page.keyboard.press('Escape');
+        await standard.waitFor({state:'detached',timeout:5000});
+        assert.ok(await first.evaluate(b=>b===document.activeElement));
+        assert.equal(new URL(page.url()).hash,'#content');
+        await first.evaluate(b=>{
+            window.jQuery.fancybox.open({src:b.dataset.src,type:'image',opts:{
+                buttons:['close'],baseClass:'example-view',animationEffect:false,backFocus:false,
+                afterShow(box) {
+                    box.$refs.container.attr('aria-label','Drawing');
+                    box.$refs.toolbar.find('[data-fancybox-close]').attr('aria-label','Dismiss').trigger('focus');
+                },
+                afterClose() { b.focus(); }
+            }});
+        });
+        const custom=page.getByRole('dialog',{name:'Drawing'});
+        await custom.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        assert.equal(await page.locator('.fancybox-container').count(),1);
+        assert.equal(await page.locator('.u5-image-dialog').count(),0);
+        assert.equal(await custom.locator('.fancybox-toolbar').getByRole('button').count(),1);
+        const dismiss=custom.getByRole('button',{name:'Dismiss'});
+        assert.equal(await custom.locator('.fancybox-navigation button:visible').count(),0);
+        for (const key of ['Tab','Shift+Tab']) {
+            await page.keyboard.press(key);
+            assert.ok(await dismiss.evaluate(b=>b===document.activeElement));
+        }
+        await page.keyboard.press('Escape');
+        await custom.waitFor({state:'detached',timeout:5000});
+        assert.ok(await first.evaluate(b=>b===document.activeElement));
+        passed('Localised image titles, fragments and independent image controls survive opening and closing');
+        // A two-picture gallery must still offer navigation in both directions.
+        await first.evaluate(b=>{
+            const item=caption=>({src:b.dataset.src,type:'image',opts:{caption}});
+            window.jQuery.fancybox.open([item('Upper floor'),item('Lower floor')],{
+                animationEffect:false,transitionEffect:false,idleTime:false
+            });
+        });
+        const gallery=page.locator('.fancybox-container');
+        await gallery.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        assert.equal(await gallery.locator('.fancybox-navigation button:visible').count(),2);
+        for (const [direction,caption] of [['next','Lower floor'],['prev','Upper floor']]) {
+            await gallery.locator('[data-fancybox-'+direction+']').click({timeout:5000});
+            await gallery.locator('.fancybox-caption').getByText(caption,{exact:true}).waitFor({state:'visible',timeout:5000});
+        }
+        await page.keyboard.press('Escape');
+        await gallery.waitFor({state:'detached',timeout:5000});
+        passed('Gallery arrows still move between pictures in both directions');
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'content-observations.json'),JSON.stringify({checks:observations.length,cases:observations},null,2));
     } finally {await context.close();await browser.close();}
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
