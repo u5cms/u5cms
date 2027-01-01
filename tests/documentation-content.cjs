@@ -88,6 +88,79 @@ async function checkImageControls(page, dialog) {
     await context.route('**/*',route=>['localhost','127.0.0.1'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
     const page=await context.newPage();page.on('dialog',dialog=>dialog.dismiss());
     try {
+        if (process.argv.includes('--check-image-upgrade')) {
+            // Intercepting requests disables browser caching. Use a separate, un-routed context.
+            const source=process.env.U5_DOCUMENTATION_SOURCE;
+            const previous='v12.10.55';
+            const git=(...args)=>execFileSync('git',args,{cwd:source});
+            assert.equal(git('rev-parse',previous+'^{commit}').toString().trim(),'9fd2c044a817ed5b4bbcaf1d105f39d1afa36f4b');
+            const keys=['index.php','js/u5_scripts.js','r/htmltemplate.css'];
+            const target=k=>path.join(site,k);
+            const saved=keys.map(k=>fs.readFileSync(target(k)));
+            const legacy='js/u5_scripts.js?u5tools=a4fcb4b9c630';
+            const next='js/u5_scripts.js?u5tools='+require('node:crypto').createHash('sha256')
+                .update(saved[1]).digest('hex').slice(0,12);
+            const template=Buffer.from(saved[2].toString('latin1').replace('js/u5_scripts.js',legacy),'latin1');
+            assert.ok(template.includes(legacy));
+            const journal=path.join(process.env.U5_DOCUMENTATION_OUTPUT,'core-requests.txt');
+            const countHits=url=>fs.readFileSync(journal,'utf8').split('\n').filter(s=>s==='/'+url).length;
+            for (const [mode,width] of [['off',1200],['on',390]]) {
+                const warm=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:800}});
+                try {
+                    const tab=await warm.newPage();
+                    const open=async(revision,stage)=>{
+                        await tab.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+mode+'&step='+stage);
+                        await tab.waitForFunction(()=>getComputedStyle(document.documentElement).opacity==='1');
+                        const src=await tab.locator('script[src*="js/u5_scripts.js"]').getAttribute('src');
+                        assert.equal(new URL(src,tab.url()).pathname+new URL(src,tab.url()).search,'/'+revision);
+                    };
+                    const write=(file,data)=>fs.writeFileSync(target(file),data);
+                    const install=ref=>{
+                        for (const file of keys.slice(0,2)) write(file,git('show',ref+':'+file));
+                    };
+                    fs.writeFileSync(journal,'');
+                    write(keys[2],template);
+                    install('v12.10.54');
+                    await open(legacy,'prime');
+                    assert.equal(countHits(legacy),1);
+                    install(previous);
+                    await open(legacy,'previous');
+                    assert.equal(countHits(legacy),1,'The warm browser must actually reuse the old response');
+                    const start=tab.getByRole('button',{name:'Workshop map',exact:true}).first();
+                    const dialog=tab.locator('.fancybox-container');
+                    const show=async()=>{
+                        await start.press('Enter');
+                        await dialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+                    };
+                    await show();
+                    assert.ok(!await dialog.getAttribute('aria-label'));
+                    assert.ok(!await dialog.locator('[data-fancybox-close]:visible').first().evaluate(b=>b===document.activeElement));
+                    await tab.keyboard.press('Escape');
+                    await dialog.waitFor({state:'detached',timeout:5000});
+                    passed('Warm cache reproduces missing name and initial focus on the previous release at '+width+' px');
+                    write(keys[0],saved[0]);
+                    write(keys[1],saved[1]);
+                    await open(next,'upgrade');
+                    assert.equal(countHits(next),1);
+                    await show();
+                    await checkImageControls(tab,dialog);
+                    await dialog.waitFor({state:'detached',timeout:5000});
+                    assert.ok(await start.evaluate(b=>b===document.activeElement));
+                    await open(next,'repeat');
+                    assert.equal(countHits(next),1);
+                    await show();
+                    await tab.keyboard.press('Escape');
+                    await dialog.waitFor({state:'detached',timeout:5000});
+                    assert.ok(await start.evaluate(b=>b===document.activeElement));
+                    assert.deepEqual(fs.readFileSync(target(keys[2])),template);
+                    passed('Warm upgrade fetches the new script once and restores controls and focus at '+width+' px');
+                } finally {
+                    keys.forEach((k,i)=>fs.writeFileSync(target(k),saved[i]));
+                    await warm.close();
+                }
+            }
+            return;
+        }
         if (process.argv.includes('--check-old-image-zoom')) {
             for (const [mode,width] of [['off',1200],['on',390]]) {
                 await page.setViewportSize({width,height:800});

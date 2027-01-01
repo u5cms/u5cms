@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,3 +149,6 @@ function pwdhsh(""" + helpers)
     finally:
         server.terminate()
         server.wait(timeout=5)
+
+# Exercise the complete form and attachment path in fresh disposable databases.
+subprocess.run([sys.executable, str(ROOT / "tests/evidence-intake.py")], check=True)

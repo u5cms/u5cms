@@ -113,6 +113,12 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
                 connection.request(self.command,self.path,body,headers)
                 response=connection.getresponse();data=response.read()
                 self.send_response(response.status)
+                if self.path.startswith('/js/u5_scripts.js?u5tools='):
+                    self.send_header('Cache-Control', 'private, max-age=3600, immutable')
+                    with (output / 'core-requests.txt').open('a') as log:
+                        print(self.path, file=log)
+                if self.path.startswith('/index.php?c=docimagezoom'):
+                    self.send_header('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:")
                 for key,value in response.getheaders():
                     if key.lower() not in ['connection','transfer-encoding','content-length']:self.send_header(key,value)
                 self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
@@ -204,6 +210,8 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
                 raise RuntimeError('The image comparison requires the stable tag')
             if not known.returncode:
                 assert known.stdout.strip() == '73f753c0b366aa305eca7a1375100cc5fb8a5ab1'
+                subprocess.run(['node',str(lab/'documentation-content.cjs'),'--check-image-upgrade'],
+                               env=environment,check=True)
                 for asset in ('render.inc.php','js/u5_scripts.js','js/jquery.fancybox.min.js','js/jquery.fancybox.min.css'):
                     (site/asset).write_bytes(subprocess.check_output(['git','show',baseline+':'+asset],cwd=root))
                 subprocess.run(['node',str(lab/'documentation-content.cjs'),'--check-old-image-zoom'],
