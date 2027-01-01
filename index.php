@@ -35,6 +35,8 @@ $delstatgetc=$row_a['deleted'];
 $row_a['name']='logo';
 include('getfile.inc.php');
 $template=str_replace('[_logo_]','r/logo/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'?t='.filemtime('r/logo/'.def($file_1,$file_2,$file_3,$file_4,$file_5)),file_get_contents(u5CodeTemplatePath()));
+require_once __DIR__ . '/core-script.inc.php';
+$template = u5VersionCoreScript($template);
 
 if (key_exists('p', $_GET) && $_GET['p']=='1') {
 	echo'<script>u5prvldd=0;setTimeout("if(u5prvldd==0&&location.href.indexOf(\'u5prvldd=1\')<0&&parent.window.name==\'i1\')parent.parent.i2.phperror();if(u5prvldd==0&&location.href.indexOf(\'u5prvldd=1\')<0&&parent.window.name==\'i2\')parent.parent.i1.phperror();if(u5prvldd==0){location.href=location.href.replace(/\\\?u5prvldd=1&/,\'?\').replace(/\\\?/,\'?u5prvldd=1&\')}",1111)</script>';
