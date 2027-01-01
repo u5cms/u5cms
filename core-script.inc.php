@@ -20,7 +20,7 @@ function u5VersionCoreScript($template)
     // Preserve the original bytes, including legacy encodings and template markers.
     // Skip comments and raw text. Match a real src, never data-src or a quoted example.
     $elements = <<<'REGEX'
-~<!--.*?-->|<(script|style|textarea|title)\b((?:[^>"']++|"[^"]*"|'[^']*')*)>.*?</\1\s*>|<(?:[a-z][\w:-]*)(?:[^>"']++|"[^"]*"|'[^']*')*>~is
+~<!--.*?-->|<(script|style|textarea|title)(?=[\s/>])((?:[^>"']++|"[^"]*"|'[^']*')*)>.*?</\1\s*>|<(?:[a-z][\w:-]*)(?:[^>"']++|"[^"]*"|'[^']*')*>~is
 REGEX;
     $source = <<<'REGEX'
 ~(?:"[^"]*"|'[^']*')(*SKIP)(*F)|(\s(?i:src)\s*=\s*)(["']?)((?:\./|/)?js/u5_scripts\.js)(?:\?(?:u5tools|u5v)=[a-fA-F0-9]+)?\2(?=\s|$)~
