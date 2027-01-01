@@ -24,6 +24,7 @@ $unchanged = <<<'HTML'
 <script>const hint = '<script src="js/u5_scripts.js"><\/script>';</script>
 <textarea><script src="js/u5_scripts.js"></script></textarea>
 <a href="js/u5_scripts.js">Script</a>
+<script-loader src="js/u5_scripts.js"></script-loader>
 HTML;
 $unchanged .= "\xFC{{{content}}}";
 $element = '<script src="js/u5_scripts.js"></script>';
