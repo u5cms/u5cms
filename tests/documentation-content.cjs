@@ -25,6 +25,88 @@ async function checkPanning(page,image) {
     assert.ok(Math.abs(end.x-start.x)<=1 && Math.abs(end.y-start.y)<=1,'Opposite arrows restore the view');
 }
 
+// The same rendered button, picture and viewport reproduce the old release
+// and exercise the new script. Compare with the visible controls, never with
+// dimensions reported by the gesture handler itself.
+async function checkImageEdges(page, origin, {caption, touch=false, baseline=false}) {
+    const width=touch ? 390 : 1200;
+    await page.setViewportSize({width,height:800});
+    await page.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+(touch?'on':'off'));
+    const trigger=page.getByRole('button',{name:'Workshop map',exact:true}).first();
+    if (caption!==undefined) {
+        await trigger.evaluate((button,value)=>{
+            if (value) button.dataset.caption=encodeURIComponent(value);
+            else button.removeAttribute('data-caption');
+        },caption);
+    }
+    await trigger.press('Enter');
+    const dialog=page.getByRole('dialog',{name:'Workshop map'});
+    const image=dialog.locator('.fancybox-slide--complete .fancybox-image');
+    await image.waitFor({state:'visible',timeout:5000});
+    const fit=await image.boundingBox();
+    const controls=await dialog.locator('.fancybox-toolbar').boundingBox();
+    const label=dialog.locator('.fancybox-caption');
+    const labelled=await dialog.evaluate(el=>el.classList.contains('fancybox-show-caption'));
+    assert.equal(labelled,caption!=='');
+    const lower=labelled ? (await label.boundingBox()).y : page.viewportSize().height;
+    if (caption) assert.equal(await label.getByText('Level two',{exact:false}).count(),1);
+    const upper=controls.y+controls.height;
+    const zoom=dialog.getByRole('button',{name:'Zoom',exact:true});
+    await zoom.press('Enter');
+    await page.waitForFunction(()=>{
+        const img=document.querySelector('.fancybox-slide--complete .fancybox-image');
+        return img && !window.jQuery.fancybox.getInstance().isAnimating &&
+            Math.abs(img.getBoundingClientRect().width-img.naturalWidth)<1;
+    },null,{timeout:5000});
+    const actual=await image.boundingBox();
+    assert.ok(actual.width>fit.width+1 && actual.height>800);
+    async function drag(from,to) {
+        const x=width/2;
+        if (touch) {
+            // Send the one-finger sequence through the browser's touch event
+            // path. This is a synthetic gesture, not a physical device test.
+            const point=y=>({identifier:1,clientX:x,clientY:y});
+            await image.dispatchEvent('touchstart',{touches:[point(from)]});
+            await image.dispatchEvent('touchmove',{touches:[point(to)]});
+            await image.dispatchEvent('touchend',{touches:[],changedTouches:[point(to)]});
+        } else {
+            await page.mouse.move(x,from);
+            await page.mouse.down();
+            await page.mouse.move(x,to,{steps:8});
+            await page.mouse.up();
+        }
+        await page.waitForFunction(()=>{
+            const content=document.querySelector('.fancybox-slide--complete .fancybox-content');
+            return content && !content.style.transitionDuration &&
+                !content.getAnimations().some(animation=>animation.playState==='running');
+        },null,{timeout:5000});
+        return image.boundingBox();
+    }
+    const end=await drag(620,70);
+    const bottom=end.y+end.height;
+    if (baseline) {
+        assert.ok(lower<bottom-1 && Math.abs(bottom-800)<=1,JSON.stringify({bottom,lower}));
+    } else {
+        assert.ok(Math.abs(bottom-lower)<=1,JSON.stringify({bottom,lower}));
+        await zoom.press('ArrowDown');
+        assert.ok(Math.abs((await image.boundingBox()).y-end.y)<=1,'Down cannot uncover another row');
+        const start=await drag(70,620);
+        assert.ok(Math.abs(start.y-upper)<=1,JSON.stringify({top:start.y,upper}));
+        await zoom.press('ArrowUp');
+        assert.ok(Math.abs((await image.boundingBox()).y-start.y)<=1,'Up cannot uncover another row');
+    }
+    await zoom.press('Space');
+    await page.waitForFunction(target=>{
+        const img=document.querySelector('.fancybox-slide--complete .fancybox-image');
+        return img && !window.jQuery.fancybox.getInstance().isAnimating &&
+            Math.abs(img.getBoundingClientRect().width-target)<1;
+    },fit.width,{timeout:5000});
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'detached',timeout:5000});
+    assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+    console.log('Image edge comparison', {baseline,touch,upper,lower,bottom});
+}
+
 async function checkImageControls(page, dialog) {
     assert.equal(await dialog.getAttribute('role'),'dialog');
     assert.equal(await dialog.getAttribute('aria-modal'),'true');
@@ -88,6 +170,11 @@ async function checkImageControls(page, dialog) {
     await context.route('**/*',route=>['localhost','127.0.0.1'].includes(new URL(route.request().url()).hostname)?route.continue():route.abort());
     const page=await context.newPage();page.on('dialog',dialog=>dialog.dismiss());
     try {
+        if (process.argv.includes('--check-old-image-pan')) {
+            await checkImageEdges(page,origin,{baseline:true});
+            passed('12.10.56 lets the caption obscure the bottom of a dragged picture');
+            return;
+        }
         if (process.argv.includes('--check-old-image-zoom')) {
             for (const [mode,width] of [['off',1200],['on',390]]) {
                 await page.setViewportSize({width,height:800});
@@ -208,6 +295,12 @@ async function checkImageControls(page, dialog) {
             }
             passed('Standard images support keyboard and pointer activation, focus cycling, zoom, panning and focus return in the '+(mobile==='on'?'mobile':'desktop')+' view');
         }
+        await checkImageEdges(page,origin,{});
+        await checkImageEdges(page,origin,{caption:''});
+        if (browser.browserType().name()==='chromium') {
+            await checkImageEdges(page,origin,{caption:'North entrance<br>Level two',touch:true});
+        }
+        passed('The image edges remain reachable with and without a caption after dragging');
         // A separate viewer can supply its own toolbar, name and focus contract on the same page.
         await page.goto(origin+'/index.php?c=docimagezoom&l=de#content');
         const first=page.locator('button.u5-image-zoom').first();

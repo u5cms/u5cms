@@ -89,6 +89,45 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
         en: ['Close', 'Zoom']
     };
 
+    function panViewport(viewer, height) {
+        var top = viewer.$refs.toolbar.outerHeight() || 0;
+        var bottom = viewer.$caption ? viewer.$caption.outerHeight() : 0;
+        return {top: top, height: Math.max(1, height - top - bottom)};
+    }
+
+    function constrainGestures(viewer, slide) {
+        // Fancybox 3 names this per-viewer component "Guestures". It uses the
+        // entire slide for both the drag and the final position after momentum.
+        var gestures = viewer.Guestures;
+        if (!gestures || !gestures.limitMovement || !gestures.limitPosition) return;
+        var move = gestures.limitMovement;
+        var settle = gestures.limitPosition;
+
+        // Keep the library's resistance, centring and horizontal limits. Work
+        // in the unobscured part of the slide without moving the slide itself
+        // or changing the original coordinates used for pinch and click zoom.
+        gestures.limitMovement = function () {
+            if (viewer.current !== slide) return move.call(this);
+            var area = panViewport(viewer, this.canvasHeight);
+            var local = Object.create(this);
+            local.canvasHeight = area.height;
+            local.contentStartPos = Object.create(this.contentStartPos);
+            local.contentStartPos.top -= area.top;
+            var position = move.call(local);
+            position.top += area.top;
+            return position;
+        };
+        gestures.limitPosition = function (x, y, width, height) {
+            if (viewer.current !== slide) return settle.apply(this, arguments);
+            var area = panViewport(viewer, this.canvasHeight);
+            var local = Object.create(this);
+            local.canvasHeight = area.height;
+            var position = settle.call(local, x, y - area.top, width, height);
+            position.top += area.top;
+            return position;
+        };
+    }
+
     function pan(event, viewer, slide) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
             viewer.isAnimating || viewer.isClosing || !viewer.canPan()) return;
@@ -104,13 +143,12 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
         var frame = $.fancybox.getTranslate(slide.$slide);
         var image = $.fancybox.getTranslate(slide.$content);
         var position = {left: image.left - frame.left, top: image.top - frame.top};
-        var top = viewer.$refs.toolbar.outerHeight() || 0;
-        var bottom = viewer.$caption ? viewer.$caption.outerHeight() : 0;
+        var area = panViewport(viewer, frame.height);
         if (dx && image.width > frame.width) {
             position.left = Math.max(frame.width - image.width, Math.min(0, position.left + dx));
         }
-        if (dy && image.height > frame.height - top - bottom) {
-            position.top = Math.max(frame.height - bottom - image.height, Math.min(top, position.top + dy));
+        if (dy && image.height > area.height) {
+            position.top = Math.max(area.top + area.height - image.height, Math.min(area.top, position.top + dy));
         }
         event.preventDefault();
         event.stopPropagation();
@@ -131,6 +169,7 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
         var aliases = {d: 'de', f: 'fr', i: 'it', r: 'rm', e: 'en'};
         var text = labels[aliases[lang] || lang] || labels.en;
         var image = origin.find('img').first();
+        constrainGestures(viewer, slide);
         var toolbar = viewer.$refs.toolbar;
         var close = toolbar.find('[data-fancybox-close]');
         viewer.$refs.container.addClass('u5-image-dialog').attr({

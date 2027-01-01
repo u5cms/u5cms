@@ -197,6 +197,19 @@ with tempfile.TemporaryDirectory(prefix='u5-documentation-') as temporary:
         # Compare the affected assets from the last stable version with the same
         # disposable database, picture, browser and viewport. Never alter the checkout.
         if (root/'.git').exists() and (root/'render.inc.php').exists():
+            baseline = 'v12.10.56'
+            known = subprocess.run(['git','rev-parse','--verify','--quiet',baseline+'^{commit}'],
+                                   cwd=root, capture_output=True, text=True)
+            if known.returncode and os.environ.get('GITHUB_ACTIONS') == 'true':
+                raise RuntimeError('The pan comparison requires the stable tag')
+            if not known.returncode:
+                assert known.stdout.strip() == 'df7532dce21427ff3f69893bd152ef1c4ebe9b49'
+                asset = 'js/u5_scripts.js'
+                (site/asset).write_bytes(subprocess.check_output(['git','show',baseline+':'+asset],cwd=root))
+                subprocess.run(['node',str(lab/'documentation-content.cjs'),'--check-old-image-pan'],
+                               env=environment,check=True)
+            else:
+                print('Pan comparison unavailable in a checkout without the stable tag')
             baseline = 'v12.10.54'
             known = subprocess.run(['git','rev-parse','--verify','--quiet',baseline+'^{commit}'],
                                    cwd=root, capture_output=True, text=True)
