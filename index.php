@@ -38,6 +38,8 @@ $delstatgetc=$row_a['deleted'];
 $row_a['name']='logo';
 include('getfile.inc.php');
 $template=str_replace('[_logo_]','r/logo/'.def($file_1,$file_2,$file_3,$file_4,$file_5).'?t='.filemtime('r/logo/'.def($file_1,$file_2,$file_3,$file_4,$file_5)),file_get_contents(u5CodeTemplatePath()));
+require_once __DIR__ . '/core-script.inc.php';
+$template = u5VersionCoreScript($template);
 
 u5RenderUseTemplate($template);
 

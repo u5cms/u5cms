@@ -71,9 +71,16 @@ that.name=that.innerHTML.replace(/</g,'&lt;').replace(/>/g,'&gt;');that.innerHTM
 if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(/&amp;amp;amp;/g,'&');
 
 /* Single-image navigation and the standard image keyboard controls. */
-(function ($) {
+(function installImageControls(readyEvent) {
     'use strict';
-    if (!$ || !$.fn || !$.fn.on) return;
+    var $ = window.jQuery;
+    if (!$ || !$.fn || !$.fn.on) {
+        // Deferred scripts run before DOMContentLoaded, even when the document is already interactive.
+        if (!readyEvent && document.readyState !== 'complete') {
+            document.addEventListener('DOMContentLoaded', installImageControls, {once: true});
+        }
+        return;
+    }
     var labels = {
         de: ['Schliessen', 'Zoom'],
         fr: ['Fermer', 'Zoom'],
@@ -146,7 +153,7 @@ if(location.href.indexOf('&amp;amp;amp;')>0)location.href=location.href.replace(
             '.u5-image-dialog .fancybox-toolbar button:focus-visible{outline:3px solid white;outline-offset:-4px;box-shadow:inset 0 0 0 5px #111}';
         (document.head || document.documentElement).appendChild(style);
     }
-}(window.jQuery));
+}());
 
 ;
 /* u5CMS classic page tools: BEGIN (v1) */
