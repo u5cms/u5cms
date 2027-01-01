@@ -17,7 +17,8 @@ async function checkPanning(page,image) {
             if (!img || window.jQuery.fancybox.getInstance().isAnimating ||
                 img.parentElement.getAnimations().some(animation=>animation.playState==='running')) return false;
             const delta=img.getBoundingClientRect()[axis]-initial;
-            return restore ? Math.abs(delta)<=1 : delta < -1;
+            // One key press must move the image exactly once, even after deferred initialisation.
+            return Math.abs(delta - (restore ? 0 : -48)) <= 1;
         },{axis,initial:start[axis],restore},{timeout:5000});
     }
     const end=await image.boundingBox();
@@ -26,6 +27,7 @@ async function checkPanning(page,image) {
 
 async function checkImageControls(page, dialog) {
     assert.equal(await dialog.getAttribute('role'),'dialog');
+    assert.equal(await dialog.getAttribute('aria-modal'),'true');
     assert.equal(await dialog.getAttribute('aria-label'),'Workshop map');
     const close=dialog.getByRole('button',{name:'Close',exact:true});
     const zoom=dialog.getByRole('button',{name:'Zoom',exact:true});
@@ -183,6 +185,10 @@ async function checkImageControls(page, dialog) {
             await page.goto(origin+'/index.php?c=docimagezoom&l=en&mobile='+mobile);
             await page.waitForFunction(()=>getComputedStyle(document.documentElement).opacity==='1');
             assert.equal(await page.getByText('Map caption',{exact:true}).count(),6);
+            const script = page.locator('script[src*="js/u5_scripts.js"]');
+            const revision = require('node:crypto').createHash('sha256')
+                .update(fs.readFileSync(path.join(site,'js/u5_scripts.js'))).digest('hex').slice(0,12);
+            assert.equal(new URL(await script.getAttribute('src'), page.url()).search, '?u5tools='+revision);
             const buttons=page.getByRole('button',{name:'Workshop map',exact:true});
             assert.equal(await buttons.count(),6);
             await buttons.first().focus();
@@ -259,6 +265,23 @@ async function checkImageControls(page, dialog) {
         await page.keyboard.press('Escape');
         await gallery.waitFor({state:'detached',timeout:5000});
         passed('Gallery arrows still move between pictures in both directions');
+        // A template may defer the two vendor scripts while loading the CMS script in the head.
+        const trigger=await first.evaluate(b=>b.outerHTML);
+        const deferred=origin+'/deferred-images.html';
+        await page.route(deferred,route=>route.fulfill({contentType:'text/html',body:`<!doctype html>
+            <html lang="en"><head><link rel="stylesheet" href="js/jquery.fancybox.min.css">
+            <script defer src="js/jquery.js"></script>
+            <script defer src="js/jquery.fancybox.min.js"></script>
+            <script src="js/u5_scripts.js"></script></head><body>${trigger}</body></html>`}),{times:1});
+        await page.goto(deferred);
+        const deferredButton=page.getByRole('button',{name:'Workshop map',exact:true});
+        await deferredButton.press('Enter');
+        const deferredDialog=page.locator('.fancybox-container');
+        await deferredDialog.locator('.fancybox-slide--complete .fancybox-image').waitFor({state:'visible',timeout:5000});
+        await checkImageControls(page,deferredDialog);
+        await deferredDialog.waitFor({state:'detached',timeout:5000});
+        assert.ok(await deferredButton.evaluate(b=>b===document.activeElement));
+        passed('Standard zoom keeps its name, controls and focus when jQuery and Fancybox are deferred');
         fs.writeFileSync(path.join(process.env.U5_DOCUMENTATION_OUTPUT,'content-observations.json'),JSON.stringify({checks:observations.length,cases:observations},null,2));
     } finally {await context.close();await browser.close();}
 })().catch(error=>{console.error(error.stack);process.exitCode=1;});
