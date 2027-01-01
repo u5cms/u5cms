@@ -7,6 +7,8 @@ lab = Path(__file__).resolve().parent
 php = [os.environ.get('U5_TEST_PHP', 'php'), '-d', 'mysqli.default_port=' + os.environ['U5CMS_TEST_PORT']]
 os.environ['U5CMS_FIXTURE_PASSWORD'] = __import__('secrets').token_urlsafe(36)
 
+subprocess.run(php + [str(lab / 'core-script.php')], check=True)
+
 def port():
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
