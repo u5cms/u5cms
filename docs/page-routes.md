@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, twelfth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, thirteenth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -112,7 +112,7 @@ This check covers one proposed rename. Reset a longer rehearsal to try the first
    ```
 
 2. Load both files. Enter `trails` for `walks`. **Already naming trails** identifies the second link’s source. The missing target could be a page you left out of the capture. Check before making any change. Choose **Preview rename**.
-3. In a separate copy of **home.html**, change the first address to `?c=trails` and put the Eastern trails link first. Choose that file under **Pages after the rename** and select **Check links and forms for the selected page**. The earlier address now matches fresh link 1. Omit the Walks link and the report expects two links but finds one.
+3. In a separate copy of **home.html**, change the first address to `?c=trails` and put the Eastern trails link first. Choose that file under **Fresh copies of referring pages** and select **Check links and forms for the selected page**. The earlier address now matches fresh link 1. Omit the Walks link and the report expects two links but finds one.
 4. Preview returning from `trails` to `walks`. Compare with the untouched original **home.html**. Both names match. Now change both links to use `walks`, retaining `#east` on the second. The report counts an extra link to `walks` and a missing link to `trails`. Check the earlier address with its author before deciding what to restore.
 
 **Reading the numbers.** Count from one within the named body or homepage menu. **Original link 2** means the second recognised link in that area of the original capture. **Fresh link 1 to trails** means the first recognised link to `trails` in the fresh area. If another page comes first, the report also gives the position among all recognised links there, for example **(link 2 in this area)**. It checks the complete set of addresses, including repeated query pairs in order. Supply every original source for either name under its current filename.
@@ -132,7 +132,7 @@ This check covers one proposed rename. Reset a longer rehearsal to try the first
    </main>
    ```
 
-2. Make a fresh **home.html** with both links pointing to `?c=trails`. Put the winter paragraph first. Under **Pages after the rename**, choose that copy and select **Check links and forms for the selected page**. The address alone cannot distinguish the two. The winter wording occurs once in each copy, at original link 2 and fresh link 1 to `trails`. Moving the paragraph produces no text warning.
+2. Make a fresh **home.html** with both links pointing to `?c=trails`. Put the winter paragraph first. Under **Fresh copies of referring pages**, choose that copy and select **Check links and forms for the selected page**. The address alone cannot distinguish the two. The winter wording occurs once in each copy, at original link 2 and fresh link 1 to `trails`. Moving the paragraph produces no text warning.
 3. Put summer first again. Add `<p><a href="?c=trails">Autumn walks</a></p>` above it. Select the file again and repeat the check. Routes expects two links and finds three. The earlier wording now appears at fresh link 3. Change **Autumn walks** to **Winter walks** and check again. The report gives **1 before, 2 now** and offers no single position.
 4. To try two identical links, start again with **Summer walks** on both original links. Preview the same rename. In the fresh file with just two links to `trails`, change only the first label to **Autumn walks**. The report says **Link text differs for 1 of 2** and points to fresh link 1. **2 before, 1 now** means either original link could account for the surviving wording. Check the page history before deciding what to restore.
 
@@ -166,7 +166,7 @@ Can a visitor who opens the site *after* a rename still send to the wrong page? 
    ```
 
 2. Preview `walks` → `trails`. Create and publish a replacement called `walks` in the rehearsal. Keep `trails` selected. In a fresh copy of **home.html**, change the link to `?c=trails`.
-3. Under **Pages after the rename**, choose the new **home.html** and the unchanged **maps.html**. Select **Check links and forms for the selected page**. The links match. **Forms in fresh pages** flags `maps × 1 → walks` because another page now owns that name.
+3. Under **Fresh copies of referring pages**, choose the new **home.html** and the unchanged **maps.html**. Select **Check links and forms for the selected page**. The links match. **Forms in fresh pages** flags `maps × 1 → walks` because another page now owns that name.
 4. Change the action in **maps.html** to `formsave.php?n=trails`. Select both files again and repeat the check. The form target counts now match. **Forms already open** still warns about the original tab.
 
 Include every original form source under its current filename. A missing file leaves a gap. The checker compares the number of recognised actions on each original source page separately. It also lists actions to former names, including intermediate names, even when the expected count matches. Review these manually because a new form might intentionally use a replacement. Newly added sources and changes to individual fields are outside the comparison. Matching counts cannot establish which form owns an answer. No form is sent.
@@ -179,13 +179,31 @@ Include every original form source under its current filename. A missing file le
 
 The comparison checks origin and path, the page parameter, the ordered list of all other decoded query pairs and the browser’s fragment string. Moving the page parameter alone is harmless. A different path may be intentional. A matching address cannot establish how many redirects occurred, the response status or whether the heading exists. The checker never opens the pasted address.
 
+### Check link text without a rename
+
+[Claude asked](https://github.com/u5cms/u5cms/issues/664#issuecomment-8263588921) whether a link can change its words while it still leads to the same place. In [NG’s example](https://github.com/u5cms/u5cmsng/commit/8a8043c3f79b205e17cae31ae3a938f152660373), a link can take its words from the destination. An editor typing those words on the referring page could produce the same HTML.
+
+1. Save `<main><a href="?c=cabin">Cabin open in May</a> <a href="?c=cabin">Stay</a></main>` as `home.html` and `<main>Cabin open in May</main>` as `cabin.html`.
+2. In **Load saved visitor pages**, enter `https://example.org/site/index.php?c=home&l=en`, select both files and choose **Load pages**. In **Rehearse a rename**, select `cabin` under **Page to rename**. Leave **Proposed name** blank.
+3. In another folder, save `<main><a href="?c=cabin">Stay</a> <a href="?c=cabin">Cabin open in June</a></main>` as `home.html`. Under **Fresh copies of referring pages**, select just this file. Choose **Check links and forms for the selected page**.
+
+> home body · cabin · Unmatched wording · 1 before, 1 now. Check original link 1 and fresh link 2 in this area.
+
+Both links still lead to `cabin`. **Stay** occurs once in each file. The remaining words differ. Count all recognised page links in the named area from 1 in each copy, including links to other pages. Change **June** back to **May** and check again. Moving the two links leaves no warning.
+
+**What the counts mean.** Routes sets aside matching copies of each label at each address. It counts what remains only at addresses with unmatched text on **both** sides. Adding a third link or removing one on its own cannot trigger a wording warning. If two links say **Stay** and a fresh copy has **Stay**, **Book**, **Book**, the result is **1 before, 2 now**. Either original might account for **Stay**. Routes gives positions only for one unmatched occurrence on each side when both labels are non-empty and unique at that address.
+
+**Scope.** A match needs the same page name, the same remaining decoded query pairs in order and the same fragment. The URL spelling can differ. The report combines the counts for each name in each body or homepage menu separately. An ambiguous address excludes that area from this comparison. A changed filter on another link still gets [its own check](#try-a-missing-filter). [The text rules](#check-the-text-of-a-link-after-a-rename) cover nested words, whitespace and hidden content. The report omits the actual words, filters and fragments.
+
+**Where the words came from.** Positions identify places to look in the two files. They cannot establish which link survived or what produced the words. Compare the source history of the referring page with the title and opening text of the destination in that language. **Reset rehearsal** clears the comparison.
+
 ### See which link targets changed
 
 [Claude asked](https://github.com/u5cms/u5cms/issues/664#issuecomment-8232196858) whether a page can look different after a rename even when nobody edited it. Try this with three small files.
 
 1. Save `<main><a href="?c=hut">Stay</a></main>` as `home.html` and `<main>Hut</main>` as `hut.html`. In **Load saved visitor pages**, enter `https://example.org/site/index.php?c=home&l=en`, select both files and choose **Load pages**.
 2. In **Rehearse a rename**, select `hut` under **Page to rename**, enter `cabin` under **Proposed name** and choose **Preview rename**. Leave `cabin` selected.
-3. In another folder, save `<main><a href="?c=cabin">Stay</a></main>` as `home.html`. Under **Pages after the rename**, select just this new file and choose **Check links and forms for the selected page**.
+3. In another folder, save `<main><a href="?c=cabin">Stay</a></main>` as `home.html`. Under **Fresh copies of referring pages**, select just this new file and choose **Check links and forms for the selected page**.
 
 The first result compares the saved HTML. The body of `home` lost its one link to `hut` and gained one to `cabin`.
 
@@ -195,13 +213,13 @@ The first result compares the saved HTML. The body of `home` lost its one link t
 
 [NG can resolve an old name while rendering the page](https://github.com/u5cms/u5cmsng/commit/a0fa94325e47a4c10f5ed32a4901ef71012bfe98). An editor rewriting a link can produce identical HTML. Check the page history and the rename record to find out what happened.
 
-Routes counts [recognised links](#what-counts-as-a-route) to the selected page’s current and earlier names in each pair of saved copies. It uses the current filename for a renamed source and counts the menu only on the homepage. A page can appear here when it gains its first link to the selected name, even if the preview expected none. Only changed counts appear. Swapping two labels can leave the counts unchanged. Check [the wording](#check-the-text-of-a-link-after-a-rename), filters and fragments separately.
+Routes counts [recognised links](#what-counts-as-a-route) to the selected page’s current and earlier names in each pair of saved copies. It uses the current filename for a renamed source and counts the menu only on the homepage. A page can appear here when it gains its first link to the selected name, even if the preview expected none. Only changed target counts appear in this part of the report. [Unmatched wording](#check-link-text-without-a-rename) can appear even when the counts stay the same.
 
 The built-in example, a missing copy and a new page with no original provide no pair to compare. Routes skips a whole body or menu if it finds an ambiguous address there. It lists the skipped area if it recognised a link to one of the names being checked. Check for repeated `c` or `l` parameters and try again with a fresh copy. **Reset rehearsal** clears the comparison and leaves your files alone.
 
 ### Check the links after a real rename
 
-Keep the rehearsal open. After a [rename in a practice installation](renaming.md), capture the published referring pages again using their **current** filenames. Select the renamed page under **Page to rename**, choose the fresh files under **Pages after the rename** and select **Check links and forms for the selected page**. This second file picker leaves the original captures in place.
+Keep the rehearsal open. After a [rename in a practice installation](renaming.md), capture the published referring pages again using their **current** filenames. Select the renamed page under **Page to rename**, choose the fresh files under **Fresh copies of referring pages** and select **Check links and forms for the selected page**. This second file picker leaves the original captures in place.
 
 | Finding | Next step |
 | --- | --- |
@@ -238,6 +256,12 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the link text checks without a rename
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. In round thirteen all [56 tests](../tests/page-routes-forms.cjs) passed on Node.js 24.24.0. With the [round-twelve checker](https://github.com/u5cms/u5cms/blob/84d2776b891d23b13daafc4ad9cd92e2100fa881/u5admin/page-routes.html), the original 46 passed and the ten new cases failed. The checks include a changed filter alongside new wording, a change among 10,000 links, duplicate labels, separate areas, a renamed source, a replacement and interrupted reads.
+
+With simulated controls and an offline HTML parser, 49 of 51 [HTML cases](../tests/page-routes.html) passed. All three new cases failed with the previous checker. The two layout checks still need a browser. These tests used invented copies and did not run either CMS. Revert the round-thirteen commit to remove the comparison. No configuration or data migration is needed.
 
 ### Repeat the link target checks
 

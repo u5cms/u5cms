@@ -949,3 +949,160 @@ test('flag skipped counts even if an unrelated ambiguous link leaves the plan lo
   assert.match(plan, /Link counts match/);
   assert.equal(changes(), 'Counts omitted for areas with ambiguous addresses · home body, maps body.');
 });
+
+test('check the words at a matching address without previewing a rename or inferring an edit', async () => {
+  const {file, load, inspect, changes, get} = savedLinkChecker();
+  const link = ['cabin', 'Stay'];
+  const home = file('home', [['cabin', 'Cabin open in May'], link]);
+  await load(home, file('cabin'));
+  const current = file('home', [link, ['cabin', 'Cabin open in June']]);
+  const plan = await inspect(current);
+  assert.equal(changes(), [
+    'Link text differs at matching addresses in the saved HTML.',
+    'home body · cabin · Unmatched wording · 1 before, 1 now. Check original link 1 and fresh link 2 in this area.',
+    'These copies cannot show where the words came from. Check the history of both pages.'
+  ].join('\n'));
+  assert.match(plan, /Link counts match. Queries and fragments match/);
+  assert.doesNotMatch(plan, /Link text differs/);
+  assert.equal(get('new-name').value, '');
+  assert.match(get('impact').textContent, /compare link text without a rename/);
+  assert.equal(get('try-name').disabled, true);
+  assert.equal(get('links').value, 'cabin\ncabin');
+  await inspect(home);
+  assert.equal(changes(), '');
+});
+
+test('a different filter or count elsewhere must not hide the text at the unchanged address', async () => {
+  const {file, load, inspect, changes} = savedLinkChecker();
+  const first = ['cabin&tag=red&tag=blue#hill', 'Old words'];
+  const second = ['cabin&tag=blue&tag=red#hill', 'New words'];
+  await load(file('home', [first, ['cabin#east', 'Walk']]), file('cabin'));
+  const revised = ['cabin#east', 'Stroll'];
+  assert.match(await inspect(file('home', [revised, second])), /check the query/);
+  assert.match(changes(), /1 before, 1 now.*original link 2 and fresh link 1/);
+  assert.doesNotMatch(changes(), /tag|blue|hill|east|Stroll|Walk|Old words|New words/);
+  assert.match(await inspect(file('home', [revised])), /expected 2 to cabin, found 1/);
+  assert.match(changes(), /home body · cabin × 2 → 1/);
+  assert.match(changes(), /home body · cabin · Unmatched wording · 1 before, 1 now/);
+  await inspect(file('home', [second, ['cabin#west', 'Stroll']]));
+  assert.equal(changes(), '');
+});
+
+test('keep each label with its decoded query and fragment when links move or swap words', async () => {
+  const {file, load, inspect, changes} = savedLinkChecker();
+  const a = 'cabin&q=a%20b#hill', b = 'cabin&q=a+b#lake';
+  await load(file('home', [[a, 'Hill'], [b, 'Lake']]), file('cabin'));
+  await inspect(file('home', [[b, 'Lake'], ['cabin&q=a+b#hill', 'Hill']]));
+  assert.equal(changes(), '');
+  await inspect(file('home', [[a, 'Lake'], [b, 'Hill']]));
+  assert.match(changes(), /2 before, 2 now. Review the links/);
+  assert.doesNotMatch(changes(), /original link|fresh link|hill|lake|a\+b/i);
+});
+
+test('a repeated label on either side leaves no unique pair of positions', async () => {
+  const {file, load, inspect, changes} = savedLinkChecker();
+  const a = ['cabin', 'Early'], b = ['cabin', 'Later'];
+  for (const [before, after] of [[[a, a], [a, b]], [[a, b], [b, b]], [['cabin'], [b]], [[a], ['cabin']]]) {
+    await load(file('home', before), file('cabin'));
+    await inspect(file('home', after));
+    assert.match(changes(), /1 before, 1 now. Review the links/);
+    assert.doesNotMatch(changes(), /original link|fresh link|Early|Later/);
+  }
+});
+
+test('show both unmatched counts at one address and leave additions or removals alone', async () => {
+  const {file, load, inspect, changes} = savedLinkChecker();
+  const a = ['cabin', 'Early'], b = ['cabin', 'Later'], c = ['cabin', 'Afterwards'];
+  await load(file('home', [a, b]), file('cabin'));
+  for (const links of [[a], [b, c, a], [b, a]]) {
+    await inspect(file('home', links));
+    assert.doesNotMatch(changes(), /wording/);
+  }
+  await inspect(file('home', [b, c, c]));
+  assert.match(changes(), /cabin × 2 → 3/);
+  assert.match(changes(), /1 before, 2 now. Review the links/);
+  assert.doesNotMatch(changes(), /original link|fresh link/);
+});
+
+test('isolate each body and the homepage menu and skip just the ambiguous area', async () => {
+  const {file, load, inspect, changes} = savedLinkChecker();
+  const a = ['cabin', 'Alpha'], b = ['cabin', 'Beta'];
+  await load(file('home', [a], [], [b]), file('cabin'), file('maps', [b], [], [a]));
+  const maps = file('maps', [a], [], [b]);
+  await inspect(file('home', [b], [], [a]), maps);
+  for (const part of ['home body', 'home menu', 'maps body']) {
+    assert.ok(changes().includes(part + ' · cabin · Unmatched wording · 1 before, 1 now.'));
+  }
+  assert.doesNotMatch(changes(), /maps menu|Alpha|Beta/);
+  for (const other of ['other&c=cabin', 'other&l=en&l=fr']) {
+    await inspect(file('home', [b, other], [], [a]), maps);
+    assert.match(changes(), /ambiguous addresses · home body/);
+    assert.match(changes(), /home menu · cabin/);
+    assert.doesNotMatch(changes(), /home body · cabin/);
+  }
+});
+
+test('compare each name as written in the copies, separately from the planned move', async () => {
+  const {file, load, click, inspect, changes} = savedLinkChecker();
+  const original = file('home', [['hut', 'Sleep'], ['cabin', 'Stay']]);
+  await load(original, file('hut'));
+  click('try-name', 'cabin');
+  const report = await inspect(file('home', [['cabin', 'Sleep'], ['cabin', 'Stay']]));
+  assert.match(report, /cannot tell these links apart/);
+  assert.doesNotMatch(changes(), /Unmatched wording/);
+  await inspect(file('home', [['hut', 'Stay'], ['cabin', 'Sleep']]));
+  assert.match(changes(), /home body · hut · Unmatched wording/);
+  assert.match(changes(), /home body · cabin · Unmatched wording/);
+  assert.doesNotMatch(changes(), /Sleep|Stay|target counts changed/);
+});
+
+test('follow a moved source, skipping a replacement and a page without a baseline', async () => {
+  const {file, load, click, inspect, get, changes} = savedLinkChecker();
+  await load(file('home'), file('walks', [['cabin', 'Stay']]), file('cabin'));
+  click('try-name', 'trails');
+  click('try-draft', 'walks');
+  click('try-publish');
+  get('old-name').value = 'cabin';
+  get('old-name').events.change();
+  const page = name => file(name, [['cabin', 'Book']]);
+  await inspect(page('trails'), page('walks'), page('extra'));
+  assert.match(changes(), /trails body · cabin · Unmatched wording/);
+  assert.doesNotMatch(changes(), /walks|extra/);
+  assert.match(await inspect(page('walks')), /Missing captures: trails/);
+  assert.equal(changes(), '');
+});
+
+test('discard the wording report after a failed, duplicate, superseded or interrupted read', async () => {
+  const {file, load, click, inspect, changes, get} = savedLinkChecker();
+  const home = file('home', [['cabin', 'Stay']]), fresh = file('home', [['cabin', 'Book']]);
+  await load(home, file('cabin'));
+  await inspect(fresh);
+  assert.match(changes(), /Unmatched wording/);
+  assert.match(await inspect(fresh, fresh), /Duplicate page/);
+  assert.equal(changes(), '');
+  const broken = {name: 'maps.html', text: async () => { throw new Error('Read failed'); }};
+  assert.match(await inspect(fresh, broken), /incomplete.*Read failed/);
+  assert.equal(changes(), '');
+  const pending = inspect(fresh);
+  await inspect(home);
+  await pending;
+  assert.equal(changes(), '');
+  await inspect(fresh);
+  get('checked-pages').events.change();
+  assert.equal(changes(), '');
+  const late = inspect(fresh);
+  click('undo-name');
+  await late;
+  assert.equal(changes(), '');
+});
+
+test('locate one distinct change among 10,000 links without printing labels or filters', async () => {
+  const {file, load, inspect, changes} = savedLinkChecker();
+  const address = 'cabin&tag=secret#point';
+  const links = Array(9999).fill([address, 'Repeated']);
+  await load(file('home', [...links, [address, 'Original']]), file('cabin'));
+  await inspect(file('home', [[address, 'Revised'], ...links]));
+  assert.match(changes(), /1 before, 1 now. Check original link 10000 and fresh link 1/);
+  assert.doesNotMatch(changes(), /secret|point|Repeated|Original|Revised/);
+  assert.ok(changes().length < 350);
+});

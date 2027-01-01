@@ -125,9 +125,9 @@
     <p>Preview a rename to check forms in the original tabs. A bookmark can move while the form still sends to the old name. Each count is for a saved page, not a count of visitors.</p>
     <p id="open-forms" class="wrap" role="status"></p>
     <h2>Check the published result</h2>
-    <p>After renaming, select fresh HTML copies of the referring pages in the same language. Use their current filenames. Include pages that already used the proposed name and pages with forms that send to the selected page. This does not test server redirects.</p>
-    <p>Changed link counts appear first for the selected name and its former names. This comparison needs both copies and skips areas with ambiguous addresses.</p>
-    <label for="checked-pages">Pages after the rename</label>
+    <p>Select the destination under <strong>Page to rename</strong>. Choose fresh copies in the same language, using their current filenames. Include pages that already used a proposed name and pages with forms that send to the selected page. This does not test server redirects.</p>
+    <p>Compare target counts and link text in the two copies first. This covers the selected name and its former names. Areas with ambiguous addresses are skipped.</p>
+    <label for="checked-pages">Fresh copies of referring pages</label>
     <input id="checked-pages" type="file" accept=".htm,.html" multiple>
     <button type="button" id="check-links">Check links and forms for the selected page</button>
     <p id="link-changes" class="wrap" role="status"></p>
@@ -745,35 +745,83 @@ function checkSharedArea(page, label, original, fresh, findings, notes) {
   }
 }
 
-// Count the names as they appear in each copy before applying the plan.
-// A source can itself have moved. A replacement has no earlier copy.
-function targetChanges(name, fresh, targets, skipped) {
-  const source = rehearsal.live.get(name)?.first;
-  const original = site.details?.get(source);
-  if (!original) return [];
-  const lines = [];
-  for (const area of source === site.home ? ['body', 'menu'] : ['body']) {
-    const before = original[area], after = fresh[area];
-    if (before.some(link => link.ambiguous) || after.some(link => link.ambiguous)) {
-      const relevant = link => targets.has(link.target);
-      if (before.some(relevant) || after.some(relevant)) skipped.push(name + ' ' + area);
-      continue;
+// Keep the link position in the whole area. The key already contains the
+// ordered query pairs other than c, followed by the fragment.
+function linksByTarget(before, after, targets) {
+  const counts = new Map();
+  for (const [side, links, position] of [['before', before, 'original'], ['now', after, 'fresh']]) {
+    for (const [index, {target, key, text}] of links.entries()) {
+      if (!targets.has(target)) continue;
+      if (!counts.has(target)) counts.set(target, {before: 0, now: 0, addresses: new Map()});
+      const group = counts.get(target);
+      group[side]++;
+      if (!group.addresses.has(key)) group.addresses.set(key, new Map());
+      const labels = group.addresses.get(key);
+      if (!labels.has(text)) labels.set(text, {before: 0, now: 0});
+      const label = labels.get(text);
+      label[side]++;
+      if (text) label[position] = index + 1;
     }
-    const counts = new Map();
-    for (const [side, links] of [['before', before], ['now', after]]) {
-      for (const {target} of links) {
-        if (!targets.has(target)) continue;
-        if (!counts.has(target)) counts.set(target, {before: 0, now: 0});
-        counts.get(target)[side]++;
+  }
+  return counts;
+}
+
+// Cancel identical labels at each address. Losing one label at one address
+// and gaining another elsewhere is no evidence of a change in wording here.
+function wordingChanges(addresses) {
+  let lost = 0, gained = 0, original, fresh;
+  for (const labels of addresses.values()) {
+    let fewer = 0, more = 0, left, right;
+    for (const label of labels.values()) {
+      if (label.before > label.now) {
+        fewer += label.before - label.now;
+        if (label.before === 1) left = label.original;
+      } else if (label.now > label.before) {
+        more += label.now - label.before;
+        if (label.now === 1) right = label.fresh;
       }
     }
-    const changes = [];
-    for (const [target, {before, now}] of counts) {
-      if (before !== now) changes.push(target + ' × ' + before + ' → ' + now);
-    }
-    if (changes.length) lines.push(name + ' ' + area + ' · ' + changes.join(' · '));
+    if (!fewer || !more) continue;
+    lost += fewer;
+    gained += more;
+    original = left;
+    fresh = right;
   }
-  return lines;
+  if (!lost) return '';
+  const where = lost === 1 && gained === 1 && original && fresh ?
+    'Check original link ' + original + ' and fresh link ' + fresh + ' in this area.' :
+    'Review the links to this page together.';
+  return 'Unmatched wording · ' + lost + ' before, ' + gained + ' now. ' + where;
+}
+
+// Compare names as they appear in the copies, before applying the plan.
+// A source can itself have moved. A replacement has no earlier copy.
+function compareCopies(name, fresh, targets, report) {
+  const source = rehearsal.live.get(name)?.first;
+  const original = site.details?.get(source);
+  const marked = new Set();
+  if (!original) return marked;
+  for (const area of source === site.home ? ['body', 'menu'] : ['body']) {
+    const before = original[area], after = fresh[area];
+    const location = name + ' ' + area;
+    if (before.some(link => link.ambiguous) || after.some(link => link.ambiguous)) {
+      const relevant = link => targets.has(link.target);
+      if (before.some(relevant) || after.some(relevant)) report.skipped.push(location);
+      continue;
+    }
+    const counts = linksByTarget(before, after, targets);
+    const changes = [];
+    for (const [target, {before, now, addresses}] of counts) {
+      if (before !== now) changes.push(target + ' × ' + before + ' → ' + now);
+      const wording = wordingChanges(addresses);
+      if (wording) {
+        report.wording.push(location + ' · ' + target + ' · ' + wording);
+        marked.add(area);
+      }
+    }
+    if (changes.length) report.changes.push(location + ' · ' + changes.join(' · '));
+  }
+  return marked;
 }
 
 // Check the captured sources against the original link counts. A redirect
@@ -782,7 +830,7 @@ async function checkPublished() {
   if (loadingPages) return;
   const version = ++checkVersion;
   const result = field('checked');
-  const observed = field('link-changes'), changes = [], skipped = [];
+  const observed = field('link-changes'), report = {changes: [], wording: [], skipped: []};
   observed.textContent = '';
   const formResult = field('fresh-forms'), fresh = new Map();
   formResult.textContent = '';
@@ -812,7 +860,7 @@ async function checkPublished() {
       if (version !== checkVersion) return;
       const actual = readPage(html, name, site);
       fresh.set(name, actual.details.posts);
-      if (page.first) changes.push(...targetChanges(name, actual.details, targets, skipped));
+      const marked = page.first ? compareCopies(name, actual.details, targets, report) : new Set();
       const required = expected.get(name);
       if (!required) continue;
       expected.delete(name);
@@ -835,7 +883,8 @@ async function checkPublished() {
           const after = actual.details[area].filter(link => link.target === page.name);
           const warning = compareDetails(before, after, actual.details[area]);
           if (warning) findings.push(name + ' ' + area + ': ' + warning);
-          else {
+          // Without a rename the two comparisons ask the same question.
+          else if (page.first !== page.name || !marked.has(area)) {
             const text = compareText(before, after, actual.details[area]);
             if (text) notes.push(name + ' ' + area + ': ' + text);
           }
@@ -851,9 +900,15 @@ async function checkPublished() {
     const match = site.details ? 'Link counts match. Queries and fragments match.' : 'Link counts match. The example checks counts only.';
     result.textContent = 'Sources checked for ' + page.name + ': ' + total + '. ' +
       [findings.join(' ') || (total ? match : 'No original sources to compare.'), ...notes].join('\n');
+    const {changes, wording, skipped} = report;
     if (changes.length) {
       changes.unshift('Link target counts changed in the saved HTML (before → now).');
       changes.push('A rename elsewhere and an edit to this page can produce the same links. Check the page history and the rename record.');
+    }
+    if (wording.length) {
+      changes.push('Link text differs at matching addresses in the saved HTML.');
+      for (const line of wording) changes.push(line);
+      changes.push('These copies cannot show where the words came from. Check the history of both pages.');
     }
     if (skipped.length) changes.push('Counts omitted for areas with ambiguous addresses · ' + skipped.join(', ') + '.');
     observed.textContent = changes.join('\n');
@@ -1046,7 +1101,9 @@ function showNames() {
   const selected = live.get(old);
   const linkLabel = selected.shared ? 'Links originally naming ' + selected.first : 'Links to ' + old;
   const messages = [linkLabel + ': ' + references(selected) + '.'];
-  if (!valid) messages.push('Choose 4–20 letters (A–Z), digits or underscores. Avoid reserved names.');
+  if (!target && !rehearsal.steps && site.details) {
+    messages.push('To compare link text without a rename, leave the proposed name blank and go to Check the published result.');
+  } else if (!valid) messages.push('Choose 4–20 letters (A–Z), digits or underscores. Avoid reserved names.');
   else if (ambiguous) messages.push('Another spelling differs only in case. Choose a distinct name.');
   else if (taken) messages.push('That page name is already in use.');
   else if (owner) {

@@ -4,7 +4,9 @@ V-NG is an experimental branch based on the V17 responsive renderer. Open **Rout
 
 [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
 
-**New in round twelve.** [See which link targets changed](docs/page-routes.md#see-which-link-targets-changed). Yesterday **Stay** led to `hut`. Today it leads to `cabin`. Routes shows the change even when every link matches the rename preview. You can see the counts for each page and the homepage menu separately.
+**New in round thirteen.** [Check link text without a rename](docs/page-routes.md#check-link-text-without-a-rename). Two links still lead to `cabin`. One now says **Cabin open in June** and the other still says **Stay**. Routes shows where to look in each saved copy, even if another link has lost a filter. To find out where the words came from, check the history of both pages.
+
+- [See which link targets changed](docs/page-routes.md#see-which-link-targets-changed). Yesterday **Stay** led to `hut`. Today it leads to `cabin`. Routes shows the change even when every link matches the rename preview. You can see the counts for each page and the homepage menu separately.
 
 - [Check for a first picture](docs/page-routes.md#check-for-a-first-picture). Yesterday the page showed `[trails]`. Today it shows a photograph. In **Routes**, choose **Proposed name only** to compare the two copies, even if the first one had no pictures. The counts show what changed on the page. To find out whether anyone edited it, check its history.
 

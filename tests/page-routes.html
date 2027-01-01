@@ -793,6 +793,51 @@ async function test(name, check) {
     await load([capture('home')]);
     equal(text('link-changes'), '');
   });
+  await test('Read two copies of a page with no rename and locate the changed wording after a move', async () => {
+    const link = words => '<a href="?c=cabin">' + words + '</a>';
+    const stay = link('Stay');
+    const original = link('Cabin open in May');
+    await load([capture('home', original + stay), capture('cabin', 'Cabin open in May')]);
+    enter('old-name', 'cabin', 'change');
+    await inspectLinks(capture('home', stay + link('Cabin open in June')));
+    contains('link-changes', 'home body · cabin · Unmatched wording · 1 before, 1 now.');
+    contains('link-changes', 'Check original link 1 and fresh link 2 in this area.');
+    contains('link-changes', 'cannot show where the words came from');
+    equal(/May|June|Stay|target counts changed/.test(text('link-changes')), false);
+    contains('checked', 'Link counts match.');
+    equal(text('checked').includes('Link text differs'), false);
+    const same = link('Cabin <em>open</em><br>in May<span hidden>June</span>');
+    await inspectLinks(capture('home', stay + same));
+    equal(text('link-changes'), '');
+  });
+  await test('A lost filter cannot hide different wording at another address in the same body', async () => {
+    const path = words => '<a href="?c=cabin&amp;q=private#east">' + words + '</a>';
+    const noise = '<a href="?c=cabin&amp;l=fr">Gîte</a><span hidden>' + anchor('cabin') + '</span>';
+    await load([capture('home', noise + deep('cabin', tags) + path('Walk'), path('Walk')), capture('cabin')]);
+    await inspectLinks(capture('home', path('Stroll') + deep('cabin', '&amp;tag=blue#hill'), path('Walk')));
+    contains('checked', 'check the query');
+    contains('link-changes', 'home body · cabin · Unmatched wording · 1 before, 1 now.');
+    contains('link-changes', 'original link 2 and fresh link 1');
+    equal(/home menu|Gîte|private|east|Walk|Stroll|blue|hill/.test(text('link-changes')), false);
+    await inspectLinks(capture('home', path('Stroll') + deep('cabin', '&amp;c=other'), path('Stroll')));
+    contains('link-changes', 'home menu · cabin · Unmatched wording');
+    contains('link-changes', 'ambiguous addresses · home body');
+    equal(text('link-changes').includes('home body · cabin'), false);
+  });
+  await test('Leave repeated and missing text unassigned even when the number of links changes', async () => {
+    const link = words => '<a href="?c=cabin">' + words + '</a>';
+    const old = link('Book'), fresh = link('Stay');
+    await load([capture('home', old + old), capture('cabin')]);
+    await inspectLinks(capture('home', old + fresh + fresh));
+    contains('link-changes', 'home body · cabin × 2 → 3');
+    contains('link-changes', '1 before, 2 now. Review the links');
+    equal(/original link|fresh link|Stay|Book/.test(text('link-changes')), false);
+    await inspectLinks(capture('home', old + link('<img alt="Book" src="r/cabin/cabin_en.jpg">')));
+    contains('link-changes', '1 before, 1 now. Review the links');
+    equal(/Book|jpg/.test(text('link-changes')), false);
+    item('undo-name').click();
+    equal(text('link-changes'), '');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;
