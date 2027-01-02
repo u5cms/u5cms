@@ -55,6 +55,7 @@ Resumption checks the token verifier, allowance, place, account existence and st
 | [`trusteddevice.inc.php`](../../trusteddevice.inc.php) | Configuration, cookies, database records, registration, resumption, revocation and form protection. |
 | [`trusted-request.inc.php`](../../trusted-request.inc.php) | Read-only identity check for a separate PHP entry point. |
 | [`revision-check.inc.php`](../../revision-check.inc.php) | [Check a recorded page revision](../revision-check.md) with separate authorisation for the current page and history. |
+| [`template-revision-check.inc.php`](../../template-revision-check.inc.php) | [Check the shared HTML template](../template-revision-check.md) with separate template and history permissions. |
 | [`u5admin/trusteddevice.php`](../../u5admin/trusteddevice.php) | Account-specific registration list and management forms. |
 | [`u5admin/usercheck.inc.php`](../../u5admin/usercheck.inc.php) | Backend authentication hook followed by ordinary account checks. |
 | [`login.inc.php`](../../login.inc.php) | Frontend authentication hook followed by ordinary access checks. |
