@@ -95,6 +95,7 @@ To learn by building, follow these exercises in order:
 | Decide who can sign in, edit pages or see particular form records | [Accounts, permissions and SELF records](permissions.md) |
 | Connect an identity provider or choose the correct protocol/branch | [SAML and OpenID Connect](federation.md) · [SAML setup](saml.md) |
 | Register a browser for an account or manage its allowance | [Trusted Device for account holders](trusted-device/usage.md) · [Setup and troubleshooting](trusted-browsers.md) |
+| Check a saved revision from a local PHP service | [Active page](revision-check.md) · [Shared HTML template](template-revision-check.md) |
 | Find out why a page is missing from search | [Search and indexing](search-indexing.md) |
 | Configure mail delivery and investigate failures | [Email delivery](email.md) |
 | Investigate a recovery delay or look up an original transaction ID | [Password recovery and transaction history](permissions.md#password-recovery-and-transaction-history) |
