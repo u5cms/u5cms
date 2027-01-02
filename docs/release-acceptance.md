@@ -133,3 +133,44 @@ python3 scripts/release_gate.py complete "$PRIVATE_RECORD" "$INVENTORY" "$ZIP_DE
 
 Do not close the release until this check passes. If a reference has moved,
 reconcile the change and test the affected version before proceeding.
+
+## Reviewing technical evidence separately
+
+A deployment operator can review technical evidence while customer and editor
+checks are pending or outside the authorised scope. Record this review
+privately. It cannot authorise release closure. The `complete` command above
+still requires all five checks for every original target.
+
+1. Keep the original target list, release record and package together. Record
+   their digests and the agreed scope for each target before assessing results.
+   Ask a second reviewer to check the exact identifiers against the original
+   list. Counts alone cannot detect two targets exchanging places.
+2. Account for every target exactly once. Check the accepted commit, protected
+   backup, installed files, local changes and final comparison. Keep a reference
+   to each result. A failed comparison remains open until a fresh check
+   confirms the corrected installation.
+3. Record a separate observation for each authorised customer and editor
+   journey. Check the action, the visible result and the installation on which
+   it occurred. A redirect to another installation or a sign-in page alone
+   leaves the journey unverified. Keep out-of-scope checks distinct from
+   failures and pending checks in the review notes.
+4. Have the reviewer confirm the technical findings against the recorded
+   scope. Preserve the earlier evidence when an installation changes and
+   reassess the affected observations. Keep the inventory complete. Never
+   convert an unobserved journey into a successful check.
+
+For example, these private review notes cover two fictional installations.
+
+| Target | Technical evidence | Customer journey | Editor journey |
+| --- | --- | --- | --- |
+| `north.example` | Verified | Outside scope | Outside scope |
+| `south.example` | Verified | Observed | Pending |
+
+Both technical results can be reviewed. Only one customer journey has been
+observed. Distribution remains open. The labels in this table belong in the
+review notes. The [release checker](../scripts/release_gate.py) accepts only
+the boolean value `true` as confirmation of a check.
+
+Run `python3 tests/release-gate.py` to check that a technical review cannot
+stand in for a missing journey. The tests use synthetic records and simulated
+GitHub responses.
