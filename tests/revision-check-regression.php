@@ -93,3 +93,4 @@ u5TrustedDbAssert((int)mysql_fetch_assoc(u5TrustedDbQuery('SELECT lastmut FROM r
 u5TrustedDbQuery('UPDATE resources SET lastmut=1700000000');
 $verifyPage('restored', true);
 echo "revision-check-regression: ok\n";
+require __DIR__ . '/template-revision-check-regression.php';
