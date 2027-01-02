@@ -191,6 +191,27 @@ class Publication(unittest.TestCase):
                 gate.complete(self.record, inventory, ['de', 'en'])
             gate.complete(self.record, inventory, ['de', 'en'])
 
+    def test_technical_review_does_not_complete_distribution(self):
+        targets = ['north.example', 'south.example']
+        verified = {name: dict(commit=self.heads['main'], backup=True, files=True,
+                               local_changes=True, customer=True, editor=True) for name in targets}
+        inventory = dict(targets=targets, verified=verified, versions=dict(de='99.1.1', en='99.1.1'))
+        responses = {'releases/tags/v99.1.1': {'draft': False},
+                     'git/ref/tags/v99.1.1': {'object': {'sha': self.heads['main']}}}
+        with (patch.object(gate, 'baseline', return_value=self.record['tag']),
+              patch.object(gate, 'api', side_effect=responses.__getitem__),
+              patch.object(gate, 'heads', return_value=self.heads),
+              patch.object(gate, 'verify_package', return_value=self.record['package']) as verify):
+            for target in targets:
+                for field in ('customer', 'editor'):
+                    for value in (False, None, 'outside scope', 'pending', 'true', 1):
+                        with self.subTest(target=target, field=field, value=value):
+                            partial = deepcopy(inventory)
+                            partial['verified'][target][field] = value
+                            with self.assertRaisesRegex(ValueError, 'Missing deployment check'):
+                                gate.complete(self.record, partial, ['de', 'en'])
+            verify.assert_not_called()
+
     def test_distribution_inputs(self):
         row = dict(commit=self.heads['main'], backup=True, files=True, local_changes=True,
                    customer=True, editor=True)
