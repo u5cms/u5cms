@@ -838,6 +838,36 @@ async function test(name, check) {
     item('undo-name').click();
     equal(text('link-changes'), '');
   });
+  await test('Review incoming text in one language, then check for missing pages before saving', async () => {
+    const snow = '<a href="?c=cabin&amp;l=en">Snow <em>lies</em><br>until April . . .</a>';
+    const ignored = '<a href="?c=cabin&amp;l=fr">Neige</a><span hidden>' + snow + '</span>';
+    const homePage = capture('home', '', anchor('cabin'));
+    const cabin = capture('cabin');
+    await load([homePage, cabin, capture('news', snow + ignored + snow, anchor('cabin')),
+      capture('walks', snow + snow)]);
+    enter('source', 'cabin', 'change');
+    enter('link-words', 'Snow lies until April . . .');
+    contains('incoming', 'Matching text: 4 of 5');
+    contains('incoming', 'home menu × 1 · matches 0');
+    contains('incoming', 'walks body × 2 · matches 2');
+    equal(/Neige|Snow|news menu/.test(text('incoming')), false);
+    await load([homePage, cabin]);
+    enter('source', 'cabin', 'change');
+    contains('incoming-title', 'missing pages: 2');
+    contains('incoming', '1 link to cabin');
+    contains('incoming', 'Missing since the previous load: news, walks.');
+    equal(item('link-words').value, '');
+    item('forget-sources').click();
+    equal(text('incoming').includes('news'), false);
+  });
+  await test('A menu link with no text stays in the review but cannot match typed words', async () => {
+    const menu = '<a href="?c=cabin"><img src="r/cabin/cabin_en.jpg" alt="Stay"></a>';
+    await load([capture('home', '<a href="?c=cabin">Stay</a>', menu), capture('cabin')]);
+    enter('source', 'cabin', 'change');
+    enter('link-words', 'Stay');
+    contains('incoming', 'Matching text: 1 of 2');
+    contains('incoming', 'home menu × 1 · matches 0');
+  });
   await test('The narrow view fits and the upload disclosure can be opened', () => {
     frame.width = '320';
     const doc = frame.contentDocument;

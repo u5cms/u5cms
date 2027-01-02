@@ -21,7 +21,7 @@
   :focus-visible { outline: 3px solid Highlight; outline-offset: 2px }
   .columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem }
   output, .wrap { overflow-wrap: anywhere }
-  #rechecked, #checked, #link-changes, #picture-plan, #picture-result { white-space: pre-line }
+  #incoming, #rechecked, #checked, #link-changes, #picture-plan, #picture-result { white-space: pre-line }
   dt { font-weight: bold }
   dd { margin: 0 0 .45rem }
 </style>
@@ -44,6 +44,15 @@
     <p>Keep one target page name per link, on its own line. An empty list removes all links from that list.</p>
     <label for="source">Page to edit</label>
     <select id="source"></select>
+    <details>
+      <summary class="wrap" id="incoming-title">Check links to this page before editing</summary>
+      <p>Before changing the title or opening words, review the links that lead here.
+        Use the published copies in this language. Drafts and trial renames do not affect this list.</p>
+      <label for="link-words">Current link text to match (optional)</label>
+      <input type="text" id="link-words" autocomplete="off" spellcheck="false">
+      <p id="incoming" class="wrap" role="status"></p>
+      <button id="forget-sources" type="button">Forget missing pages for all targets</button>
+    </details>
     <div class="columns">
       <div><label for="links">Draft links on this page</label><textarea id="links" spellcheck="false"></textarea></div>
       <div><label for="menu">Draft menu targets</label><textarea id="menu" spellcheck="false"></textarea></div>
@@ -416,7 +425,89 @@ function refresh() {
 
 function namesFrom(text) { return text.split(/\r?\n/).map(line => line.trim()).filter(Boolean); }
 
+// Store only source and target names for missing bodies from the last load.
+// A different site, homepage or language starts a new comparison.
+function missingSources(address, pages) {
+  const missing = new Map();
+  if (!site?.details || site.home !== address.home || site.language !== address.language ||
+      site.directory.href !== address.directory.href) return missing;
+  for (const source of site.names) {
+    if (pages.has(source)) continue;
+    for (const link of site.details.get(source).body) {
+      if (link.ambiguous) continue;
+      if (!missing.has(link.target)) missing.set(link.target, new Set());
+      missing.get(link.target).add(source);
+    }
+  }
+  return missing;
+}
+
+// Index the published links once. Typing in the review field only visits
+// the areas that link to this page. Never copy the wording into the report.
+function incomingIndex(names, home, details) {
+  const byTarget = new Map();
+  let skipped = 0;
+  for (const source of names) {
+    for (const area of source === home ? ['body', 'menu'] : ['body']) {
+      const label = source + ' ' + area;
+      for (const {target, text, ambiguous} of details.get(source)[area]) {
+        if (ambiguous) { skipped++; continue; }
+        if (!byTarget.has(target)) byTarget.set(target, new Map());
+        const areas = byTarget.get(target);
+        if (!areas.has(label)) areas.set(label, {total: 0, counts: new Map()});
+        const group = areas.get(label);
+        group.total++;
+        if (text) group.counts.set(text, (group.counts.get(text) || 0) + 1);
+      }
+    }
+  }
+  return {byTarget, skipped};
+}
+
+function showIncoming() {
+  const target = field('source').value, words = field('link-words');
+  const out = field('incoming'), summary = field('incoming-title');
+  words.disabled = loadingPages || !site.details;
+  field('forget-sources').disabled = loadingPages || !site.missing.size;
+  summary.textContent = 'Check links to this page before editing';
+  if (words.disabled) {
+    out.textContent = loadingPages ? 'Reading the published pages…' :
+      'Choose Load saved visitor pages to check link text.';
+    return;
+  }
+  const query = words.value.replace(/\s+/g, ' ').trim();
+  const {byTarget, skipped} = site.incoming;
+  const lines = [];
+  let total = 0, matches = 0;
+  for (const [label, group] of byTarget.get(target) || []) {
+    const count = group.counts.get(query) || 0;
+    matches += count;
+    total += group.total;
+    lines.push(label + ' × ' + group.total + (query ? ' · matches ' + count : ''));
+  }
+  const count = total ? total + (total === 1 ? ' link' : ' links') : 'No confirmed links';
+  const missing = site.missing.get(target);
+  summary.textContent = 'Check links to ' + target + ' · ' + total + ' found' +
+    (missing ? ' · missing pages: ' + missing.size : '');
+  lines.unshift(count + ' to ' + target + ' in the loaded copies.' +
+    (query ? ' Matching text: ' + matches + ' of ' + total + '.' : ''));
+  if (site.loadFailed) lines.unshift('Load failed. Showing the previous selection.');
+  if (skipped) lines.push('Ambiguous addresses skipped: ' + skipped + ' across the loaded copies.');
+  if (missing) lines.push('Missing since the previous load: ' + [...missing].join(', ') +
+    '. Load these pages again to check their links.');
+  lines.push('These copies cannot rule out links on pages you did not load. Matching words may be hand-written.');
+  out.textContent = lines.join('\n');
+}
+
+field('link-words').addEventListener('input', showIncoming);
+field('forget-sources').addEventListener('click', () => {
+  site.missing.clear();
+  showIncoming();
+});
+
 function showSource() {
+  field('link-words').value = '';
+  showIncoming();
   field('links').value = draft.pages.get(field('source').value).join('\n');
   field('draft-file').value = '';
   field('draft-status').textContent = '';
@@ -1184,7 +1275,10 @@ field('undo-name').addEventListener('click', resetNames);
 
 function useSite(address, pages, menu, label, details = null, posts = details || []) {
   if (!pages.has(address.home)) throw new Error('Include the homepage file ' + address.home + '.html.');
-  site = {...address, pages, menu, details, forms: openForms(posts), names: [...pages.keys()].sort()};
+  const names = [...pages.keys()].sort();
+  const incoming = details && incomingIndex(names, address.home, details);
+  const missing = missingSources(address, pages);
+  site = {...address, pages, menu, details, forms: openForms(posts), names, incoming, missing};
   field('dataset').textContent = label + ' · ' + pages.size + ' pages · ' + address.language;
   for (const id of ['source', 'target']) {
     field(id).replaceChildren(...site.names.map(name => new Option(name, name)));
@@ -1200,6 +1294,7 @@ function useSite(address, pages, menu, label, details = null, posts = details ||
 field('load').addEventListener('click', async () => {
   const version = ++siteVersion;
   loadingPages = true;
+  showIncoming();
   showPicturePlan();
   showRecheck();
   clearCheck();
@@ -1223,6 +1318,8 @@ field('load').addEventListener('click', async () => {
   } catch (error) {
     if (version === siteVersion) {
       loadingPages = false;
+      site.loadFailed = true;
+      showIncoming();
       showPicturePlan();
       showRecheck();
       field('load-status').textContent = 'Could not load these pages. ' + error.message;

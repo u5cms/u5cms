@@ -6,7 +6,7 @@
 
 Open **Routes** in the page editor to try removing a link or changing the menu before saving. The checker compares paths from the homepage and menu. Two pages that link to each other can still lose their last route in. A page already shared only by its direct address generates no new warning.
 
-**For** editors working on one public language version. **Version** experimental V-NG, thirteenth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
+**For** editors working on one public language version. **Version** experimental V-NG, fourteenth round. You can also download [page-routes.html](../u5admin/page-routes.html) and open it directly in a browser. Drafts last until you close or reload the checker.
 
 ## Try the island test
 
@@ -23,6 +23,29 @@ If visitors already know a landing page address, expand **Pages shared by direct
 2. In **Load saved visitor pages**, enter the full homepage address, for example `https://example.org/site/index.php?c=home&l=en`. Select all the files and choose **Load pages**. The heading below the title shows the site, page count and language.
 3. Choose **Page to edit**. The draft starts with the published target names, one per link. Remove one line for each link you plan to remove. Edits to several pages and the shared menu can be tried together. For a rendered draft you already have, choose **Use rendered draft HTML** and select the file for that page. Importing a draft homepage also replaces the draft menu.
 4. Read **Route changes** and compare the published and draft paths to any page. A missing target means the inventory is incomplete. Add its HTML file to the set and reload the published pages before drawing a conclusion. Loading a new set starts a fresh comparison.
+
+## Check incoming links before editing a page
+
+[Claude’s example](https://github.com/u5cms/u5cms/issues/664#issuecomment-8289191463) has a cabin page with no typed title. In [NG’s proposed editor](https://github.com/u5cms/u5cmsng/pull/6), links can take their words from the opening sentence. If you change that sentence, where should you look afterwards?
+
+1. Save these four files together. Each row gives the whole file.
+
+   | File | Contents |
+   | --- | --- |
+   | `home.html` | `<nav><a href="?c=cabin">Stay</a></nav><main>Welcome</main>` |
+   | `cabin.html` | `<main>Snow lies until April on the path.</main>` |
+   | `news.html` | `<main><a href="?c=cabin">Snow lies until April . . .</a> <a href="?c=cabin">Snow lies until April . . .</a></main>` |
+   | `walks.html` | `<main><a href="?c=cabin">Snow lies until April . . .</a> <a href="?c=cabin">Snow lies until April . . .</a></main>` |
+
+2. In **Load saved visitor pages**, enter `https://example.org/site/index.php?c=home&l=en`. Select all four files and choose **Load pages**. In **Page to edit**, select `cabin`. Expand **Check links to cabin**.
+3. Enter `Snow lies until April . . .` in **Current link text to match**. You should see **Matching text: 4 of 5**. Check two links each on `news` and `walks`. The homepage menu has one link with different words.
+4. Load just `home.html` and `cabin.html` in the same tab. Select `cabin` again. You should see one current link and **Missing since the previous load: news, walks.** Collect those two pages before drawing a conclusion.
+
+A link typed by hand can say exactly the same thing as one filled in from the destination. Check the source and history in that language. After saving, [compare the wording in fresh copies](#check-link-text-without-a-rename) against the complete original set. If all you have is the destination, Routes cannot discover unseen links.
+
+**Which links count?** The list covers recognised page links in the loaded bodies, including links to themselves, plus the homepage menu once. It groups filters and fragments by destination name. It skips ambiguous addresses and gives their total across the loaded copies. It compares the complete link text, including case and punctuation, after trimming and collapsing whitespace. An image alone supplies no text for this check. Leave the field empty to review every counted link. Drafts and trial renames leave the list unchanged.
+
+**How long do names stay?** Only the immediately preceding successful load can supply missing page names. Both loads must have the same origin, installation directory, homepage name and language. A failed load leaves the last good selection in place. Choose **Forget missing pages for all targets** to clear the reminder, or reload the tab to clear everything. The checker sends no requests.
 
 ## Check for a first picture
 
@@ -256,6 +279,12 @@ The checker reads the selected files locally and holds their link lists, includi
 ## Repeat the checks
 
 Serve a V-NG checkout as static files on the loopback address, for example with `python3 -m http.server --bind 127.0.0.1 8000`. Open [the browser checks](../tests/page-routes.html) on that server. Each case runs against a fresh copy of the checker with invented visitor pages. The suite includes the island, an alternate route, a previously unlinked page, draft import and a cycle of 10,000 pages. The rename checks cover both referring pages, repeated renames, an offline replacement, publication, invalid inputs, query preservation and comparison with fresh captures. The first 16 cases passed in WebKitGTK 2.54.3 in round two. In round three all 23 cases passed in Chromium 133.0.6943.0 on loopback, including a missing repeated filter, swapped fragments, reordered links, a renamed source, an ambiguous address, recovery after a failed import and one changed destination among 10,000 links. A separate 320-pixel-wide exercise loaded a page with 10,000 links, renamed the destination and checked three fresh captures in 1.30 seconds on the test machine. It identified the last link after a filter was dropped, cleared the warning after restoration and identified the same link after the fragment was removed. These are browser checks of the standalone tool. They do not exercise PHP or a live database.
+
+### Repeat the incoming link checks
+
+Run `node --test tests/page-routes-forms.cjs` at the repository root. On Node.js 24.24.0 all [63 checks](../tests/page-routes-forms.cjs) passed. The seven new cases failed on the [previous checker](https://github.com/u5cms/u5cms/blob/ccd46a8920d101589612b892da48868334000d57/u5admin/page-routes.html). They include 10,000 links, identical wording, missing sources, interrupted loads and changes of site or language.
+
+With simulated controls and an offline HTML parser, 51 of 53 [HTML cases](../tests/page-routes.html) passed, including both new cases. The two narrow layout checks still need a browser. Neither CMS nor a database ran in these tests. Revert the round-fourteen commit to remove the review. No installation or data changes are required.
 
 ### Repeat the link text checks without a rename
 

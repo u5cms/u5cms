@@ -1106,3 +1106,132 @@ test('locate one distinct change among 10,000 links without printing labels or f
   assert.doesNotMatch(changes(), /secret|point|Repeated|Original|Revised/);
   assert.ok(changes().length < 350);
 });
+
+// Round 14: a review list before editing the destination.
+function incomingChecker() {
+  const tool = rehearsalChecker(), {get} = tool;
+  function select(page) {
+    get('source').value = page;
+    get('source').events.change();
+  }
+  function find(words) {
+    get('link-words').value = words;
+    get('link-words').events.input();
+  }
+  return {...tool, select, find, review: () => get('incoming').textContent};
+}
+
+test('find four matching links on two pages without assuming where the words came from', async () => {
+  const {load, file, select, find, review, get} = incomingChecker();
+  const snow = ['cabin', 'Snow lies until April . . .'];
+  await load(file('home', ['news']), file('news', [snow, ['cabin', 'Stay'], snow]),
+    file('walks', [snow, snow]), file('cabin'));
+  select('cabin');
+  assert.match(review(), /5 links to cabin/);
+  find('  Snow  lies until April . . . ');
+  assert.match(review(), /Matching text: 4 of 5/);
+  assert.match(review(), /news body × 3 · matches 2/);
+  assert.match(review(), /walks body × 2 · matches 2/);
+  assert.match(review(), /hand-written/);
+  assert.doesNotMatch(review(), /Snow|Stay|April/);
+  assert.equal(get('links').value, '');
+  select('news');
+  assert.equal(get('link-words').value, '');
+  assert.match(review(), /1 link to news/);
+  assert.doesNotMatch(review(), /matches|walks/);
+});
+
+test('even identical hand-written words are candidates, with case and punctuation preserved', async () => {
+  const {load, file, select, find, review} = incomingChecker();
+  await load(file('home', ['Stay', 'Stay', 'stay', 'Stay!', ''].map(s => ['cabin', s])), file('cabin'));
+  select('cabin');
+  find('Stay');
+  assert.match(review(), /Matching text: 2 of 5/);
+  find('STAY');
+  assert.match(review(), /Matching text: 0 of 5/);
+  find('  ');
+  assert.doesNotMatch(review(), /Matching text/);
+});
+
+test('separate menu, body and self-links, skipping ambiguous addresses and repeated menus', async () => {
+  const {load, file, select, find, review, click, get} = incomingChecker();
+  const x = ['cabin&tag=private#hill', 'Stay'];
+  await load(file('home', [x, 'cabin&c=other', 'other&l=en&l=de'], [], [x]),
+    file('cabin', [x], [], [x]), file('news', ['other']));
+  select('cabin');
+  find('Stay');
+  const before = review();
+  assert.match(before, /Matching text: 3 of 3/);
+  for (const area of ['home body', 'home menu', 'cabin body']) assert.ok(before.includes(area + ' × 1'));
+  assert.match(before, /Ambiguous addresses skipped: 2/);
+  assert.doesNotMatch(before, /other|hill|private|cabin menu|news/);
+  get('links').value = '';
+  get('links').events.input();
+  click('try-name', 'trails');
+  assert.equal(review(), before);
+});
+
+test('name missing referrers after a partial reload and never count them as current', async () => {
+  const {load, file, select, review, get} = incomingChecker();
+  const home = file('home'), cabin = file('cabin');
+  await load(home, cabin, file('news', ['cabin', 'cabin']), file('walks', ['cabin']),
+    file('other', ['cabin&c=hut']), file('maps', ['cabin']));
+  await load(home, cabin, file('maps'));
+  select('cabin');
+  assert.match(review(), /No confirmed links to cabin/);
+  assert.match(review(), /Missing since the previous load: news, walks\./);
+  assert.doesNotMatch(review(), /maps|other/);
+  assert.match(review(), /cannot rule out/);
+  get('forget-sources').events.click();
+  assert.doesNotMatch(review(), /news|walks/);
+  select('home');
+  select('cabin');
+  assert.doesNotMatch(review(), /news|walks/);
+});
+
+test('retain only the previous successful batch, never transferring names between sites or languages', async () => {
+  for (const url of ['https://example.org/index.php?c=home&l=fr', 'https://example.org/two/?c=home&l=en',
+    'https://example.com/?c=home&l=en', 'https://example.org/?c=start&l=en']) {
+    const {load, file, select, review, get} = incomingChecker();
+    await load(file('home'), file('cabin'), file('news', ['cabin']));
+    get('site').value = url;
+    get('files').files = [file('home'), file('start'), file('cabin')];
+    await get('load').events.click();
+    select('cabin');
+    assert.doesNotMatch(review(), /news/);
+    assert.match(review(), /No confirmed links/);
+  }
+});
+
+test('a failed or superseded read supplies no names and does not replace the last good evidence', async () => {
+  const {load, file, select, review, find, get} = incomingChecker();
+  const home = file('home'), cabin = file('cabin');
+  await load(home, cabin, file('news', ['cabin']));
+  select('cabin');
+  find('Stay');
+  const bad = load(home, home);
+  assert.match(review(), /Reading/);
+  await bad;
+  assert.match(review(), /news body/);
+  assert.match(review(), /previous selection/);
+  const slow = load(home, cabin, file('other', ['cabin']));
+  await load(home, cabin);
+  await slow;
+  select('cabin');
+  assert.match(review(), /Missing since the previous load: news/);
+  assert.equal(get('link-words').value, '');
+  await load(home, cabin);
+  select('cabin');
+  assert.doesNotMatch(review(), /news|other|previous selection/);
+});
+
+test('show the limits of the example and keep a large repeated set compact', async () => {
+  const {load, file, select, find, review} = incomingChecker();
+  assert.match(review(), /Load saved visitor pages/);
+  const links = Array(10000).fill(['cabin', 'Stay']);
+  await load(file('home', links), file('cabin'));
+  select('cabin');
+  find('Stay');
+  assert.match(review(), /Matching text: 10000 of 10000/);
+  assert.ok(review().length < 500);
+});

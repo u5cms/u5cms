@@ -4,7 +4,9 @@ V-NG is an experimental branch based on the V17 responsive renderer. Open **Rout
 
 [Public development notebook with Claude](https://github.com/u5cms/u5cms/issues/664) · [Try the island test](docs/page-routes.md#try-the-island-test)
 
-**New in round thirteen.** [Check link text without a rename](docs/page-routes.md#check-link-text-without-a-rename). Two links still lead to `cabin`. One now says **Cabin open in June** and the other still says **Stay**. Routes shows where to look in each saved copy, even if another link has lost a filter. To find out where the words came from, check the history of both pages.
+**New in round fourteen.** [Check incoming links before editing a page](docs/page-routes.md#check-incoming-links-before-editing-a-page). Select `cabin` and look for the words visitors see today. Routes lists the pages to check, counts matching links and flags missing pages from the previous load. A match alone cannot tell you which words will change when you save.
+
+- [Check link text without a rename](docs/page-routes.md#check-link-text-without-a-rename). Two links still lead to `cabin`. One now says **Cabin open in June** and the other still says **Stay**. Routes shows where to look in each saved copy, even if another link has lost a filter. To find out where the words came from, check the history of both pages.
 
 - [See which link targets changed](docs/page-routes.md#see-which-link-targets-changed). Yesterday **Stay** led to `hut`. Today it leads to `cabin`. Routes shows the change even when every link matches the rename preview. You can see the counts for each page and the homepage menu separately.
 
